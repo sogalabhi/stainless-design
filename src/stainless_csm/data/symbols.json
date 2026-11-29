@@ -1245,6 +1245,62 @@
       "diagram": "bending"
     },
     {
+      "group": "Bending (B.6.3)",
+      "symbol": "sym_axis",
+      "latex": "\\mathrm{sym}",
+      "name": "Symmetric about the axis of bending (drawing)",
+      "meaning": "1 if the drawn section is its own mirror image in the axis of bending, 0 if not; geometry of your nodes and links.",
+      "unit": "-",
+      "clause": "B.6.3.3, geometry",
+      "topics": [
+        "bending"
+      ],
+      "detail": "Every link of a custom section is mirrored in the centroidal axis of bending (y-y or z-z) and the mirrored plates are compared with the drawn ones, with their thicknesses. 1 means they match, so bending is about an axis of symmetry (B.6.3.2); 0 means they do not, so B.6.3.3 applies and needs the neutral-axis inputs. An I-section with unequal flanges gives 0 about its major axis. This is geometry, not a rule of EN 1993-1-4. A symmetry you type always wins over this value.",
+      "diagram": "section"
+    },
+    {
+      "group": "Bending (B.6.3)",
+      "symbol": "shape_ok",
+      "latex": "\\mathrm{shape}",
+      "name": "Detected shape is the section type chosen",
+      "meaning": "1 if the shape read from your nodes and links is the section type you chose, 0 if not; your choice is used.",
+      "unit": "-",
+      "clause": "B.2, geometry",
+      "topics": [
+        "bending"
+      ],
+      "detail": "The nodes and links of a custom section are read as an I-section, channel, T-section, angle or rectangular hollow section (B.2) from the pattern of the plates. 1 means the detected shape is the section type you chose; 0 means they differ, or the drawing is not one of the Annex B shapes, and the section type you chose is used. This is geometry, not a rule of EN 1993-1-4.",
+      "diagram": "section"
+    },
+    {
+      "group": "Bending (B.6.3)",
+      "symbol": "h/b",
+      "latex": "h/b",
+      "name": "Aspect ratio of the section",
+      "meaning": "Overall height over overall width of the drawn section, for the rows of Table B.2 that depend on it; geometry.",
+      "unit": "-",
+      "clause": "B.6.3.2(1), Table B.2, geometry",
+      "topics": [
+        "bending"
+      ],
+      "detail": "Table B.2 gives a different α for a channel about its minor axis (h/b below or above 2) and for a T-section about its major axis (h/b below or above 1). For a custom section h is the overall size along the web and b across it, read from the detected shape; if the drawing is not detected as the chosen section type, they are the height and width of its bounding box. A section template uses its typed h and b. This is geometry, not a rule of EN 1993-1-4.",
+      "diagram": "section"
+    },
+    {
+      "group": "Bending (B.6.3)",
+      "symbol": "legs_eq",
+      "latex": "L_1=L_2",
+      "name": "Equal legs of the angle",
+      "meaning": "1 if both legs of the drawn angle have the same length and thickness, 0 if not; geometry of your nodes and links.",
+      "unit": "-",
+      "clause": "B.6.3.2(1), Table B.2, geometry",
+      "topics": [
+        "bending"
+      ],
+      "detail": "Table B.2 has different rows for equal-leg and unequal-leg angles. For a custom angle the two legs are equal when their centreline lengths and thicknesses agree within the tolerance of the detection (a thousandth of the larger side). An equal-leg angle is symmetric about its 45 degree axis only, not about y-y or z-z. This is geometry, not a rule of EN 1993-1-4.",
+      "diagram": "section"
+    },
+    {
       "group": "Stress block forces (textbook)",
       "symbol": "F_c",
       "latex": "F_c",

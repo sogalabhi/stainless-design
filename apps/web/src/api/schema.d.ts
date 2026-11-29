@@ -453,6 +453,23 @@ export interface components {
             notes: string[];
             /** Trace */
             trace: components["schemas"]["TraceStepOut"][];
+            /** @description A custom section (custom_section given): its detected type and symmetry, geometry and not a rule of EN 1993-1-4 */
+            detected_section?: components["schemas"]["DetectedSectionOut"] | null;
+            /**
+             * Symmetry Used
+             * @description A custom section: whether B.6.3 took the section as symmetric about the axis of bending (true: B.6.3.2, false: B.6.3.3)
+             */
+            symmetry_used?: boolean | null;
+            /**
+             * Symmetry Source
+             * @description Where `symmetry_used` comes from: 'detected from the drawing' or 'typed by you' (typed always wins)
+             */
+            symmetry_source?: string | null;
+            /**
+             * Section Type Matches
+             * @description A custom section: false when the detected shape is not the section_type you chose (your choice is used); null when nothing was detected for comparison
+             */
+            section_type_matches?: boolean | null;
             /**
              * Moment Figure
              * @description Plotly figure: M_csm,c,Rd against eps_csm / eps_y
@@ -592,6 +609,8 @@ export interface components {
             gamma_m0: number;
             /** @default schematic */
             graph_view?: components["schemas"]["GraphView"];
+            /** @description The nodes and links of a custom section. Used only to detect its type (B.2); the resistance does not use it */
+            custom_section?: components["schemas"]["CustomPropertiesRequest"] | null;
         };
         /** CompressionResponse */
         CompressionResponse: {
@@ -636,6 +655,8 @@ export interface components {
             notes: string[];
             /** Trace */
             trace: components["schemas"]["TraceStepOut"][];
+            /** @description A custom section: its detected type (geometry, not a rule) */
+            detected_section?: components["schemas"]["DetectedSectionOut"] | null;
             /**
              * Capacity Figure
              * @description Plotly figure: N_csm,Rd / (A f_y / gamma_M0) against slenderness
@@ -733,6 +754,120 @@ export interface components {
          * @enum {string}
          */
         DesignAxisMethodKey: "midway" | "equilibrium";
+        /**
+         * DetectedPlateOut
+         * @description A plate of the line model: one link, or a straight chain of links of one thickness.
+         */
+        DetectedPlateOut: {
+            /**
+             * Links
+             * @description Link numbers, counted from 1 in the order given
+             */
+            links: number[];
+            start: components["schemas"]["NodePointOut"];
+            end: components["schemas"]["NodePointOut"];
+            /**
+             * Thickness
+             * @description t [mm]
+             */
+            thickness: number;
+            /**
+             * Length
+             * @description Centreline length [mm]
+             */
+            length: number;
+            /**
+             * Role
+             * @description internal: both ends joined to other links; outstand: one free end; free: both ends free
+             * @enum {string}
+             */
+            role: "internal" | "outstand" | "free";
+        };
+        /**
+         * DetectedSectionOut
+         * @description The type and symmetry of a custom section, read from its nodes and links: geometry, not a
+         *     rule of EN 1993-1-4. The user can override both (the section type, `symmetric_about_axis`).
+         */
+        DetectedSectionOut: {
+            /** @description None when the geometry is not one of the Annex B shapes (B.2) */
+            shape: components["schemas"]["SectionType"] | null;
+            /**
+             * Description
+             * @description Plain English, e.g. 'I-section with unequal flanges'
+             */
+            description: string;
+            /**
+             * Reason
+             * @description Why `shape` is None
+             */
+            reason?: string | null;
+            /**
+             * Label
+             * @description Always says: geometry, not a rule of EN 1993-1-4
+             */
+            label: string;
+            /**
+             * Symmetric About Y
+             * @description Mirror image in the horizontal centroidal axis y-y (z to -z)
+             */
+            symmetric_about_y: boolean;
+            /**
+             * Symmetric About Z
+             * @description Mirror image in the vertical centroidal axis z-z (y to -y)
+             */
+            symmetric_about_z: boolean;
+            /**
+             * Symmetric About Diagonal
+             * @description Equal-leg angle only: symmetric about its 45 degree axis, not y-y or z-z
+             */
+            symmetric_about_diagonal: boolean;
+            /**
+             * Legs Equal
+             * @description Angles: same length and thickness of both legs
+             */
+            legs_equal?: boolean | null;
+            /**
+             * Major Axis
+             * @description I-section, channel, T-section, RHS: the axis of the major axis of bending
+             */
+            major_axis?: ("y" | "z") | null;
+            /**
+             * Web Horizontal
+             * @description The web runs along y: the section is turned a quarter
+             */
+            web_horizontal: boolean;
+            /**
+             * Dimensions
+             * @description Overall h, b (along and across the web) and thicknesses t, t_w, t_f, where unambiguous [mm]; b1, b2, t_f1, t_f2 where the flanges differ
+             */
+            dimensions: {
+                [key: string]: number;
+            };
+            /**
+             * Width
+             * @description Bounding box along y [mm]
+             */
+            width: number;
+            /**
+             * Height
+             * @description Bounding box along z [mm]
+             */
+            height: number;
+            /** Plates */
+            plates: components["schemas"]["DetectedPlateOut"][];
+            /**
+             * Plate Roles
+             * @description One per link, in the order given
+             */
+            plate_roles: ("internal" | "outstand" | "free")[];
+            /** Notes */
+            notes: string[];
+            /**
+             * Tolerance
+             * @description Position tolerance of the detection [mm]
+             */
+            tolerance: number;
+        };
         /** ElasticModulusOut */
         ElasticModulusOut: {
             /**
@@ -1144,6 +1279,19 @@ export interface components {
             /** @description Design neutral axis when eps_csm,max > eps_y: midway between the elastic and plastic axes (B.6.3.3(3) approximation) or from cross-section equilibrium */
             method: components["schemas"]["DesignAxisMethodKey"];
         };
+        /** NodePointOut */
+        NodePointOut: {
+            /**
+             * X
+             * @description mm, to the right (your node table)
+             */
+            x: number;
+            /**
+             * Y
+             * @description mm, upwards (your node table)
+             */
+            y: number;
+        };
         /** PlateInput */
         PlateInput: {
             /** Label */
@@ -1426,6 +1574,8 @@ export interface components {
             rows: components["schemas"]["PropertyRowOut"][];
             /** Notes */
             notes: string[];
+            /** @description A custom section: the detected type and symmetry */
+            detected?: components["schemas"]["DetectedSectionOut"] | null;
         };
         /**
          * SectionType

@@ -1459,7 +1459,15 @@ def custom_bending_body(**changes: object) -> dict[str, object]:
         w_el=181_000,
         w_pl=222_000,
     )
-    return {**body, "custom_section": {"nodes": CUSTOM_NODES, "links": CUSTOM_LINKS}, **changes}
+    # the drawing is not symmetric about the major axis, so B.6.3.3 applies and its inputs are
+    # typed: depth 290, the elastic axis 114.3 mm above the bottom (the tension edge, sagging)
+    na = {"depth": 290, "elastic_axis": 114.3, "method": "equilibrium"}
+    return {
+        **body,
+        "custom_section": {"nodes": CUSTOM_NODES, "links": CUSTOM_LINKS},
+        "neutral_axis": na,
+        **changes,
+    }
 
 
 def test_custom_section_frames_find_the_neutral_axis_and_the_forces_balance() -> None:
@@ -1483,14 +1491,17 @@ def test_custom_section_frames_find_the_neutral_axis_and_the_forces_balance() ->
 
 def test_custom_section_hogging_turns_the_section_over() -> None:
     sagging = client.post(f"{V1}/bending", json=custom_bending_body()).json()
-    hogging = client.post(f"{V1}/bending", json=custom_bending_body(hogging=True)).json()
+    flipped = {"depth": 290, "elastic_axis": 175.7, "method": "equilibrium"}  # from the top edge
+    hogging = client.post(
+        f"{V1}/bending", json=custom_bending_body(hogging=True, neutral_axis=flipped)
+    ).json()
     a, b = api_frames(sagging["frames"])[-1], api_frames(hogging["frames"])[-1]
     # a different edge is compressed, so the strain at the other edge and the axis are different
     assert a["neutral_depth"] != pytest.approx(b["neutral_depth"], abs=1e-6)
     assert a["strain_profile"][0] != pytest.approx(b["strain_profile"][0])
     assert b["resultants"]["balance"] < 1e-8
-    # the resistance is the typed W and B.19/B.20: the same either way
-    assert sagging["resistance"] == hogging["resistance"]
+    # both go through B.6.3.3, whose ε_csm,max follows the typed axis from the tension fibre
+    assert sagging["max_strain"] is not None and hogging["max_strain"] is not None
 
 
 def test_custom_section_with_a_broken_table_is_still_a_bending_result_without_forces() -> None:
@@ -1509,3 +1520,109 @@ def test_a_symmetric_template_frames_are_unchanged_by_the_equilibrium() -> None:
     assert all(f["neutral_depth"] == 0.0 for f in api_frames(api["frames"]))
     last = api_frames(api["frames"])[-1]
     assert last["strain_profile"][0] == pytest.approx(-last["strain_profile"][-1])
+
+
+# --- detection of the type and symmetry of a custom section ---------------------------------------
+
+
+def test_custom_properties_carry_the_detected_section() -> None:
+    r = client.post(
+        f"{V1}/section-properties/custom", json={"nodes": CUSTOM_NODES, "links": CUSTOM_LINKS}
+    )
+    assert r.status_code == 200
+    d = r.json()["detected"]
+    assert d["shape"] == "I-section"
+    assert d["description"] == "I-section with unequal flanges"
+    assert d["reason"] is None
+    assert "not a rule of EN 1993-1-4" in d["label"]
+    assert d["symmetric_about_y"] is False and d["symmetric_about_z"] is True
+    assert d["symmetric_about_diagonal"] is False and d["legs_equal"] is None
+    assert d["major_axis"] == "y" and d["web_horizontal"] is False
+    assert d["dimensions"]["t_w"] == 6 and d["dimensions"]["t_f"] == 10
+    assert d["dimensions"]["b1"] == pytest.approx(194) and d["dimensions"]["b2"] == pytest.approx(
+        94
+    )
+    assert d["plate_roles"] == ["internal", "outstand", "outstand", "outstand", "outstand"]
+    assert d["plates"][0]["links"] == [1]
+    assert d["plates"][0]["role"] == "internal" and d["plates"][0]["length"] == pytest.approx(280)
+    assert d["tolerance"] > 0 and d["notes"]
+
+
+def test_custom_properties_for_a_shape_outside_annex_b_say_why() -> None:
+    cross_nodes = [
+        {"id": 1, "x": 0, "y": 0},
+        {"id": 2, "x": 50, "y": 0},
+        {"id": 3, "x": -50, "y": 0},
+        {"id": 4, "x": 0, "y": 50},
+        {"id": 5, "x": 0, "y": -50},
+    ]
+    cross_links = [{"from_node": 1, "to_node": n, "thickness": 5} for n in (2, 3, 4, 5)]
+    d = client.post(
+        f"{V1}/section-properties/custom", json={"nodes": cross_nodes, "links": cross_links}
+    ).json()["detected"]
+    assert d["shape"] is None and "Annex B" in d["reason"]
+    assert d["description"] == "not one of the Annex B shapes"
+    assert d["symmetric_about_y"] is True and d["symmetric_about_z"] is True
+
+
+def test_template_section_properties_have_no_detection() -> None:
+    body = {"shape": "rectangular hollow section", "h": 100, "b": 50, "t": 4, "r_o": 6}
+    r = client.post(f"{V1}/section-properties", json=body)
+    assert r.status_code == 200
+    assert r.json()["detected"] is None
+
+
+def test_the_example_goes_through_b633_by_itself_and_asks_for_its_inputs() -> None:
+    r = client.post(f"{V1}/bending", json=custom_bending_body(neutral_axis=None))
+    assert r.status_code == 422  # B.6.3.3 needs the typed neutral-axis inputs
+    assert "B.6.3.3" in r.text and "unequal flanges" in r.text
+    ok = client.post(f"{V1}/bending", json=custom_bending_body())
+    assert ok.status_code == 200
+    out = ok.json()
+    assert out["max_strain"] is not None
+    assert out["symmetry_used"] is False
+    assert out["symmetry_source"] == "detected from the drawing"
+    assert out["section_type_matches"] is True
+    assert out["detected_section"]["shape"] == "I-section"
+    assert any("B.6.3.3 applies" in n for n in out["notes"])
+    steps = {step["symbol"]: step for step in out["trace"]}
+    assert steps["sym_axis"]["value"] == 0.0
+    assert steps["sym_axis"]["source"]["kind"] == "derived"
+
+
+def test_a_typed_symmetry_overrides_the_drawing_in_the_api() -> None:
+    out = client.post(
+        f"{V1}/bending", json=custom_bending_body(neutral_axis=None, symmetric_about_axis=True)
+    ).json()
+    assert out["max_strain"] is None
+    assert out["symmetry_used"] is True and out["symmetry_source"] == "typed by you"
+    assert out["detected_section"]["symmetric_about_y"] is False
+    assert any("Your choice is used" in n for n in out["notes"])
+    assert "sym_axis [your choice]" in {step["symbol"] for step in out["trace"]}
+
+
+def test_a_typed_section_type_overrides_the_detected_shape_in_the_api() -> None:
+    out = client.post(
+        f"{V1}/bending", json=custom_bending_body(section_type="rectangular hollow section")
+    ).json()
+    assert out["section_type_matches"] is False
+    assert out["detected_section"]["shape"] == "I-section"
+    assert any("look like an I-section" in n for n in out["notes"])
+
+
+def test_template_and_plain_bending_have_no_detection_fields() -> None:
+    for body in (template_bending_body(), bending_body()):
+        out = client.post(f"{V1}/bending", json=body).json()
+        assert out["detected_section"] is None
+        assert out["symmetry_used"] is None and out["symmetry_source"] is None
+        assert out["section_type_matches"] is None
+
+
+def test_compression_reports_the_detection_of_a_custom_section() -> None:
+    body = compression_body(custom_section={"nodes": CUSTOM_NODES, "links": CUSTOM_LINKS})
+    out = client.post(f"{V1}/compression", json=body).json()
+    assert out["detected_section"]["shape"] == "I-section"
+    assert any("Detected from your nodes and links" in n for n in out["notes"])
+    plain = client.post(f"{V1}/compression", json=compression_body()).json()
+    assert plain["detected_section"] is None
+    assert plain["resistance"] == out["resistance"]  # the drawing is not an input

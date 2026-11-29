@@ -280,6 +280,13 @@
       "why": "B.6.3.3(3) allows both. Midway is the printed approximation. Equilibrium solves ∫σ dA = 0 on the section outline with the B.4 curve (Gere, 10.7).",
       "where": "Your choice. Midway needs z_pl. Equilibrium needs a section template or a custom section, and is not built for angles.",
       "source": "In EN 1993-1-4 (B.6.3.3(3))"
+    },
+    "symmetricAboutAxis": {
+      "name": "Symmetric about the axis of bending",
+      "what": "Whether the section is its own mirror image in the axis it bends about. For a custom section the tool reads it from your nodes and links; you can override it.",
+      "why": "Symmetric: B.6.3.2 applies. Not symmetric (unequal flanges, a channel about its minor axis, a T-section about its major axis, an angle): B.6.3.3 applies and needs the neutral-axis inputs.",
+      "where": "Detected from the drawing (geometry, not a rule of EN 1993-1-4). Change it only if the detection is wrong; your choice always wins.",
+      "source": "In EN 1993-1-4 (B.6.3.2, B.6.3.3)"
     }
   }
 }

@@ -140,6 +140,7 @@ README row marked done. A contract test (service against API) covers every new e
 | 2b | B.5.2(2) numerical σ_cr,cs by finite strip | starts with a spike. `buckling/`: pyCUFSM (pinned 0.2.0) behind one module; the strip model of the five plate templates; the signature curve, the cFSM mode shares and the mode shapes; σ_cr,cs from the first local minimum; a `finite_strip` route for B.5, B.6.2 and B.6.3; `POST /api/v1/buckling` | "Finite strip analysis" under Slenderness from; the signature curve coloured by mode; pick a point to see the cross-section mode in 2D, the G, D, L, O shares and the member in 3D; Help topic "Buckling modes". Spec in section 4g |
 | 2c | resultant forces of the stress block (textbook, not a clause), DONE 2026-11-24 for templates symmetric about the bending axis | the compression and tension forces, their lines of action, the lever arm and the moment of the drawn stress block at every Stage frame, by exact integration of the frame's stress over the section outline (Gere eqs. 10-3 and 10-4); never used for a resistance | a "Forces" choice on the Stage for bending: the two resultants and the lever arm in the 2D drawing and the 3D cut, the block split into its parts, the block's moment beside M_csm,c,Rd. Spec in section 4i |
 | 3 | B.6.3.1 and B.6.3.3 | B.6.3.3(1) for channel minor axis, T-section major axis and angles (B.19 or B.20 with ε_csm,max, the first-yield fibre); B.18 (needs λ_LT and M_c,Rd as inputs); ε_csm,max and ε_csm,t from the linear strain assumption. ε_csm,t first uses the elastic neutral axis; if ε_csm,max > ε_y, it is recalculated at the midway point between the elastic and plastic axes (the approximation printed in B.6.3.3(3)), with both axis positions typed in. B.6.3.3(3) also allows the design axis from cross-section equilibrium; the code gives no procedure for it, so it uses the cited method of section 9 and is the user's choice beside the midway approximation | interpolation chart; neutral-axis shift diagram for angles, channels, T-sections |
+| 3b | detection of the type and symmetry of a custom section (for B.6.3.3, B.6.4, Table B.2, B.2 scope), DONE 2026-11-29 (backend) | `sections/detect.py`: `detect_custom_section(nodes, links)` merges straight chains, reads the pattern of the plates (RHS, I-section, T-section, channel, angle, else none with the reason), mirrors every plate in y-y and z-z for the symmetry, gives h, b, thicknesses, equal legs and a role per link (internal, outstand, free); `services.run_bending` uses it when `symmetric_about_axis` is not typed (and for h/b and legs of Table B.2); typed choices win and are noted; `POST /api/v1/section-properties/custom` returns `detected`, bending and compression return `detected_section` | the UI shows "Detected: ..." with a "Wrong? Edit" dialog (not built) |
 | 4 | B.6.4.1 RHS | `csm/combined.py`: B.21 to B.24 for RHS. Refuses bending with tension, and channels, T-sections and angles (outside B.6.4, B.3(2)). I-sections and CHS show "not built yet (phase 5)", which is not a refusal | interaction curve; biaxial surface |
 | 5 | B.6.4.2 and B.6.4.3 | B.25 to B.27, I-section values for B.23, B.28 and B.29. Refuses channels, T-sections and angles, which fall under EN 1993-1-1 8.2.9 (outside the Annex) | I-section and CHS interaction curves |
 | 6 | B.1 to B.3 wrapper | an applicability gate (section type, slenderness limits, a reminder of the member limits), and a summary that places N_csm,t,Rd, N_csm,Rd, M_csm,c,Rd where 8.2 uses N_t,Rd, N_c,Rd, M_c,Rd | "Summary" page: all resistances in one place, with the flow diagram |
@@ -1164,6 +1165,27 @@ the gain surface, the 3D stub column and the stocky-against-slender view with re
 
 ## 9. Decisions needed from you
 
+**Decided 2026-11-29 (custom-section detection):**
+
+- Detection is automatic: the type and the symmetry of a custom section come from the nodes and links and are used without
+  asking. The UI shows "Detected: ..." with a "Wrong? Edit" dialog where the user overrides the section type and the
+  symmetry. The backend takes the override as `section_type` and `symmetric_about_axis` and says in the notes, the
+  trace (`sym_axis [your choice]`) and the response (`symmetry_source`, `section_type_matches`) when it differs from the
+  drawing. A typed choice always wins.
+- Line model (as `sections/properties.py`): straight chains of one thickness through a node with only two links are one
+  plate; the node-degree pattern and the directions give the shape; all plates must be parallel to y or z (rotated or
+  inclined drawings, Z-sections, lips and separate pieces are `shape: null` with the reason). Unequal flanges or
+  thicknesses keep the shape and change the symmetry. Tolerance: a thousandth of the larger side for positions, the same
+  fraction of the larger thickness.
+- Symmetry about y-y (horizontal) and z-z (vertical) is a mirror test of the plates with their thicknesses. An equal-leg
+  angle is symmetric about its 45° axis only (`symmetric_about_diagonal`); B.6.3.3 treats angles as not symmetric.
+- A shape that is not one of the B.2 shapes is noted, not refused: the section type the user chose is used for Table B.2,
+  and B.6.3.2 or B.6.3.3 follows the drawn symmetry.
+- The website example (unequal-flange I-section about its major axis) now goes through B.6.3.3 and the engine asks for the
+  typed neutral-axis inputs; the web form still has to offer them.
+- Every value is geometry, "not a rule of EN 1993-1-4"; trace steps `sym_axis`, `shape_ok`, `h/b`, `legs_eq` have the
+  source kind "derived".
+
 **Decided 2026-11-29 (B.6.3.3 readings, built in the engine):**
 
 - Positions are typed from the extreme tension fibre toward the extreme compression fibre: h_b (depth along the
@@ -1178,7 +1200,7 @@ the gain surface, the 3D stub column and the stocky-against-slender view with re
   are the tilted principal axes u-v and the outline is not rotated to them; the midway method works for angles.
 - `symmetric_about_axis` (BendingInput, BendingForm, BendingRequest) overrides the type table: None keeps it, False sends
   any shape (for example an I-section with unequal flanges) through B.6.3.3, True through B.6.3.2. Detecting it from the
-  geometry is a later step.
+  geometry is `sections/detect.py` (section 4, phase 3b).
 
 **Decided 2026-11-28:**
 

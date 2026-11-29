@@ -138,6 +138,7 @@ def compression(request: s.CompressionRequest) -> s.CompressionResponse:
     result = outcome.result
     schematic = request.graph_view is s.GraphView.SCHEMATIC
     deformation = outcome.deformation
+    custom_notes = [] if outcome.custom is None else list(outcome.custom.notes)
     return s.CompressionResponse(
         material=mappers.material_out(material, request.material.designation),
         family=mappers.family_key(deformation.family),
@@ -151,8 +152,11 @@ def compression(request: s.CompressionRequest) -> s.CompressionResponse:
         yield_resistance=result.yield_resistance,
         above_yield=result.above_yield,
         frames=mappers.stage_frames_out(result.frames),
-        notes=list(deformation.notes) + list(result.notes),
+        notes=list(deformation.notes) + list(result.notes) + custom_notes,
         trace=mappers.trace_steps(outcome.trace),
+        detected_section=mappers.detected_section_out(
+            None if outcome.custom is None else outcome.custom.detected
+        ),
         capacity_figure=plotly_figures.compression_capacity_figure(
             model, deformation.capacity, result
         ),
@@ -171,6 +175,8 @@ def bending(request: s.BendingRequest) -> s.BendingResponse:
     outcome = services.run_bending(model, form)
     result = outcome.result
     deformation = outcome.deformation
+    custom = outcome.custom
+    custom_notes = [] if custom is None else list(custom.notes)
     return s.BendingResponse(
         material=mappers.material_out(material, request.material.designation),
         family=mappers.family_key(deformation.family),
@@ -192,8 +198,12 @@ def bending(request: s.BendingRequest) -> s.BendingResponse:
         above_elastic=result.above_elastic,
         above_plastic=result.above_plastic,
         frames=mappers.stage_frames_out(result.frames),
-        notes=list(deformation.notes) + list(result.notes),
+        notes=custom_notes + list(deformation.notes) + list(result.notes),
         trace=mappers.trace_steps(outcome.trace),
+        detected_section=mappers.detected_section_out(None if custom is None else custom.detected),
+        symmetry_used=None if custom is None else custom.symmetric,
+        symmetry_source=None if custom is None else custom.symmetry_source,
+        section_type_matches=None if custom is None else custom.shape_matches,
         moment_figure=plotly_figures.bending_moment_figure(
             model, deformation.capacity, result, form.w_el, form.w_pl, form.gamma_m0
         ),
@@ -220,7 +230,8 @@ def custom_section_properties(request: s.CustomPropertiesRequest) -> s.SectionPr
     and links. Each link is a rectangle of its length and thickness (the thin-walled line model)."""
     nodes, links = mappers.custom_nodes_and_links(request)
     result = services.run_custom_properties(nodes, links)
-    return mappers.section_properties_out(result)
+    detected = services.run_custom_detection(nodes, links)
+    return mappers.section_properties_out(result, detected)
 
 
 @router.post("/section-comparison", response_model=s.ComparisonResponse, responses=ERRORS)

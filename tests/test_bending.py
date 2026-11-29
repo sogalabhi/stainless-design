@@ -46,7 +46,7 @@ from stainless_csm.csm.deformation_capacity import (
 from stainless_csm.csm.equilibrium import equilibrium_axis
 from stainless_csm.material_models.csm_bilinear import CSMBilinearModel
 from stainless_csm.materials.material import Material
-from stainless_csm.sections.properties import WidthProfile, outline
+from stainless_csm.sections.properties import CustomLink, CustomNode, WidthProfile, outline
 from stainless_csm.sections.templates import Fabrication, PlateRole, TSection
 
 B19, B20 = BendingFormula.B19, BendingFormula.B20
@@ -1261,3 +1261,185 @@ def test_symmetric_about_axis_override_sends_an_i_section_through_b633() -> None
         h_over_b=1.0, symmetric_about_axis=True,
     )  # fmt: skip
     assert CSMBending(forced).calculate().max_strain is None
+
+
+# --- a custom section: the type and the symmetry come from the drawing ---------------
+
+
+def drawn(points: list[tuple[float, float]], links: list[tuple[int, int, float]]) -> dict[str, Any]:
+    return {
+        "custom_nodes": tuple(CustomNode(i, x, y) for i, (x, y) in enumerate(points, start=1)),
+        "custom_links": tuple(CustomLink(a, b, t) for a, b, t in links),
+    }
+
+
+# the website's example: an I-section with unequal flanges (194 and 94 mm wide), web 280 x 6
+UNEQUAL_I = drawn(
+    [(0, 0), (0, 280), (-47, 280), (47, 280), (-97, 0), (97, 0)],
+    [(1, 2, 6), (3, 2, 10), (2, 4, 10), (5, 1, 10), (1, 6, 10)],
+)
+EQUAL_I = drawn(
+    [(0, 0), (0, 280), (-47, 280), (47, 280), (-47, 0), (47, 0)],
+    [(1, 2, 6), (3, 2, 10), (2, 4, 10), (5, 1, 10), (1, 6, 10)],
+)
+CHANNEL_DRAWN = drawn(
+    [(0, 0), (0, 200), (60, 0), (60, 200)],
+    [(3, 1, 10), (1, 2, 6), (2, 4, 10)],
+)
+CROSS = drawn(
+    [(0, 0), (50, 0), (-50, 0), (0, 50), (0, -50)],
+    [(1, 2, 5), (1, 3, 5), (1, 4, 5), (1, 5, 5)],
+)
+B633_INPUTS = axes(114.3, None, EQUILIBRIUM, depth=290.0)
+
+
+def custom_run(
+    drawing: dict[str, Any], symmetric: bool | None = None, **changes: Any
+) -> services.BendingOutcome:
+    form = dataclasses.replace(
+        service_form(plate(100, 5, 4.0), **changes), symmetric_about_axis=symmetric, **drawing
+    )
+    return services.run_bending(CSMBilinearModel(grade_material("1.4307")), form)
+
+
+def test_the_unequal_flange_i_section_goes_through_b633_by_itself() -> None:
+    out = custom_run(UNEQUAL_I, neutral_axis=B633_INPUTS)
+    assert out.result.max_strain is not None  # B.6.3.3, not B.6.3.2
+    custom = out.custom
+    assert custom is not None and custom.detected is not None
+    assert custom.detected.shape is I_SECTION and custom.symmetric is False
+    assert custom.symmetry_source == "detected from the drawing" and custom.shape_matches is True
+    assert any("B.6.3.3 applies" in note for note in custom.notes)
+    step = out.trace.get("sym_axis")
+    assert step.value == 0.0 and step.symbol in [s.symbol for s in out.trace]
+    assert source_of(step).kind is SourceKind.DERIVED
+    assert "not a rule of EN 1993-1-4" in source_of(step).citation
+    assert out.trace.get("shape_ok").value == 1.0
+    symbols = [s.symbol for s in out.trace]
+    assert symbols.index("sym_axis") < symbols.index("M_csm,c,Rd")
+
+
+def test_without_the_b633_inputs_the_detected_case_asks_for_them() -> None:
+    with pytest.raises(InvalidSectionError) as error:
+        custom_run(UNEQUAL_I)  # no silent fall back to B.6.3.2
+    text = str(error.value)
+    assert "I-section with unequal flanges" in text and "B.6.3.3" in text
+    assert "elastic neutral axis" in text and "set the section as symmetric" in text
+
+
+def test_a_symmetric_drawing_stays_on_b632() -> None:
+    out = custom_run(EQUAL_I)
+    assert out.result.max_strain is None
+    assert out.custom is not None and out.custom.symmetric is True
+    assert out.custom.symmetry_source == "detected from the drawing"
+    assert out.trace.get("sym_axis").value == 1.0
+    # the same numbers as a drawing-free run: the detection only decides the route
+    assert out.result.resistance == service_run(plate(100, 5, 4.0)).result.resistance
+
+
+def test_a_typed_symmetry_wins_over_the_drawing_and_says_so() -> None:
+    out = custom_run(UNEQUAL_I, symmetric=True)
+    assert out.result.max_strain is None  # B.6.3.2, as typed
+    custom = out.custom
+    assert custom is not None and custom.symmetric is True
+    assert custom.symmetry_source == "typed by you"
+    assert any("Your choice is used" in n and "not symmetric" in n for n in custom.notes)
+    mine = out.trace.get("sym_axis [your choice]")
+    assert mine.value == 1.0 and source_of(mine).kind is SourceKind.INPUT
+    assert out.trace.get("sym_axis").value == 0.0
+    # typing what the drawing says adds no second step
+    agreeing = custom_run(UNEQUAL_I, symmetric=False, neutral_axis=B633_INPUTS)
+    assert "sym_axis [your choice]" not in [s.symbol for s in agreeing.trace]
+    assert agreeing.custom is not None and agreeing.custom.symmetry_source == "typed by you"
+
+
+def test_a_typed_section_type_wins_over_the_detected_shape_and_says_so() -> None:
+    out = custom_run(EQUAL_I, section_type=RHS)  # RHS: Table B.2 has one row for any axis
+    custom = out.custom
+    assert custom is not None and custom.shape_matches is False
+    assert any("look like an I-section" in n and "Your choice is used" in n for n in custom.notes)
+    assert out.trace.get("shape_ok").value == 0.0
+    assert out.result.alpha == 2.0
+
+
+def test_a_drawing_that_is_not_an_annex_b_shape_is_noted_not_refused() -> None:
+    out = custom_run(CROSS)
+    custom = out.custom
+    assert custom is not None and custom.detected is not None and custom.detected.shape is None
+    assert custom.shape_matches is False
+    assert any("not one of the Annex B shapes (B.2)" in n for n in custom.notes)
+    assert any("I-section you chose" in n or "(I-section) is used" in n for n in custom.notes)
+    assert out.result.resistance > 0  # B.6.3.2 ran on the typed section type
+
+
+def test_a_broken_table_gives_a_note_and_the_typed_behaviour() -> None:
+    broken = drawn([(0, 0)], [(1, 99, 5)])
+    out = custom_run(broken)
+    assert out.custom is not None and out.custom.detected is None
+    assert any("were not detected" in n for n in out.custom.notes)
+    assert out.result.max_strain is None
+
+
+def test_h_over_b_of_a_drawn_channel_picks_the_row_of_table_b2() -> None:
+    # channel about the minor axis: h/b = (200 + 10 + ...) / 60 is above 2, so α = 1.0 (not 1.5)
+    out = custom_run(
+        CHANNEL_DRAWN, section_type=CHANNEL, axis=MINOR, neutral_axis=axes(20, 30, MIDWAY, 60)
+    )
+    d = out.custom.detected if out.custom else None
+    assert d is not None and d.shape is CHANNEL and d.h_over_b is not None and d.h_over_b >= 2
+    assert out.result.alpha == 1.0
+    step = out.trace.get("h/b [drawing]")
+    assert step.value == pytest.approx(d.h_over_b)
+    assert source_of(step).kind is SourceKind.DERIVED
+    assert out.custom is not None and out.custom.symmetric is False  # the channel's minor axis
+    assert out.result.max_strain is not None
+
+
+def test_a_drawn_channel_about_its_major_axis_is_symmetric() -> None:
+    out = custom_run(CHANNEL_DRAWN, section_type=CHANNEL, axis=MAJOR)
+    assert out.custom is not None and out.custom.symmetric is True
+    assert out.result.max_strain is None and out.result.alpha == 2.0
+    assert "h/b [drawing]" not in [s.symbol for s in out.trace]  # the table does not ask for it
+
+
+def test_equal_and_unequal_drawn_angles_pick_their_rows() -> None:
+    equal = drawn([(0, 0), (80, 0), (0, 80)], [(2, 1, 8), (1, 3, 8)])
+    unequal = drawn([(0, 0), (60, 0), (0, 100)], [(2, 1, 8), (1, 3, 8)])
+    kwargs: dict[str, Any] = {
+        "section_type": ANGLE,
+        "axis": MAJOR,
+        "neutral_axis": axes(30, 40, MIDWAY, 80),
+    }
+    a, b = custom_run(equal, **kwargs), custom_run(unequal, **kwargs)
+    assert (a.result.alpha, b.result.alpha) == (1.0, 1.5)
+    assert a.trace.get("legs_eq").value == 1.0 and b.trace.get("legs_eq").value == 0.0
+    assert a.custom is not None and a.custom.symmetric is False  # angles: B.6.3.3
+    assert any("45°" in n for n in a.custom.detected.notes) if a.custom.detected else False
+
+
+def test_the_bounding_box_gives_h_over_b_when_the_type_is_not_the_detected_one() -> None:
+    # a channel drawing checked as a T-section about its major axis: Table B.2 needs h/b
+    out = custom_run(
+        CHANNEL_DRAWN, section_type=T_SECTION, axis=MAJOR, neutral_axis=axes(40, 50, MIDWAY, 210)
+    )
+    assert out.custom is not None and out.custom.shape_matches is False
+    assert any("bounding box" in n for n in out.custom.notes)
+    assert out.trace.get("h/b [drawing]").value == pytest.approx(210 / 63)
+    assert out.result.alpha == 1.5  # h/b >= 1
+
+
+def test_a_template_section_is_unchanged_by_the_detection() -> None:
+    geometry = services.GeometryForm(
+        services.GeometryKind.TEMPLATE,
+        shape=I_SECTION,
+        fabrication=Fabrication.ROLLED,
+        h=200,
+        b=100,
+        tw=5.6,
+        tf=8.5,
+        r=12,
+        k_sigma={PlateRole.WEB: 4.0, PlateRole.FLANGE: 0.43},
+    )
+    out = service_run(geometry)
+    assert out.custom is None
+    assert not {"sym_axis", "shape_ok", "h/b [drawing]"} & {s.symbol for s in out.trace}

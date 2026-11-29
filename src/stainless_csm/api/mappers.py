@@ -1,5 +1,7 @@
 """Engine objects to response schemas."""
 
+from typing import Literal
+
 from stainless_csm import formatting as fmt
 from stainless_csm import services
 from stainless_csm.api import schemas as s
@@ -19,6 +21,7 @@ from stainless_csm.csm.stress_resultants import Resultants
 from stainless_csm.data.repository import GradeRepository, csm_coefficients_for
 from stainless_csm.material_models.csm_bilinear import CSMBilinearModel
 from stainless_csm.materials.material import Material
+from stainless_csm.sections import detect
 from stainless_csm.sections import properties as props
 from stainless_csm.sections.templates import Fabrication, PlateRole, TemplatePlate
 
@@ -285,6 +288,11 @@ def family_key(family: SectionFamily) -> s.FamilyKey:
 
 
 def compression_form(request: s.CompressionRequest) -> services.CompressionForm:
+    nodes, links = (
+        ([], [])
+        if request.custom_section is None
+        else custom_nodes_and_links(request.custom_section)
+    )
     return services.CompressionForm(
         deformation=deformation_form(
             s.DeformationRequest(
@@ -296,6 +304,8 @@ def compression_form(request: s.CompressionRequest) -> services.CompressionForm:
         ),
         area=request.area,
         gamma_m0=request.gamma_m0,
+        custom_nodes=tuple(nodes),
+        custom_links=tuple(links),
     )
 
 
@@ -551,7 +561,54 @@ def _modulus(sides: dict[str, float]) -> s.ElasticModulusOut:
     )
 
 
-def section_properties_out(p: props.SectionProperties) -> s.SectionPropertiesResponse:
+def _node_point(point: tuple[float, float]) -> s.NodePointOut:
+    return s.NodePointOut(x=point[0], y=point[1])
+
+
+def detected_section_out(d: detect.DetectedSection | None) -> s.DetectedSectionOut | None:
+    """The detection of a custom section; None where there is none."""
+    if d is None:
+        return None
+    return s.DetectedSectionOut(
+        shape=d.shape,
+        description=d.description,
+        reason=d.reason,
+        label=d.label,
+        symmetric_about_y=d.symmetric_about_y,
+        symmetric_about_z=d.symmetric_about_z,
+        symmetric_about_diagonal=d.symmetric_about_diagonal,
+        legs_equal=d.legs_equal,
+        major_axis="y" if d.major_axis == "y" else "z" if d.major_axis == "z" else None,
+        web_horizontal=d.web_horizontal,
+        dimensions=dict(d.dimensions),
+        width=d.width,
+        height=d.height,
+        plates=[
+            s.DetectedPlateOut(
+                links=[i + 1 for i in plate.links],
+                start=_node_point(plate.start),
+                end=_node_point(plate.end),
+                thickness=plate.thickness,
+                length=plate.length,
+                role=_role(plate.role),
+            )
+            for plate in d.plates
+        ],
+        plate_roles=[_role(role) for role in d.plate_roles],
+        notes=list(d.notes),
+        tolerance=d.tolerance,
+    )
+
+
+def _role(role: str) -> Literal["internal", "outstand", "free"]:
+    if role == detect.INTERNAL:
+        return "internal"
+    return "outstand" if role == detect.OUTSTAND else "free"
+
+
+def section_properties_out(
+    p: props.SectionProperties, detected: detect.DetectedSection | None = None
+) -> s.SectionPropertiesResponse:
     return s.SectionPropertiesResponse(
         shape=p.shape,
         label=props.LABEL,
@@ -598,4 +655,5 @@ def section_properties_out(p: props.SectionProperties) -> s.SectionPropertiesRes
             "a calculation only when you click Use, which copies the value into its input field.",
             "No torsion constant or warping constant: Annex B does not use them.",
         ],
+        detected=detected_section_out(detected),
     )

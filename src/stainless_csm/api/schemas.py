@@ -512,6 +512,87 @@ class CompressionFormulaKey(StrEnum):
     B16 = "b16"
 
 
+class CustomNodeIn(BaseModel):
+    id: int = Field(description="The number the links refer to")
+    x: float = Field(description="mm, to the right")
+    y: float = Field(description="mm, upwards")
+
+
+class CustomLinkIn(BaseModel):
+    from_node: int = Field(description="Node id at one end of the plate")
+    to_node: int = Field(description="Node id at the other end")
+    thickness: float = Field(description="Plate thickness t [mm]")
+
+
+class CustomPropertiesRequest(BaseModel):
+    """A custom section: the nodes (x, y) and the flat plates between them."""
+
+    nodes: list[CustomNodeIn]
+    links: list[CustomLinkIn]
+
+
+class NodePointOut(BaseModel):
+    x: float = Field(description="mm, to the right (your node table)")
+    y: float = Field(description="mm, upwards (your node table)")
+
+
+class DetectedPlateOut(BaseModel):
+    """A plate of the line model: one link, or a straight chain of links of one thickness."""
+
+    links: list[int] = Field(description="Link numbers, counted from 1 in the order given")
+    start: NodePointOut
+    end: NodePointOut
+    thickness: float = Field(description="t [mm]")
+    length: float = Field(description="Centreline length [mm]")
+    role: Literal["internal", "outstand", "free"] = Field(
+        description="internal: both ends joined to other links; outstand: one free end; "
+        "free: both ends free"
+    )
+
+
+class DetectedSectionOut(BaseModel):
+    """The type and symmetry of a custom section, read from its nodes and links: geometry, not a
+    rule of EN 1993-1-4. The user can override both (the section type, `symmetric_about_axis`)."""
+
+    shape: SectionType | None = Field(
+        description="None when the geometry is not one of the Annex B shapes (B.2)"
+    )
+    description: str = Field(description="Plain English, e.g. 'I-section with unequal flanges'")
+    reason: str | None = Field(default=None, description="Why `shape` is None")
+    label: str = Field(description="Always says: geometry, not a rule of EN 1993-1-4")
+    symmetric_about_y: bool = Field(
+        description="Mirror image in the horizontal centroidal axis y-y (z to -z)"
+    )
+    symmetric_about_z: bool = Field(
+        description="Mirror image in the vertical centroidal axis z-z (y to -y)"
+    )
+    symmetric_about_diagonal: bool = Field(
+        description="Equal-leg angle only: symmetric about its 45 degree axis, not y-y or z-z"
+    )
+    legs_equal: bool | None = Field(
+        default=None, description="Angles: same length and thickness of both legs"
+    )
+    major_axis: Literal["y", "z"] | None = Field(
+        default=None,
+        description="I-section, channel, T-section, RHS: the axis of the major axis of bending",
+    )
+    web_horizontal: bool = Field(
+        description="The web runs along y: the section is turned a quarter"
+    )
+    dimensions: dict[str, float] = Field(
+        description="Overall h, b (along and across the web) and thicknesses t, t_w, t_f, where "
+        "unambiguous [mm]; b1, b2, t_f1, t_f2 where the flanges differ"
+    )
+    width: float = Field(description="Bounding box along y [mm]")
+    height: float = Field(description="Bounding box along z [mm]")
+    plates: list[DetectedPlateOut]
+    plate_roles: list[Literal["internal", "outstand", "free"]] = Field(
+        description="One per link, in the order given"
+    )
+    notes: list[str]
+    tolerance: float = Field(description="Position tolerance of the detection [mm]")
+
+
 class CompressionRequest(BaseModel):
     """The B.5 inputs of the section, plus the area and gamma_M0 (inputs, never assumed)."""
 
@@ -524,6 +605,11 @@ class CompressionRequest(BaseModel):
     area: float = Field(description="Cross-section area A [mm2]")
     gamma_m0: float = Field(description="Partial factor gamma_M0, an input")
     graph_view: GraphView = GraphView.SCHEMATIC
+    custom_section: CustomPropertiesRequest | None = Field(
+        default=None,
+        description="The nodes and links of a custom section. Used only to detect its type "
+        "(B.2); the resistance does not use it",
+    )
 
 
 class CompressionResponse(BaseModel):
@@ -545,6 +631,9 @@ class CompressionResponse(BaseModel):
     frames: StageFramesOut = Field(description="Strain and stress from zero to eps_csm")
     notes: list[str]
     trace: list[TraceStepOut]
+    detected_section: DetectedSectionOut | None = Field(
+        default=None, description="A custom section: its detected type (geometry, not a rule)"
+    )
     capacity_figure: dict[str, Any] = Field(
         description="Plotly figure: N_csm,Rd / (A f_y / gamma_M0) against slenderness"
     )
@@ -623,25 +712,6 @@ class BendingFormulaKey(StrEnum):
 
     B19 = "b19"
     B20 = "b20"
-
-
-class CustomNodeIn(BaseModel):
-    id: int = Field(description="The number the links refer to")
-    x: float = Field(description="mm, to the right")
-    y: float = Field(description="mm, upwards")
-
-
-class CustomLinkIn(BaseModel):
-    from_node: int = Field(description="Node id at one end of the plate")
-    to_node: int = Field(description="Node id at the other end")
-    thickness: float = Field(description="Plate thickness t [mm]")
-
-
-class CustomPropertiesRequest(BaseModel):
-    """A custom section: the nodes (x, y) and the flat plates between them."""
-
-    nodes: list[CustomNodeIn]
-    links: list[CustomLinkIn]
 
 
 class BendingRequest(BaseModel):
@@ -745,6 +815,26 @@ class BendingResponse(BaseModel):
     )
     notes: list[str]
     trace: list[TraceStepOut]
+    detected_section: DetectedSectionOut | None = Field(
+        default=None,
+        description="A custom section (custom_section given): its detected type and symmetry, "
+        "geometry and not a rule of EN 1993-1-4",
+    )
+    symmetry_used: bool | None = Field(
+        default=None,
+        description="A custom section: whether B.6.3 took the section as symmetric about the "
+        "axis of bending (true: B.6.3.2, false: B.6.3.3)",
+    )
+    symmetry_source: str | None = Field(
+        default=None,
+        description="Where `symmetry_used` comes from: 'detected from the drawing' or 'typed by "
+        "you' (typed always wins)",
+    )
+    section_type_matches: bool | None = Field(
+        default=None,
+        description="A custom section: false when the detected shape is not the section_type "
+        "you chose (your choice is used); null when nothing was detected for comparison",
+    )
     moment_figure: dict[str, Any] = Field(
         description="Plotly figure: M_csm,c,Rd against eps_csm / eps_y"
     )
@@ -855,3 +945,6 @@ class SectionPropertiesResponse(BaseModel):
     )
     rows: list[PropertyRowOut]
     notes: list[str]
+    detected: DetectedSectionOut | None = Field(
+        default=None, description="A custom section: the detected type and symmetry"
+    )

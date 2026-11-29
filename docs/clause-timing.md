@@ -6,4 +6,5 @@ Times are local (IST). Each clause is one commit on the branch `annex-b-complete
 | Clause | Content | Start | End | Minutes | Commit | Notes |
 |---|---|---|---|---|---|---|
 | B.6.3.1(2) | Formula B.18, interpolation for 0.2 < λ_LT ≤ 0.4 | 2026-11-28 17:34:49 | not recorded | – | e4e4938 | The session ended before the agent reported, and file times were reset afterwards, so the end time is lost |
-| B.6.3.3 | Bending about an axis that is not one of symmetry | 2026-11-29 20:10:23 | 2026-11-29 20:23:05 | 12.7 | (this commit) | |
+| B.6.3.3 | Bending about an axis that is not one of symmetry | 2026-11-29 20:10:23 | 2026-11-29 20:23:05 | 12.7 | c796d3c | |
+| Detection | Custom-section type and symmetry (for B.6.3.3, B.6.4, Table B.2, B.2 scope) | 2026-11-29 20:26:04 | 2026-11-29 20:38:51 | 12.8 | (uncommitted) | |

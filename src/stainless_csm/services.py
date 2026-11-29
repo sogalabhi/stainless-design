@@ -6,9 +6,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from enum import Enum
 
+from stainless_csm.core import units
 from stainless_csm.core.enums import SectionType, StainlessFamily
 from stainless_csm.core.errors import InvalidSectionError
-from stainless_csm.core.trace import CalcTrace
+from stainless_csm.core.trace import CalcStep, CalcTrace, Source, SourceKind, user_input
 from stainless_csm.csm.bending import CLAUSES as BENDING_CLAUSES
 from stainless_csm.csm.bending import (
     BendingAxis,
@@ -18,6 +19,7 @@ from stainless_csm.csm.bending import (
     NeutralAxisInput,
     check_scope,
     require_neutral_axis,
+    table_b2_rows,
 )
 from stainless_csm.csm.compression import CompressionInput, CompressionResult, CSMCompression
 from stainless_csm.csm.deformation_capacity import (
@@ -40,6 +42,7 @@ from stainless_csm.csm.tension import CSMTension, TensionInput, TensionResult
 from stainless_csm.data.repository import GradeRepository, csm_coefficients_for
 from stainless_csm.material_models.csm_bilinear import CSMBilinearModel
 from stainless_csm.materials.material import Material
+from stainless_csm.sections.detect import DetectedSection, detect_custom_section
 from stainless_csm.sections.properties import (
     CustomLink,
     CustomNode,
@@ -355,6 +358,99 @@ def run_custom_properties(nodes: list[CustomNode], links: list[CustomLink]) -> S
     return custom_section_properties(nodes, links)
 
 
+def run_custom_detection(nodes: list[CustomNode], links: list[CustomLink]) -> DetectedSection:
+    """The type, symmetry, dimensions and plate roles of a section typed as nodes and links.
+
+    Geometry, not a rule of EN 1993-1-4. Raises InvalidSectionError for a table that cannot be
+    drawn.
+    """
+    return detect_custom_section(nodes, links)
+
+
+# --- a custom section in a check: the detection, and where a typed choice differs from it -------
+
+
+@dataclass(frozen=True)
+class CustomSectionCheck:
+    """What the drawing of a custom section says about the check, and what was used.
+
+    `symmetric` is what B.6.3.2 or B.6.3.3 used for the axis of bending (the typed override, or
+    the detection); `shape_matches` is None when nothing was detected, True when the detected
+    shape is the section type the user chose.
+    """
+
+    detected: DetectedSection | None
+    symmetric: bool | None = None
+    symmetry_source: str | None = None  # "detected from the drawing" or "typed by you"
+    shape_matches: bool | None = None
+    notes: tuple[str, ...] = ()
+    steps: tuple[CalcStep, ...] = ()
+
+
+_DRAWING_SOURCE = Source(
+    SourceKind.DERIVED,
+    "Derived from your nodes and links (typed): geometry, not a rule of EN 1993-1-4",
+)
+_DETECTED = "detected from the drawing"
+_TYPED = "typed by you"
+
+
+def _detect_for_check(
+    nodes: tuple[CustomNode, ...], links: tuple[CustomLink, ...]
+) -> tuple[DetectedSection | None, list[str]]:
+    """The detection, or a note saying why there is none (the table cannot be drawn)."""
+    try:
+        return detect_custom_section(list(nodes), list(links)), []
+    except InvalidSectionError as error:
+        return None, [f"The type and symmetry of the section were not detected: {error}"]
+
+
+def _shape_notes(
+    detected: DetectedSection, chosen: SectionType | None
+) -> tuple[list[str], bool | None]:
+    """Notes on the detected shape against the section type the user chose (the choice wins)."""
+    if detected.shape is None:
+        reason = detected.reason or "it matches none of them"
+        return (
+            [
+                "The geometry of your nodes and links is not one of the Annex B shapes (B.2): "
+                f"{reason}"
+                + (f" The section type you chose ({chosen.value}) is used." if chosen else "")
+            ],
+            None if chosen is None else False,
+        )
+    if chosen is None:
+        return [f"Detected from your nodes and links: {detected.description}."], None
+    if detected.shape is chosen:
+        return [f"Detected from your nodes and links: {detected.description}."], True
+    return (
+        [
+            f"Your nodes and links look like {_article(detected.description)}, but the section "
+            f"type is {chosen.value}. Your choice is used; Table B.2 and the symmetry follow "
+            "the section type you chose and the drawing as noted."
+        ],
+        False,
+    )
+
+
+def _article(description: str) -> str:
+    return ("an " if description[:1].lower() in "aeiou" else "a ") + description
+
+
+def _flag(value: bool | None) -> float:
+    return 1.0 if value else 0.0
+
+
+def _ratio_matters(section_type: SectionType, axis: BendingAxis | None) -> bool:
+    """True where Table B.2 gives different α for different h/b for this shape and axis."""
+    return any(
+        row.section_type == section_type.value
+        and (row.axis == "any" or (axis is not None and row.axis == axis.value))
+        and (row.ratio_min is not None or row.ratio_max is not None)
+        for row in table_b2_rows()
+    )
+
+
 # --- B.6.2: compression ----------------------------------------------------------------------
 
 
@@ -365,6 +461,9 @@ class CompressionForm:
     deformation: DeformationForm
     area: float  # mm²
     gamma_m0: float
+    # the outline of a custom section: only for the detection of its type (B.2), never an input
+    custom_nodes: tuple[CustomNode, ...] = ()
+    custom_links: tuple[CustomLink, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -372,6 +471,7 @@ class CompressionOutcome:
     deformation: DeformationOutcome
     result: CompressionResult
     trace: CalcTrace  # B.4, then the B.5 steps the result depends on, then B.6.2
+    custom: CustomSectionCheck | None = None  # a custom section: its detection
 
 
 def run_compression(model: CSMBilinearModel, form: CompressionForm) -> CompressionOutcome:
@@ -389,7 +489,14 @@ def run_compression(model: CSMBilinearModel, form: CompressionForm) -> Compressi
     for step in result.trace:
         if step.clause == "B.6.2":
             trace.add(step)
-    return CompressionOutcome(outcome, result, trace)
+    custom = None
+    if form.custom_links:
+        detected, notes = _detect_for_check(form.custom_nodes, form.custom_links)
+        if detected is not None:
+            shape_notes, _ = _shape_notes(detected, None)
+            notes += shape_notes
+        custom = CustomSectionCheck(detected, notes=tuple(notes))
+    return CompressionOutcome(outcome, result, trace, custom)
 
 
 # --- B.6.3: bending about an axis of symmetry -----------------------------------------------
@@ -430,6 +537,151 @@ class BendingOutcome:
     deformation: DeformationOutcome  # B.5 for the section in bending
     result: BendingResult
     trace: CalcTrace  # B.4, then the B.5 steps the result depends on, then B.6.3
+    custom: CustomSectionCheck | None = None  # a custom section: its detection and what was used
+
+
+@dataclass(frozen=True)
+class _CustomUse:
+    """What a bending check takes from the drawing of a custom section."""
+
+    check: CustomSectionCheck | None = None
+    h_over_b: float | None = None
+    legs_equal: bool | None = None
+
+
+def _bending_use(form: BendingForm) -> _CustomUse:
+    """Detect the custom section and decide the symmetry, h/b and legs that Table B.2 and B.6.3
+    use. A typed `symmetric_about_axis` and the typed section type always win; where they differ
+    from the drawing a note and a trace step say so."""
+    detected, notes = _detect_for_check(form.custom_nodes, form.custom_links)
+    if detected is None:
+        return _CustomUse(CustomSectionCheck(None, notes=tuple(notes)))
+    shape_notes, matches = _shape_notes(detected, form.section_type)
+    notes += shape_notes
+    steps: list[CalcStep] = []
+    if matches is not None:
+        steps.append(
+            CalcStep(
+                "shape_ok",
+                "Detected shape is the section type chosen (1 = yes, 0 = no)",
+                "B.2",
+                "detected shape = chosen section type",
+                f"{detected.description} against {form.section_type.value} → "
+                f"{'same' if matches else 'different; your choice is used'}",
+                _flag(matches),
+                units.DIMENSIONLESS,
+                source=_DRAWING_SOURCE,
+            )
+        )
+    symmetric, source = (
+        form.symmetric_about_axis,
+        _TYPED if form.symmetric_about_axis is not None else None,
+    )
+    if form.axis is not None:
+        letter = _drawn_axis(detected, form.axis)
+        drawn = detected.symmetric_about(letter)
+        name = "y-y" if letter == "y" else "z-z"
+        where = f"{form.axis.value} axis ({name})"
+        steps.append(
+            CalcStep(
+                "sym_axis",
+                f"Section symmetric about the {where} (1 = yes, 0 = no): every link mirrored "
+                "in the centroidal axis",
+                "B.6.3.3",
+                "mirrored links = drawn links",
+                f"{where}: the mirrored links {'match' if drawn else 'do not match'} the drawn "
+                "links"
+                f" → {'symmetric: B.6.3.2' if drawn else 'not symmetric: B.6.3.3'}",
+                _flag(drawn),
+                units.DIMENSIONLESS,
+                source=_DRAWING_SOURCE,
+            )
+        )
+        if symmetric is None:
+            symmetric, source = drawn, _DETECTED
+            notes.append(
+                f"The drawing is {'' if drawn else 'not '}symmetric about the {where}: "
+                + ("B.6.3.2 applies." if drawn else "B.6.3.3 applies.")
+            )
+        elif symmetric != drawn:
+            notes.append(
+                f"You set the section as {'' if symmetric else 'not '}symmetric about the "
+                f"{where}, but the drawing is {'' if drawn else 'not '}symmetric about it. "
+                "Your choice is used."
+            )
+            steps.append(
+                CalcStep(
+                    "sym_axis [your choice]",
+                    f"Symmetry about the {where} as you set it (1 = yes, 0 = no)",
+                    "B.6.3.3",
+                    "typed",
+                    f"you set {'symmetric' if symmetric else 'not symmetric'}; the drawing is "
+                    f"{'symmetric' if drawn else 'not symmetric'}",
+                    _flag(symmetric),
+                    units.DIMENSIONLESS,
+                    source=user_input(),
+                )
+            )
+        else:
+            source = _TYPED
+    h_over_b, legs_equal = _table_inputs(form, detected, notes, steps)
+    check = CustomSectionCheck(detected, symmetric, source, matches, tuple(notes), tuple(steps))
+    return _CustomUse(check, h_over_b, legs_equal)
+
+
+def _drawn_axis(detected: DetectedSection, axis: BendingAxis) -> str:
+    """The centroidal axis ("y" or "z") the bending axis is, given how the section is drawn."""
+    major = detected.major_axis or "y"
+    if axis is BendingAxis.MAJOR:
+        return major
+    return "z" if major == "y" else "y"
+
+
+def _table_inputs(
+    form: BendingForm, detected: DetectedSection, notes: list[str], steps: list[CalcStep]
+) -> tuple[float | None, bool | None]:
+    """h/b and equal legs for Table B.2 from the drawing, where the table asks for them."""
+    h_over_b = legs_equal = None
+    if _ratio_matters(form.section_type, form.axis):
+        if detected.shape is form.section_type and detected.h_over_b is not None:
+            h_over_b = detected.h_over_b
+            h, b = detected.dimensions["h"], detected.dimensions["b"]
+            origin = "the overall size of the detected shape"
+        else:
+            h, b = detected.height, detected.width
+            h_over_b = h / b
+            origin = "the height and width of the drawing's bounding box"
+            notes.append(
+                f"Table B.2 needs h/b: it is taken from {origin} ({h:g} / {b:g}) because the "
+                "drawing is not detected as the section type you chose."
+            )
+        steps.append(
+            CalcStep(
+                "h/b [drawing]",
+                f"Aspect ratio h/b of Table B.2 from {origin}",
+                "B.6.3.2",
+                "h / b",
+                f"{h:g} / {b:g} = {h_over_b:.4g}",
+                h_over_b,
+                units.DIMENSIONLESS,
+                source=_DRAWING_SOURCE,
+            )
+        )
+    if form.section_type is SectionType.ANGLE and detected.shape is SectionType.ANGLE:
+        legs_equal = detected.legs_equal
+        steps.append(
+            CalcStep(
+                "legs_eq",
+                "Equal legs of the angle (1 = equal, 0 = unequal) for Table B.2",
+                "B.6.3.2",
+                "same length and thickness",
+                f"{detected.description} → {'equal' if legs_equal else 'unequal'} legs",
+                _flag(legs_equal),
+                units.DIMENSIONLESS,
+                source=_DRAWING_SOURCE,
+            )
+        )
+    return h_over_b, legs_equal
 
 
 def _outline(geometry: GeometryForm, form: BendingForm) -> list[Loop] | None:
@@ -475,8 +727,13 @@ def run_bending(model: CSMBilinearModel, form: BendingForm) -> BendingOutcome:
     the B.5 slenderness limit, and InvalidSectionError for a missing B.6.3.3 input.
     """
     check_scope(form.section_type, form.axis, form.lambda_lt)
-    require_neutral_axis(form.section_type, form.axis, form.neutral_axis, form.symmetric_about_axis)
     geometry = form.deformation.geometry
+    use = _CustomUse()
+    if form.custom_links and geometry.kind is not GeometryKind.TEMPLATE:
+        use = _bending_use(form)
+    custom = use.check
+    symmetric = form.symmetric_about_axis if custom is None else custom.symmetric
+    _require_neutral_axis(form, symmetric, custom)
     if geometry.kind is GeometryKind.TEMPLATE and geometry.shape is not form.section_type:
         raise InvalidSectionError(
             "The section template and the section type of the bending check are different shapes."
@@ -493,6 +750,8 @@ def run_bending(model: CSMBilinearModel, form: BendingForm) -> BendingOutcome:
     h_over_b = geometry.h / geometry.b if template and geometry.h and geometry.b else None
     angle = template and form.section_type is SectionType.ANGLE
     legs_equal = geometry.h == geometry.b if angle else None
+    if not template and custom is not None:
+        h_over_b, legs_equal = use.h_over_b, use.legs_equal
     data = BendingInput(
         model=model,
         deformation=outcome.capacity,
@@ -504,7 +763,7 @@ def run_bending(model: CSMBilinearModel, form: BendingForm) -> BendingOutcome:
         lambda_lt=form.lambda_lt,
         m_c_rd=form.m_c_rd,
         neutral_axis=form.neutral_axis,
-        symmetric_about_axis=form.symmetric_about_axis,
+        symmetric_about_axis=symmetric,
         h_over_b=h_over_b,
         legs_equal=legs_equal,
         profile=None if loops is None else WidthProfile(loops, _depth_normal(form)),
@@ -514,10 +773,32 @@ def run_bending(model: CSMBilinearModel, form: BendingForm) -> BendingOutcome:
     trace = CalcTrace(model.trace.steps)
     for step in outcome.trace:
         trace.add(step)
+    if custom is not None:
+        for step in custom.steps:
+            trace.add(step)
     for step in result.trace:
         if step.clause in BENDING_CLAUSES:
             trace.add(step)
-    return BendingOutcome(outcome, result, trace)
+    return BendingOutcome(outcome, result, trace, custom)
+
+
+def _require_neutral_axis(
+    form: BendingForm, symmetric: bool | None, custom: CustomSectionCheck | None
+) -> None:
+    """B.6.3.3 needs the typed neutral-axis inputs. Where the drawing sent the section there, the
+    message says so (and how to say otherwise)."""
+    try:
+        require_neutral_axis(form.section_type, form.axis, form.neutral_axis, symmetric)
+    except InvalidSectionError as error:
+        if custom is None or custom.symmetry_source != _DETECTED:
+            raise
+        assert custom.detected is not None
+        raise InvalidSectionError(
+            f"Your nodes and links draw {_article(custom.detected.description)} that is not "
+            f"symmetric about the {form.axis.value if form.axis else ''} axis, so B.6.3.3 "
+            f"applies. {error} If the drawing is wrong or you want B.6.3.2, set the section as "
+            "symmetric about the axis."
+        ) from error
 
 
 # --- Comparison: the same section made thicker or thinner -------------------------------------

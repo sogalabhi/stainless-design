@@ -10,6 +10,7 @@ from stainless_csm.csm.bending import BendingAxis, DesignAxisMethod, NeutralAxis
 from stainless_csm.csm.deformation_capacity import SectionFamily
 from stainless_csm.csm.tension import CSMTension, TensionInput
 from stainless_csm.material_models.csm_bilinear import CSMBilinearModel
+from stainless_csm.sections.properties import CustomLink, CustomNode
 from stainless_csm.sections.templates import Fabrication, PlateRole
 from stainless_csm.symbols import (
     README_END,
@@ -143,6 +144,37 @@ def trace_symbols() -> set[str]:
             neutral_axis=NeutralAxisInput(100.0, 79.0, method, plastic),
         )
         found |= {s.symbol for s in services.run_bending(model, bending).trace}
+    # a custom section: the detection steps (symmetry, shape, h/b of a channel, equal legs)
+    drawings = (
+        (
+            SectionType.CHANNEL,
+            [(0, 0), (0, 200), (60, 0), (60, 200)],
+            [(3, 1, 10), (1, 2, 6), (2, 4, 10)],
+        ),
+        (SectionType.ANGLE, [(0, 0), (80, 0), (0, 80)], [(2, 1, 8), (1, 3, 8)]),
+    )
+    for shape, points, links in drawings:
+        custom = services.BendingForm(
+            services.DeformationForm(
+                services.GeometryForm(
+                    services.GeometryKind.PLATES, plates=(services.PlateForm("web", 100, 5, 4.0),)
+                ),
+                OMEGA,
+                NU,
+            ),
+            shape,
+            BendingAxis.MINOR if shape is SectionType.CHANNEL else BendingAxis.MAJOR,
+            194_318.0,
+            220_640.0,
+            GAMMA_M0,
+            0.1,
+            neutral_axis=NeutralAxisInput(60.0, 20.0, DesignAxisMethod.MIDWAY, 30.0),
+            symmetric_about_axis=False if shape is SectionType.CHANNEL else None,
+            custom_nodes=tuple(CustomNode(i, x, y) for i, (x, y) in enumerate(points, start=1)),
+            custom_links=tuple(CustomLink(a, b, t) for a, b, t in links),
+        )
+        found |= {s.symbol for s in services.run_bending(model, custom).trace}
+        found |= {"sym_axis [your choice]"} if shape is SectionType.CHANNEL else set()
     return {normalised(s) for s in found}
 
 

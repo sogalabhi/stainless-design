@@ -1,5 +1,6 @@
 """B.6.2: compression resistance, Formulas B.15, B.16 and B.17."""
 
+import dataclasses
 import math
 from typing import Any
 
@@ -7,7 +8,7 @@ import pytest
 
 from helpers import GAMMA_M0, NU, OMEGA, E, grade_material
 from stainless_csm import services
-from stainless_csm.core.enums import StainlessFamily
+from stainless_csm.core.enums import SectionType, StainlessFamily
 from stainless_csm.core.errors import InvalidMaterialError, NotApplicableError
 from stainless_csm.core.trace import CalcTrace
 from stainless_csm.csm.compression import (
@@ -28,6 +29,7 @@ from stainless_csm.csm.deformation_capacity import (
 )
 from stainless_csm.material_models.csm_bilinear import CSMBilinearModel
 from stainless_csm.materials.material import Material
+from stainless_csm.sections.properties import CustomLink, CustomNode
 
 B15, B16 = CompressionFormula.B15, CompressionFormula.B16
 
@@ -442,3 +444,31 @@ def test_plain_material_chart_is_unchanged_by_the_compression_option() -> None:
     plain = plotly_figures.stress_strain_figure(model, True)
     assert plain["data"][0]["name"] == "Extra strength from strain hardening"
     assert not any("Compression" in str(t.get("name")) for t in plain["data"])
+
+
+# --- a custom section: only its type is detected (B.2), the resistance does not use it ------------
+
+
+def test_compression_of_a_custom_section_reports_the_detection_and_changes_nothing() -> None:
+    geometry = services.GeometryForm(
+        services.GeometryKind.PLATES, plates=(services.PlateForm("web", 100, 5, 4.0),)
+    )
+    base = services.CompressionForm(services.DeformationForm(geometry, OMEGA, NU), 1000.0, GAMMA_M0)
+    nodes = tuple(CustomNode(i, x, y) for i, (x, y) in enumerate([(0, 0), (80, 0), (0, 80)], 1))
+    links = (CustomLink(2, 1, 8), CustomLink(1, 3, 8))
+    model = CSMBilinearModel(grade_material("1.4307"))
+    plain = services.run_compression(model, base)
+    custom = services.run_compression(
+        model, dataclasses.replace(base, custom_nodes=nodes, custom_links=links)
+    )
+    assert plain.custom is None
+    assert custom.custom is not None and custom.custom.detected is not None
+    assert custom.custom.detected.shape is SectionType.ANGLE
+    assert any("equal-leg angle" in n for n in custom.custom.notes)
+    assert custom.result.resistance == plain.result.resistance
+    broken = services.run_compression(
+        model,
+        dataclasses.replace(base, custom_nodes=nodes, custom_links=(CustomLink(1, 99, 8),)),
+    )
+    assert broken.custom is not None and broken.custom.detected is None
+    assert any("were not detected" in n for n in broken.custom.notes)

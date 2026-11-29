@@ -207,6 +207,10 @@ generated from it (`python -m stainless_csm.symbols`) and a test keeps the two i
 | ε_csm,t (outer fibre) | Outer-fibre tensile strain (bending): Strain at the extreme tension fibre from the linear strain distribution about the neutral axis, as a multiple of ε_y. | - | B.6.3.3(3) |
 | ε_csm,max | Maximum design strain: The larger of ε_csm and the outer-fibre tensile strain, as a multiple of ε_y; B.19 and B.20 use it. | - | B.6.3.3(2) |
 | ε_csm,max vs ε_y | Is the design axis recalculated: Compares ε_csm,max with ε_y: only above it is the design neutral axis recalculated. | - | B.6.3.3(3) |
+| sym_axis | Symmetric about the axis of bending (drawing): 1 if the drawn section is its own mirror image in the axis of bending, 0 if not; geometry of your nodes and links. | - | B.6.3.3, geometry |
+| shape_ok | Detected shape is the section type chosen: 1 if the shape read from your nodes and links is the section type you chose, 0 if not; your choice is used. | - | B.2, geometry |
+| h/b | Aspect ratio of the section: Overall height over overall width of the drawn section, for the rows of Table B.2 that depend on it; geometry. | - | B.6.3.2(1), Table B.2, geometry |
+| legs_eq | Equal legs of the angle: 1 if both legs of the drawn angle have the same length and thickness, 0 if not; geometry of your nodes and links. | - | B.6.3.2(1), Table B.2, geometry |
 
 **Stress block forces (textbook)**
 
@@ -313,6 +317,23 @@ field says "copied from geometry"; if the A you typed differs from the geometry 
 a note under the field gives the geometry value. Nothing is copied without a click, and A, W_el and
 W_pl remain typed inputs as far as Annex B is concerned.
 
+**Custom sections** (nodes and links) are read by `sections/detect.py` (`detect_custom_section`, in
+`POST /api/v1/section-properties/custom` as `detected`, and in the bending and compression responses
+as `detected_section`). Detection is automatic and is geometry, labelled "not a rule of EN 1993-1-4".
+A web drawn as two links is one plate. The pattern of the plates gives an I-section, channel,
+T-section, angle (equal or unequal legs) or rectangular hollow section; anything else (rotated or
+inclined plates, a Z-section, lips, separate pieces) is `shape: null` with the reason, and Annex B
+scope (B.2) is noted, not refused. Unequal flanges or thicknesses keep the shape and change the
+symmetry: every plate is mirrored in the centroidal axis y-y and z-z and compared with the drawing
+(`symmetric_about_y`, `symmetric_about_z`; an equal-leg angle is symmetric about its 45° axis only,
+`symmetric_about_diagonal`, and B.6.3.3 treats angles as not symmetric). The bending check uses the
+detected symmetry for the chosen axis when `symmetric_about_axis` is not given (so the unequal-flange
+I-section about its major axis goes through B.6.3.3 and asks for its typed neutral-axis inputs), and
+the detected h/b and equal or unequal legs for Table B.2. A typed `symmetric_about_axis` or
+`section_type` always wins; the response says so (`symmetry_used`, `symmetry_source`,
+`section_type_matches`, the notes and the trace steps `sym_axis`, `shape_ok`, `h/b`, `legs_eq`). Each
+link also gets a plate role (internal, outstand, free). Tolerance: a thousandth of the larger side.
+
 The Deformation group then asks for **Slenderness from**: "Section dimensions (8.2.2(5))" (the
 default once a type is picked, a choice of route and not a value), "Flat plates entered one by one" or
 "A typed critical stress" (a tube has "Diameter and thickness" or the typed stress). With section
@@ -397,6 +418,7 @@ The API port is 8100 (8000 is often taken by other dev servers); change it with
 | POST | `/api/v1/bending` | B.6.3.1 and B.6.3.2: the λ_LT gate (for 0.2 < λ_LT ≤ 0.4 B.18 with the typed `m_c_rd`; the response adds `m_c_rd`, `interpolated_resistance` and `design_resistance`), B.5 for the section in bending (`geometry.k_sigma` are the bending values), then B.19 or B.20 with α from Table B.2; also `frames` (with the resistance B.19 or B.20 give at each frame), `above_elastic` and `above_plastic`; 422 with `error_type` `NotApplicableError` (λ_LT above 0.4, beyond the B.5 limit) or `NotBuiltYetError` (B.6.3.3 shapes) |
 | POST | `/api/v1/deformation-capacity` | B.5, with 8.2.2(5) for a section template (`geometry.kind = "template"`) |
 | POST | `/api/v1/section-properties` | not a clause: reference geometry (A, centroid, I, W_el, W_pl, plastic axes, shear centre) from the template dimensions; needs r_o (RHS) or r (angle) |
+| POST | `/api/v1/section-properties/custom` | not a clause: the same for nodes and links, plus `detected`: the shape (I-section, channel, T-section, angle, RHS or none, with the reason), symmetry about y-y and z-z, legs, dimensions and plate roles; geometry, not a rule of EN 1993-1-4 |
 | POST | `/api/v1/section-comparison` | B.5 and B.4 for the section made thicker and thinner (t_w, t_f and t are multiplied; c is derived again at each point) |
 
 Domain errors come back as HTTP 422 with a plain message and an `error_type`. Interactive docs are
