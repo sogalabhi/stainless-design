@@ -15,6 +15,7 @@ Times are local (IST). Each clause is one commit on the branch `annex-b-complete
 | SP 6(1) data | Section tables I–VI, 271 rows (reference data for the mild-steel comparison) | 2026-11-29 20:44:23 | 2026-11-29 21:01:30 | 17.1 | 300,130 | 132 | 9fed423 | Built in a separate worktree; included the switch from IS 808 |
 | B.6.4.3 | Combined loading, circular hollow sections (B.28, B.29) | 2026-11-29 21:12:18 | 2026-11-29 21:35:30 | 20 | 158,886+ | 2+ | 7c4a4eb | interrupted by a usage limit; active time about 20 min |
 | B.1–B.3 | Scope check, summary of resistances, decision path | 2026-11-29 21:39:24 | 2026-11-29 22:02:48 | 23.4 | 301,103 | 98 | 20c92ef |  |
-| UI M0 | Web tests green for surviving code; legacy old-tab tests excluded | 2026-11-29 21:59:06 | 2026-11-29 22:05:00 | 5.9 | 49,025 | 13 | (this commit) | Built in a separate worktree, scope cut twice |
+| UI M0 | Web tests green for surviving code; legacy old-tab tests excluded | 2026-11-29 21:59:06 | 2026-11-29 22:05:00 | 5.9 | 49,025 | 13 | 16fbc42 | Built in a separate worktree, scope cut twice |
 | UI mock 1 | Quick static mock of the final UI | 2026-11-29 22:05:16 | 2026-11-29 22:06:12 | 0.9 | 47,942 | 3 | – | docs/prototypes/workspace-mock.html, not committed |
 | UI mock 2 | Richer mock (2×2 views, visual results, richer home) | 2026-11-29 22:10:14 | 2026-11-29 22:13:57 | 3.7 | 86,838 | 5 | – | same file; has the F·z/γ_M0 error noted in review |
+| 7.4.3.5 | CSM strain limits for plastic zone analysis (7.7–7.12) | 2026-11-29 22:20:44 | 2026-11-29 22:29:13 | 8.5 | 115,889 | 34 | (this commit) |  |

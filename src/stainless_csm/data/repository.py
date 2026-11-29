@@ -78,6 +78,17 @@ def csm_coefficients_for(family: StainlessFamily) -> CSMCoefficients:
     return _csm_coefficient_table()[family]
 
 
+@cache
+def _strain_hardening_exponents() -> dict[StainlessFamily, float]:
+    raw = _read_json("strain_hardening_exponent.json")
+    return {family: float(raw[family.value]) for family in StainlessFamily}
+
+
+def strain_hardening_exponent_for(family: StainlessFamily) -> float:
+    """Table 9.1 lookup: the strain hardening exponent n."""
+    return _strain_hardening_exponents()[family]
+
+
 @dataclass(frozen=True, slots=True)
 class BendingParameterRow:
     """One printed row of Table B.2, the CSM bending parameter α."""

@@ -265,6 +265,45 @@
         }
       }
     },
+    "/api/v1/plastic-zone-strain-limits": {
+      "post": {
+        "summary": "Plastic Zone Strain Limits",
+        "description": "7.4.3.5: CSM strain limits for the plastic zone method (Formulae 7.7 to 7.12).",
+        "operationId": "plastic_zone_strain_limits_api_v1_plastic_zone_strain_limits_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlasticZoneRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlasticZoneResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/compression": {
       "post": {
         "summary": "Compression",
@@ -2444,6 +2483,41 @@
         ],
         "title": "CompressionResponse"
       },
+      "CriterionOut": {
+        "properties": {
+          "clause": {
+            "type": "string",
+            "title": "Clause",
+            "description": "7.7, 7.8 or 7.10"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "ratio": {
+            "type": "number",
+            "title": "Ratio"
+          },
+          "limit": {
+            "type": "number",
+            "title": "Limit"
+          },
+          "satisfied": {
+            "type": "boolean",
+            "title": "Satisfied",
+            "description": "The criterion of 7.4.3.5 as printed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clause",
+          "label",
+          "ratio",
+          "limit",
+          "satisfied"
+        ],
+        "title": "CriterionOut"
+      },
       "CurvePointOut": {
         "properties": {
           "x": {
@@ -3688,6 +3762,14 @@
         ],
         "title": "MaterialOut"
       },
+      "MaterialRouteKey": {
+        "type": "string",
+        "enum": [
+          "bilinear",
+          "ramberg_osgood"
+        ],
+        "title": "MaterialRouteKey"
+      },
       "MaxStrainOut": {
         "properties": {
           "method": {
@@ -3986,6 +4068,313 @@
           "y"
         ],
         "title": "NodePointOut"
+      },
+      "PlasticZoneRequest": {
+        "properties": {
+          "material": {
+            "$ref": "#/components/schemas/MaterialInput"
+          },
+          "geometry": {
+            "$ref": "#/components/schemas/GeometryInput"
+          },
+          "section_type": {
+            "$ref": "#/components/schemas/SectionType",
+            "description": "I-section or rectangular hollow section"
+          },
+          "material_model": {
+            "$ref": "#/components/schemas/MaterialRouteKey",
+            "description": "bilinear (7.4.3.3) or ramberg_osgood (7.4.3.4)"
+          },
+          "omega": {
+            "type": "number",
+            "title": "Omega",
+            "description": "Parameter Omega, an input (15 unless the National Annex)"
+          },
+          "poisson_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poisson Ratio",
+            "description": "Poisson ratio nu, an input; not needed with sigma_cr"
+          },
+          "eps_ed": {
+            "type": "number",
+            "title": "Eps Ed",
+            "description": "eps_Ed: the maximum longitudinal compressive strain at the design load, from your analysis, already averaged over L_b,cs if you use 7.4.3.5(4)"
+          },
+          "sigma": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sigma",
+            "description": "sigma [N/mm2], the maximum compressive stress; Ramberg-Osgood only"
+          },
+          "v_ed": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "V Ed",
+            "description": "V_Ed [N]; with v_pl_rd, for (7.10)"
+          },
+          "v_pl_rd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "V Pl Rd",
+            "description": "V_pl,Rd [N]; with v_ed"
+          },
+          "f_d": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "F D",
+            "description": "F_d; with f_rk and gamma_m1, for (7.7)"
+          },
+          "f_rk": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "F Rk",
+            "description": "F_Rk, same unit as F_d"
+          },
+          "gamma_m1": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gamma M1",
+            "description": "Partial factor gamma_M1, an input"
+          },
+          "custom_section": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomPropertiesRequest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The nodes and links of a custom section: used to check that it is doubly-symmetric I or RHS (7.4.3.5(1))"
+          }
+        },
+        "type": "object",
+        "required": [
+          "material",
+          "geometry",
+          "section_type",
+          "material_model",
+          "omega",
+          "eps_ed"
+        ],
+        "title": "PlasticZoneRequest",
+        "description": "7.4.3.5. Every value is typed; nothing is assumed. Doubly-symmetric I-sections and\nrectangular hollow sections only."
+      },
+      "PlasticZoneResponse": {
+        "properties": {
+          "material": {
+            "$ref": "#/components/schemas/MaterialOut"
+          },
+          "slenderness": {
+            "$ref": "#/components/schemas/SlendernessOut"
+          },
+          "material_model": {
+            "$ref": "#/components/schemas/MaterialRouteKey"
+          },
+          "zone": {
+            "type": "string",
+            "enum": [
+              "stocky",
+              "slender"
+            ],
+            "title": "Zone"
+          },
+          "upper_limit": {
+            "type": "number",
+            "title": "Upper Limit",
+            "description": "1.0, the reduced upper slenderness limit"
+          },
+          "cap": {
+            "type": "number",
+            "title": "Cap",
+            "description": "min(Omega, C1 eps_u / eps_y)"
+          },
+          "capped": {
+            "type": "boolean",
+            "title": "Capped"
+          },
+          "strain_ratio": {
+            "type": "number",
+            "title": "Strain Ratio",
+            "description": "eps_csm / eps_y"
+          },
+          "strain": {
+            "type": "number",
+            "title": "Strain",
+            "description": "eps_csm"
+          },
+          "n": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N",
+            "description": "Table 9.1, Ramberg-Osgood only"
+          },
+          "strain_check": {
+            "$ref": "#/components/schemas/CriterionOut",
+            "description": "Formula (7.8)"
+          },
+          "shear_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CriterionOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Formula (7.10); null = not checked"
+          },
+          "rho": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rho",
+            "description": "Formula (7.12); null when V_Ed <= 0.5 V_pl,Rd"
+          },
+          "rho_csm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rho Csm",
+            "description": "Formula (7.11); null = not checked"
+          },
+          "resistance_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CriterionOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Formula (7.7); null = not checked"
+          },
+          "f_rd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "F Rd",
+            "description": "F_Rk / gamma_M1"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          },
+          "trace": {
+            "items": {
+              "$ref": "#/components/schemas/TraceStepOut"
+            },
+            "type": "array",
+            "title": "Trace"
+          },
+          "decision_path": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionStepOut"
+            },
+            "type": "array",
+            "title": "Decision Path"
+          },
+          "detected_section": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DetectedSectionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "material",
+          "slenderness",
+          "material_model",
+          "zone",
+          "upper_limit",
+          "cap",
+          "capped",
+          "strain_ratio",
+          "strain",
+          "n",
+          "strain_check",
+          "shear_check",
+          "rho",
+          "rho_csm",
+          "resistance_check",
+          "f_rd",
+          "notes",
+          "trace",
+          "decision_path"
+        ],
+        "title": "PlasticZoneResponse"
       },
       "PlateInput": {
         "properties": {

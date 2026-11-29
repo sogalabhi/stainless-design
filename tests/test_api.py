@@ -184,6 +184,7 @@ def test_openapi_spec_documents_every_endpoint() -> None:
         f"{V1}/tension",
         f"{V1}/compression",
         f"{V1}/bending",
+        f"{V1}/plastic-zone-strain-limits",
         f"{V1}/combined",
         f"{V1}/deformation-capacity",
         f"{V1}/section-comparison",

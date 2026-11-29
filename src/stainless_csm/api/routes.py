@@ -130,6 +130,40 @@ def deformation_capacity(request: s.DeformationRequest) -> s.DeformationResponse
     )
 
 
+@router.post("/plastic-zone-strain-limits", response_model=s.PlasticZoneResponse, responses=ERRORS)
+def plastic_zone_strain_limits(request: s.PlasticZoneRequest) -> s.PlasticZoneResponse:
+    """7.4.3.5: CSM strain limits for the plastic zone method (Formulae 7.7 to 7.12)."""
+    material = services.build_material(mappers.material_form(request.material))
+    model = CSMBilinearModel(material)
+    outcome = services.run_plastic_zone(model, mappers.plastic_zone_form(request))
+    r = outcome.result
+    custom = outcome.custom
+    return s.PlasticZoneResponse(
+        material=mappers.material_out(material, request.material.designation),
+        slenderness=mappers.slenderness_out(
+            outcome.deformation.slenderness, outcome.deformation.template_plates
+        ),
+        material_model=s.MaterialRouteKey(r.route.value),
+        zone=r.zone,  # type: ignore[arg-type]
+        upper_limit=r.upper_limit,
+        cap=r.cap,
+        capped=r.capped,
+        strain_ratio=r.strain_ratio,
+        strain=r.strain,
+        n=r.n,
+        strain_check=mappers.criterion_out(r.strain_check),  # type: ignore[arg-type]
+        shear_check=mappers.criterion_out(r.shear_check),
+        rho=r.rho,
+        rho_csm=r.rho_csm,
+        resistance_check=mappers.criterion_out(r.resistance_check),
+        f_rd=r.f_rd,
+        notes=list(outcome.notes),
+        trace=mappers.trace_steps(outcome.trace),
+        decision_path=mappers.decision_path_out(r.decision_path),
+        detected_section=mappers.detected_section_out(None if custom is None else custom.detected),
+    )
+
+
 @router.post("/compression", response_model=s.CompressionResponse, responses=ERRORS)
 def compression(request: s.CompressionRequest) -> s.CompressionResponse:
     """B.6.2: CSM compression resistance (B.5 for the section, then B.15 to B.17)."""

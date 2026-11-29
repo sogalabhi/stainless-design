@@ -161,6 +161,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plastic-zone-strain-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plastic Zone Strain Limits
+         * @description 7.4.3.5: CSM strain limits for the plastic zone method (Formulae 7.7 to 7.12).
+         */
+        post: operations["plastic_zone_strain_limits_api_v1_plastic_zone_strain_limits_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/compression": {
         parameters: {
             query?: never;
@@ -1209,6 +1229,25 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** CriterionOut */
+        CriterionOut: {
+            /**
+             * Clause
+             * @description 7.7, 7.8 or 7.10
+             */
+            clause: string;
+            /** Label */
+            label: string;
+            /** Ratio */
+            ratio: number;
+            /** Limit */
+            limit: number;
+            /**
+             * Satisfied
+             * @description The criterion of 7.4.3.5 as printed
+             */
+            satisfied: boolean;
+        };
         /** CurvePointOut */
         CurvePointOut: {
             /** X */
@@ -1792,6 +1831,11 @@ export interface components {
             note: string | null;
         };
         /**
+         * MaterialRouteKey
+         * @enum {string}
+         */
+        MaterialRouteKey: "bilinear" | "ramberg_osgood";
+        /**
          * MaxStrainOut
          * @description What B.6.3.3 produced: ratios eps / eps_y, and positions in mm from the tension fibre.
          */
@@ -1960,6 +2004,132 @@ export interface components {
              * @description mm, upwards (your node table)
              */
             y: number;
+        };
+        /**
+         * PlasticZoneRequest
+         * @description 7.4.3.5. Every value is typed; nothing is assumed. Doubly-symmetric I-sections and
+         *     rectangular hollow sections only.
+         */
+        PlasticZoneRequest: {
+            material: components["schemas"]["MaterialInput"];
+            geometry: components["schemas"]["GeometryInput"];
+            /** @description I-section or rectangular hollow section */
+            section_type: components["schemas"]["SectionType"];
+            /** @description bilinear (7.4.3.3) or ramberg_osgood (7.4.3.4) */
+            material_model: components["schemas"]["MaterialRouteKey"];
+            /**
+             * Omega
+             * @description Parameter Omega, an input (15 unless the National Annex)
+             */
+            omega: number;
+            /**
+             * Poisson Ratio
+             * @description Poisson ratio nu, an input; not needed with sigma_cr
+             */
+            poisson_ratio?: number | null;
+            /**
+             * Eps Ed
+             * @description eps_Ed: the maximum longitudinal compressive strain at the design load, from your analysis, already averaged over L_b,cs if you use 7.4.3.5(4)
+             */
+            eps_ed: number;
+            /**
+             * Sigma
+             * @description sigma [N/mm2], the maximum compressive stress; Ramberg-Osgood only
+             */
+            sigma?: number | null;
+            /**
+             * V Ed
+             * @description V_Ed [N]; with v_pl_rd, for (7.10)
+             */
+            v_ed?: number | null;
+            /**
+             * V Pl Rd
+             * @description V_pl,Rd [N]; with v_ed
+             */
+            v_pl_rd?: number | null;
+            /**
+             * F D
+             * @description F_d; with f_rk and gamma_m1, for (7.7)
+             */
+            f_d?: number | null;
+            /**
+             * F Rk
+             * @description F_Rk, same unit as F_d
+             */
+            f_rk?: number | null;
+            /**
+             * Gamma M1
+             * @description Partial factor gamma_M1, an input
+             */
+            gamma_m1?: number | null;
+            /** @description The nodes and links of a custom section: used to check that it is doubly-symmetric I or RHS (7.4.3.5(1)) */
+            custom_section?: components["schemas"]["CustomPropertiesRequest"] | null;
+        };
+        /** PlasticZoneResponse */
+        PlasticZoneResponse: {
+            material: components["schemas"]["MaterialOut"];
+            slenderness: components["schemas"]["SlendernessOut"];
+            material_model: components["schemas"]["MaterialRouteKey"];
+            /**
+             * Zone
+             * @enum {string}
+             */
+            zone: "stocky" | "slender";
+            /**
+             * Upper Limit
+             * @description 1.0, the reduced upper slenderness limit
+             */
+            upper_limit: number;
+            /**
+             * Cap
+             * @description min(Omega, C1 eps_u / eps_y)
+             */
+            cap: number;
+            /** Capped */
+            capped: boolean;
+            /**
+             * Strain Ratio
+             * @description eps_csm / eps_y
+             */
+            strain_ratio: number;
+            /**
+             * Strain
+             * @description eps_csm
+             */
+            strain: number;
+            /**
+             * N
+             * @description Table 9.1, Ramberg-Osgood only
+             */
+            n: number | null;
+            /** @description Formula (7.8) */
+            strain_check: components["schemas"]["CriterionOut"];
+            /** @description Formula (7.10); null = not checked */
+            shear_check: components["schemas"]["CriterionOut"] | null;
+            /**
+             * Rho
+             * @description Formula (7.12); null when V_Ed <= 0.5 V_pl,Rd
+             */
+            rho: number | null;
+            /**
+             * Rho Csm
+             * @description Formula (7.11); null = not checked
+             */
+            rho_csm: number | null;
+            /** @description Formula (7.7); null = not checked */
+            resistance_check: components["schemas"]["CriterionOut"] | null;
+            /**
+             * F Rd
+             * @description F_Rk / gamma_M1
+             */
+            f_rd: number | null;
+            /** Notes */
+            notes: string[];
+            /** Trace */
+            trace: components["schemas"]["TraceStepOut"][];
+            /** Decision Path */
+            decision_path: components["schemas"]["DecisionStepOut"][];
+            detected_section?: components["schemas"]["DetectedSectionOut"] | null;
         };
         /** PlateInput */
         PlateInput: {
@@ -2908,6 +3078,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeformationResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    plastic_zone_strain_limits_api_v1_plastic_zone_strain_limits_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlasticZoneRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlasticZoneResponse"];
                 };
             };
             /** @description Unprocessable Entity */

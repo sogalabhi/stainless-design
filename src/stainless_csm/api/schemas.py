@@ -1328,3 +1328,76 @@ class SummaryResponse(BaseModel):
     cases: list[SummaryCaseOut]
     scope: ScopeReportOut
     notes: list[str]
+
+
+# --- 7.4.3.5: CSM strain limits for the plastic zone method -------------------------------
+
+
+class MaterialRouteKey(StrEnum):
+    BILINEAR = "bilinear"
+    RAMBERG_OSGOOD = "ramberg_osgood"
+
+
+class PlasticZoneRequest(BaseModel):
+    """7.4.3.5. Every value is typed; nothing is assumed. Doubly-symmetric I-sections and
+    rectangular hollow sections only."""
+
+    material: MaterialInput
+    geometry: GeometryInput
+    section_type: SectionType = Field(description="I-section or rectangular hollow section")
+    material_model: MaterialRouteKey = Field(
+        description="bilinear (7.4.3.3) or ramberg_osgood (7.4.3.4)"
+    )
+    omega: float = Field(description="Parameter Omega, an input (15 unless the National Annex)")
+    poisson_ratio: float | None = Field(
+        default=None, description="Poisson ratio nu, an input; not needed with sigma_cr"
+    )
+    eps_ed: float = Field(
+        description="eps_Ed: the maximum longitudinal compressive strain at the design load, "
+        "from your analysis, already averaged over L_b,cs if you use 7.4.3.5(4)"
+    )
+    sigma: float | None = Field(
+        default=None,
+        description="sigma [N/mm2], the maximum compressive stress; Ramberg-Osgood only",
+    )
+    v_ed: float | None = Field(default=None, description="V_Ed [N]; with v_pl_rd, for (7.10)")
+    v_pl_rd: float | None = Field(default=None, description="V_pl,Rd [N]; with v_ed")
+    f_d: float | None = Field(default=None, description="F_d; with f_rk and gamma_m1, for (7.7)")
+    f_rk: float | None = Field(default=None, description="F_Rk, same unit as F_d")
+    gamma_m1: float | None = Field(default=None, description="Partial factor gamma_M1, an input")
+    custom_section: CustomPropertiesRequest | None = Field(
+        default=None,
+        description="The nodes and links of a custom section: used to check that it is "
+        "doubly-symmetric I or RHS (7.4.3.5(1))",
+    )
+
+
+class CriterionOut(BaseModel):
+    clause: str = Field(description="7.7, 7.8 or 7.10")
+    label: str
+    ratio: float
+    limit: float
+    satisfied: bool = Field(description="The criterion of 7.4.3.5 as printed")
+
+
+class PlasticZoneResponse(BaseModel):
+    material: MaterialOut
+    slenderness: SlendernessOut
+    material_model: MaterialRouteKey
+    zone: Literal["stocky", "slender"]
+    upper_limit: float = Field(description="1.0, the reduced upper slenderness limit")
+    cap: float = Field(description="min(Omega, C1 eps_u / eps_y)")
+    capped: bool
+    strain_ratio: float = Field(description="eps_csm / eps_y")
+    strain: float = Field(description="eps_csm")
+    n: float | None = Field(description="Table 9.1, Ramberg-Osgood only")
+    strain_check: CriterionOut = Field(description="Formula (7.8)")
+    shear_check: CriterionOut | None = Field(description="Formula (7.10); null = not checked")
+    rho: float | None = Field(description="Formula (7.12); null when V_Ed <= 0.5 V_pl,Rd")
+    rho_csm: float | None = Field(description="Formula (7.11); null = not checked")
+    resistance_check: CriterionOut | None = Field(description="Formula (7.7); null = not checked")
+    f_rd: float | None = Field(description="F_Rk / gamma_M1")
+    notes: list[str]
+    trace: list[TraceStepOut]
+    decision_path: list[DecisionStepOut]
+    detected_section: DetectedSectionOut | None = None

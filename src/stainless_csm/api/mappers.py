@@ -17,6 +17,7 @@ from stainless_csm.csm.bending import (
 )
 from stainless_csm.csm.combined import InteractionCurves
 from stainless_csm.csm.deformation_capacity import LIMITS, DeformationResult, SectionFamily
+from stainless_csm.csm.plastic_zone import Criterion, MaterialRoute
 from stainless_csm.csm.scope import MemberType, ScopeReport, ScopeStatus
 from stainless_csm.csm.slenderness import SlendernessResult
 from stainless_csm.csm.stage import StageFrames
@@ -311,6 +312,43 @@ def strain_limit_out(result: DeformationResult) -> s.StrainLimitOut:
 
 def family_key(family: SectionFamily) -> s.FamilyKey:
     return _FAMILY_KEYS[family]
+
+
+# --- 7.4.3.5: plastic zone strain limits ----------------------------------------------------
+
+
+def plastic_zone_form(request: s.PlasticZoneRequest) -> services.PlasticZoneForm:
+    nodes, links = (
+        ([], [])
+        if request.custom_section is None
+        else custom_nodes_and_links(request.custom_section)
+    )
+    return services.PlasticZoneForm(
+        deformation=services.DeformationForm(
+            geometry=geometry_form(request.geometry),
+            omega=request.omega,
+            poisson_ratio=request.poisson_ratio,
+        ),
+        section_type=request.section_type,
+        route=MaterialRoute(request.material_model.value),
+        eps_ed=request.eps_ed,
+        sigma=request.sigma,
+        v_ed=request.v_ed,
+        v_pl_rd=request.v_pl_rd,
+        f_d=request.f_d,
+        f_rk=request.f_rk,
+        gamma_m1=request.gamma_m1,
+        custom_nodes=tuple(nodes),
+        custom_links=tuple(links),
+    )
+
+
+def criterion_out(c: Criterion | None) -> s.CriterionOut | None:
+    if c is None:
+        return None
+    return s.CriterionOut(
+        clause=c.clause, label=c.label, ratio=c.ratio, limit=c.limit, satisfied=c.satisfied
+    )
 
 
 # --- compression -----------------------------------------------------------------------

@@ -44,6 +44,13 @@ from stainless_csm.csm.deformation_capacity import (
     SectionFamily,
     raw_ratio,
 )
+from stainless_csm.csm.plastic_zone import (
+    SCOPE_SECTIONS,
+    CSMPlasticZone,
+    MaterialRoute,
+    PlasticZoneInput,
+    PlasticZoneResult,
+)
 from stainless_csm.csm.scope import (
     ENHANCED_NOTE,
     MemberType,
@@ -527,6 +534,107 @@ def run_compression(model: CSMBilinearModel, form: CompressionForm) -> Compressi
             notes += shape_notes
         custom = CustomSectionCheck(detected, notes=tuple(notes))
     return CompressionOutcome(outcome, result, trace, custom)
+
+
+# --- 7.4.3.5: CSM strain limits for the plastic zone method ---------------------------------
+
+
+@dataclass(frozen=True)
+class PlasticZoneForm:
+    """The B.5 inputs of the section, the material-model route and the values to check (all typed,
+    none assumed). V_Ed with V_pl,Rd, and F_d with F_Rk and γ_M1, are optional groups."""
+
+    deformation: DeformationForm  # geometry, Ω and ν
+    section_type: SectionType
+    route: MaterialRoute
+    eps_ed: float
+    sigma: float | None = None
+    v_ed: float | None = None
+    v_pl_rd: float | None = None
+    f_d: float | None = None
+    f_rk: float | None = None
+    gamma_m1: float | None = None
+    custom_nodes: tuple[CustomNode, ...] = ()
+    custom_links: tuple[CustomLink, ...] = ()
+
+
+@dataclass(frozen=True)
+class PlasticZoneOutcome:
+    deformation: DeformationOutcome
+    result: PlasticZoneResult
+    trace: CalcTrace  # B.4, the B.5 slenderness steps, then 7.4.3.5
+    notes: tuple[str, ...]
+    custom: CustomSectionCheck | None = None
+
+
+def run_plastic_zone(model: CSMBilinearModel, form: PlasticZoneForm) -> PlasticZoneOutcome:
+    """Scope of 7.4.3.5(1), B.5 slenderness, then the strain limit and the printed criteria.
+    Raises NotApplicableError for another section, an asymmetric custom section or λ_p,cs > 1,0."""
+    scope = (
+        "7.4.3.5(1) covers doubly-symmetric I-sections and rectangular hollow sections only "
+        f"({form.section_type.value} is outside it). Use the cross-section checks of 8.2 or "
+        "Annex B instead."
+    )
+    if form.section_type.value not in SCOPE_SECTIONS:
+        raise NotApplicableError(scope)
+    geometry = form.deformation.geometry
+    if geometry.kind is GeometryKind.CHS:
+        raise NotApplicableError(scope)
+    if geometry.kind is GeometryKind.TEMPLATE and geometry.shape is not form.section_type:
+        raise InvalidSectionError(
+            f"The section template is {geometry.shape.value if geometry.shape else 'not set'} but "
+            f"the section type is {form.section_type.value}."
+        )
+    notes: list[str] = []
+    custom = None
+    if form.custom_links:
+        detected, detect_notes = _detect_for_check(form.custom_nodes, form.custom_links)
+        notes += detect_notes
+        if detected is None or detected.shape not in (SectionType.I_SECTION, SectionType.RHS):
+            raise NotApplicableError(
+                scope + " Your nodes and links were not detected as an I-section or a "
+                "rectangular hollow section."
+            )
+        if not (detected.symmetric_about_y and detected.symmetric_about_z):
+            raise NotApplicableError(
+                "7.4.3.5(1) covers doubly-symmetric sections: your nodes and links are "
+                f"{_article(detected.description)}, symmetric about one axis or none."
+            )
+        shape_notes, _ = _shape_notes(detected, form.section_type)
+        notes += shape_notes
+        custom = CustomSectionCheck(detected, notes=tuple(notes))
+    elif geometry.kind is not GeometryKind.TEMPLATE:
+        notes.append(
+            "That the section is doubly symmetric is your statement: the plates or the σ_cr,cs "
+            "you typed cannot show it."
+        )
+    outcome = run_deformation_capacity(model, form.deformation)
+    if outcome.family is not SectionFamily.FLAT_PLATES:
+        raise NotApplicableError(scope)
+    data = PlasticZoneInput(
+        model=model,
+        slenderness=outcome.slenderness.slenderness,
+        omega=form.deformation.omega,
+        route=form.route,
+        eps_ed=form.eps_ed,
+        sigma=form.sigma,
+        v_ed=form.v_ed,
+        v_pl_rd=form.v_pl_rd,
+        f_d=form.f_d,
+        f_rk=form.f_rk,
+        gamma_m1=form.gamma_m1,
+    )
+    result = CSMPlasticZone(data).calculate()
+    trace = CalcTrace(model.trace.steps)
+    for plate in outcome.template_plates:
+        trace.add(plate.step)
+    for step in outcome.slenderness.trace:
+        trace.add(step)
+    for step in result.trace:
+        if step.clause == "7.4.3.5":
+            trace.add(step)
+    notes = [*outcome.notes, *notes, *result.notes]
+    return PlasticZoneOutcome(outcome, result, trace, tuple(notes), custom)
 
 
 # --- B.6.3: bending about an axis of symmetry -----------------------------------------------

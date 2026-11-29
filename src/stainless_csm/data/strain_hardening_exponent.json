@@ -1,0 +1,6 @@
+{
+  "_comment": "EN 1993-1-4:2025 Table 9.1 - Values of n (p.46), the strain hardening exponent of the Ramberg-Osgood model.",
+  "ferritic": 14,
+  "austenitic": 7,
+  "duplex": 8
+}
