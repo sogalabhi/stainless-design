@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from stainless_csm import __version__
+from stainless_csm.api import auth
 from stainless_csm.api.routes import router
 from stainless_csm.core.errors import CSMError
 
@@ -37,6 +38,10 @@ def create_app() -> FastAPI:
         description="Continuous Strength Method, EN 1993-1-4:2025 Annex B.",
     )
     app.add_exception_handler(CSMError, csm_error_handler)
+    app.state.auth = auth.load_config()  # raises in production without a password
+    app.include_router(auth.router)
+    if app.state.auth.enabled:
+        app.middleware("http")(auth.auth_middleware)
     app.include_router(router)
     dist = web_dist_dir()
     if dist.is_dir():

@@ -17,6 +17,14 @@
       "destination": { "service": "api" }
     },
     {
+      "source": "/login",
+      "destination": { "service": "api" }
+    },
+    {
+      "source": "/logout",
+      "destination": { "service": "api" }
+    },
+    {
       "source": "/(.*)",
       "destination": { "service": "web" }
     }

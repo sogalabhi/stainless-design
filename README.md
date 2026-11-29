@@ -425,6 +425,22 @@ Domain errors come back as HTTP 422 with a plain message and an `error_type`. In
 served at `/docs`. After changing the schemas, regenerate the TypeScript types:
 `PYTHON=../../.venv/bin/python npm run gen:api` (from `apps/web`).
 
+## Login
+
+The site is protected by one shared password, checked on the server. It is read from the environment and never stored in the code or the repository.
+
+| Variable | Meaning |
+|---|---|
+| `STAINLESS_CSM_PASSWORD` | The shared password. When set, every request needs a session cookie (`csm_session`, HttpOnly, valid 7 days) |
+| `STAINLESS_CSM_SECRET` | Optional. Key used to sign the session cookie; if unset it is derived from the password. Changing either one logs everyone out |
+| `STAINLESS_CSM_ENV` | Set to `production` to make the app refuse to start without a password (also implied when `VERCEL` is set) |
+
+Without `STAINLESS_CSM_PASSWORD`, and outside production, login is disabled (a warning is logged once). That is the default for local development and the tests.
+
+Locally: `STAINLESS_CSM_PASSWORD='choose-one' uv run stainless-csm-api`. On Vercel: Project Settings, Environment Variables, add `STAINLESS_CSM_PASSWORD` (and optionally `STAINLESS_CSM_SECRET`) and redeploy; without the password the function does not start.
+
+What is gated: self-hosted, FastAPI serves the pages and the API, so the server gates every page and every API call (pages redirect to `/login?next=...`, API calls answer 401). On Vercel the static page shell is served by Vercel, not by FastAPI, so the server cannot gate it: the app asks `/api/auth/status` at start and sends the browser to `/login` (a rewrite to the API function), and every calculation under `/api/*` is gated. The static JS and CSS files can still be fetched by direct URL; they are the open-source code and contain no data. `/login` and `/logout` are also available as `/api/auth/login` and `/api/auth/logout`; `POST /logout` ends the session.
+
 ## Deploy to Vercel
 
 One Vercel project with two services: the website (static build) and the API (one Python serverless function). The website calls the API through relative `/api/v1/...` URLs on the same domain, so no service binding is needed.

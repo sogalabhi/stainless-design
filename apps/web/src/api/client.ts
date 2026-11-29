@@ -51,6 +51,13 @@ function describeDetail(detail: unknown): string {
   return "The request was not accepted.";
 }
 
+/** The session is missing or expired: go to the server-rendered login page and come back after. */
+export function redirectToLogin(): void {
+  window.location.assign(
+    "/login?next=" + encodeURIComponent(window.location.pathname + window.location.search),
+  );
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
@@ -65,6 +72,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       const body = (await response.json()) as { detail?: unknown; error_type?: string };
       detail = body.detail;
       errorType = body.error_type ?? "ValidationError";
+      if (response.status === 401 && errorType === "AuthRequired") redirectToLogin();
     } catch {
       // not JSON
     }
