@@ -1,4 +1,5 @@
 import json
+import math
 
 import pytest
 from fastapi.testclient import TestClient
@@ -1704,7 +1705,6 @@ def test_combined_refusals_are_422_with_an_error_type() -> None:
     tension = client.post(f"{V1}/combined", json=combined_body(n_ed=-1000))
     assert tension.status_code == 422 and tension.json()["error_type"] == "NotApplicableError"
     for shape, error in (
-        ("circular hollow section", "NotBuiltYetError"),
         ("channel", "NotApplicableError"),
         ("T-section", "NotApplicableError"),
         ("angle", "NotApplicableError"),
@@ -1838,3 +1838,117 @@ def test_combined_i_section_typed_flange_values_win_and_are_needed_without_a_tem
     }
     r = client.post(f"{V1}/combined", json=combined_i_body(geometry=plates))
     assert r.status_code == 422 and "please give b, t_f" in r.json()["detail"]
+
+
+# --- B.6.4.3: combined loading, circular hollow sections ------------------------------------
+
+
+def combined_chs_body(d: float = 100, t: float = 2.5, **changes: object) -> dict[str, object]:
+    """CHS d x t, 1.4307 (A = pi d t typed, W_el 30e3 and W_pl 40e3 typed); M_Ed as one moment."""
+    geometry = {"kind": "chs", "d": d, "t": t}
+    body: dict[str, object] = {
+        "material": material("1.4307"),
+        "section_type": "circular hollow section",
+        "geometry": geometry,
+        "omega": OMEGA,
+        "poisson_ratio": NU,
+        "area": math.pi * d * t,
+        "gamma_m0": GAMMA_M0,
+        "n_ed": 100_000,
+        "m_ed": 3e6,
+        "bending": {"geometry": geometry, "w_el": 30_000, "w_pl": 40_000, "lambda_lt": 0.1},
+    }
+    return {**body, **changes}
+
+
+def test_combined_chs_b28_with_the_curves_and_the_verdict_label() -> None:
+    # hand values in tests/test_combined.py (stocky, lambda_c,cs = 0.18627): n = 0.595883,
+    # M_csm,c,Rd = 8 293 126, M_N = 4 853 652, criterion 0.618091
+    r = client.post(f"{V1}/combined", json=combined_chs_body())
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["formula"] == "b28" and out["formula_label"] == "B.28"
+    assert out["lambda_p_cs"] == pytest.approx(0.18627, abs=1e-5)
+    assert out["n_csm"] == pytest.approx(0.595883, abs=1e-6)
+    assert out["m_n_rd"] == pytest.approx(4_853_652, rel=1e-6)
+    assert out["criterion"] == pytest.approx(0.618091, abs=1e-6) and out["satisfied"] is True
+    assert out["m_ed"] == 3e6 and out["m_y_ed"] is None and out["m_z_ed"] is None
+    assert out["b"] is None and out["h"] is None and out["t"] is None
+    assert out["bending"]["resistance"] == pytest.approx(8_293_126.1, rel=1e-6)
+    assert out["bending_y"] is None and out["bending_z"] is None
+    assert "Annex B criterion alone" in out["verdict_label"]
+    curves = out["curves"]
+    assert curves["chs_b28"][0] == {"x": 0.0, "y": 1.0} and curves["chs_b29"][-1] == {
+        "x": 1.0,
+        "y": 0.0,
+    }
+    assert curves["alpha_curve"] == [] and curves["y_curve"] is None
+    assert [s["symbol"] for s in out["trace"]][-1] == "criterion (B.28)"
+
+
+def test_combined_chs_b29_for_a_slender_tube_and_the_resultant_of_two_moments() -> None:
+    # d 150, t 1: lambda_c,cs = 0.36072 > 0.27: B.29;
+    # 40 000 / 87 024.44 + 2e6 / 5 540 148.2 = 0.820642
+    single = client.post(
+        f"{V1}/combined", json=combined_chs_body(150, 1.0, n_ed=40_000, m_ed=2e6)
+    ).json()
+    assert single["formula"] == "b29" and single["criterion"] == pytest.approx(0.820642, abs=1e-6)
+    pair = client.post(
+        f"{V1}/combined",
+        json=combined_chs_body(150, 1.0, n_ed=40_000, m_ed=None, m_y_ed=1.2e6, m_z_ed=1.6e6),
+    ).json()
+    assert pair["criterion"] == pytest.approx(single["criterion"]) and pair["m_ed"] == 2e6
+    assert pair["m_y_ed"] == 1.2e6
+    assert any("rotational symmetry" in n for n in pair["notes"])
+    derived = [s for s in pair["trace"] if s["symbol"] == "M_Ed"]
+    assert derived and derived[0]["source"]["kind"] == "derived"
+
+
+def test_combined_chs_n_csm_of_one_or_more_is_not_satisfied_with_a_reason() -> None:
+    out = client.post(f"{V1}/combined", json=combined_chs_body(n_ed=900_000)).json()
+    assert out["formula"] == "b28" and out["satisfied"] is False
+    assert out["criterion"] is None and out["m_n_rd"] is None and "alone reaches" in out["reason"]
+
+
+def test_combined_chs_refusals_are_422() -> None:
+    both = client.post(f"{V1}/combined", json=combined_chs_body(m_y_ed=1e6, m_z_ed=0))
+    assert both.status_code == 422 and both.json()["error_type"] == "InvalidSectionError"
+    assert "not both" in both.json()["detail"]
+    neither = combined_chs_body()
+    del neither["m_ed"]
+    assert client.post(f"{V1}/combined", json=neither).status_code == 422
+    tension = client.post(f"{V1}/combined", json=combined_chs_body(n_ed=-1))
+    assert tension.json()["error_type"] == "NotApplicableError"
+    no_bending = client.post(f"{V1}/combined", json=combined_chs_body(bending=None))
+    assert no_bending.status_code == 422 and "bending inputs" in no_bending.json()["detail"]
+    # the other sections still need both moments
+    rhs = combined_body()
+    del rhs["m_y_ed"]
+    r = client.post(f"{V1}/combined", json=rhs)
+    assert r.status_code == 422 and "m_y_ed" in r.text
+
+
+def test_combined_chs_contract_equals_service() -> None:
+    geometry = services.GeometryForm(services.GeometryKind.CHS, d=100, t=2.5)
+    form = services.CombinedForm(
+        SectionType.CHS,
+        services.DeformationForm(geometry, OMEGA, NU),
+        math.pi * 100 * 2.5,
+        GAMMA_M0,
+        100_000.0,
+        None,
+        None,
+        m_ed=3e6,
+        bending=services.CombinedAxisForm(geometry, 30_000.0, 40_000.0, 0.1),
+    )
+    model = CSMBilinearModel(services.build_material(services.MaterialForm("1.4307", E)))
+    outcome = services.run_combined(model, form)
+    api = client.post(f"{V1}/combined", json=combined_chs_body()).json()
+    assert api["n_csm"] == outcome.result.n_csm
+    assert api["criterion"] == outcome.result.criterion
+    assert api["m_n_rd"] == outcome.result.m_n_rd
+    assert outcome.bending is not None
+    assert api["bending"]["resistance"] == outcome.bending.result.design_resistance
+    assert [step["symbol"] for step in api["trace"]] == [s.symbol for s in outcome.trace]
+    assert [step["value"] for step in api["trace"]] == [s.value for s in outcome.trace]
+    assert not any(ord(ch) > 0x1F000 for ch in json.dumps(api, ensure_ascii=False))

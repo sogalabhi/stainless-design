@@ -213,9 +213,9 @@ def bending(request: s.BendingRequest) -> s.BendingResponse:
 
 @router.post("/combined", response_model=s.CombinedResponse, responses=ERRORS)
 def combined(request: s.CombinedRequest) -> s.CombinedResponse:
-    """B.6.4.1 (rectangular hollow section) or B.6.4.2 (I-section) under compression and bending
-    (B.5 and B.6.2 in compression, B.5 and B.6.3 about each axis with a moment, then B.21 to B.24
-    or B.23 to B.27). The one place
+    """B.6.4.1 (rectangular hollow section), B.6.4.2 (I-section) or B.6.4.3 (circular hollow
+    section) under compression and bending (B.5 and B.6.2 in compression, B.5 and B.6.3 about each
+    axis with a moment, then B.21 to B.24, B.23 to B.27 or B.28 and B.29). The one place
     where the verdict is shown: the Annex B criterion alone, not member buckling."""
     material = services.build_material(mappers.material_form(request.material))
     model = CSMBilinearModel(material)
@@ -246,6 +246,8 @@ def combined(request: s.CombinedRequest) -> s.CombinedResponse:
         a=result.a,
         m_n_y_rd=result.m_n_y_rd,
         m_n_z_rd=result.m_n_z_rd,
+        m_n_rd=result.m_n_rd,
+        m_ed=result.m_ed,
         alpha_csm=result.alpha,
         alpha_csm_z=result.alpha_z,
         criterion=result.criterion,
@@ -260,12 +262,13 @@ def combined(request: s.CombinedRequest) -> s.CombinedResponse:
         ),
         bending_y=bending_out(outcome.bending_y),
         bending_z=bending_out(outcome.bending_z),
+        bending=bending_out(outcome.bending),
         n_ed=request.n_ed,
         m_y_ed=request.m_y_ed,
         m_z_ed=request.m_z_ed,
-        b=outcome.dimensions["b"],
+        b=outcome.dimensions.get("b"),
         h=outcome.dimensions.get("h"),
-        t=outcome.dimensions["t_f" if "t_f" in outcome.dimensions else "t"],
+        t=outcome.dimensions.get("t_f", outcome.dimensions.get("t")),
         dimensions_source=outcome.dimensions_source,
         curves=mappers.combined_curves_out(result.curves),
         notes=list(outcome.notes)

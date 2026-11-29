@@ -258,6 +258,26 @@ def trace_symbols() -> set[str]:
             i_axis,
         )
         found |= {s.symbol for s in services.run_combined(model, i_combined).trace}
+    # B.6.4.3: a circular hollow section: B.28 (and n_csm >= 1), B.29, the resultant of two moments
+    for d, t, n_ed, m_ed, m_y, m_z in (
+        (100.0, 2.5, 100_000.0, 3e6, None, None),
+        (100.0, 2.5, 1_000_000.0, 3e6, None, None),
+        (150.0, 1.0, 40_000.0, None, 1.2e6, 1.6e6),
+        (150.0, 1.0, 40_000.0, 0.0, None, None),
+    ):
+        tube = services.GeometryForm(services.GeometryKind.CHS, d=d, t=t)
+        chs_combined = services.CombinedForm(
+            SectionType.CHS,
+            services.DeformationForm(tube, OMEGA, NU),
+            3.14159 * d * t,
+            GAMMA_M0,
+            n_ed,
+            m_y,
+            m_z,
+            m_ed=m_ed,
+            bending=services.CombinedAxisForm(tube, 30e3, 40e3, 0.1),
+        )
+        found |= {s.symbol for s in services.run_combined(model, chs_combined).trace}
     return {normalised(s) for s in found}
 
 

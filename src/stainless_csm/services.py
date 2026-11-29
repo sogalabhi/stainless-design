@@ -25,6 +25,7 @@ from stainless_csm.csm.combined import (
     CombinedInput,
     CombinedResult,
     check_actions,
+    check_chs_moment,
     check_combined,
     require_supported,
 )
@@ -832,15 +833,20 @@ class CombinedForm:
     else from the detection of a custom section, else from the typed `rhs_*` fields (a typed value
     wins). The flange width b and flange thickness t_f of an I-section (B.6.4.2) come the same way
     from the template, the detection (equal flanges of one thickness only) or the typed `i_*`
-    fields; for unequal flanges the standard's `a` has no stated reading, so they must be typed."""
+    fields; for unequal flanges the standard's `a` has no stated reading, so they must be typed.
+
+    A circular hollow section (B.6.4.3) takes the single moment `m_ed` or the pair `m_y_ed` and
+    `m_z_ed` (combined as their resultant, by the rotational symmetry of the tube; not printed in
+    Annex B), never both, with one `bending` form for any axis. It needs no b, h or t. Every other
+    section needs `m_y_ed` and `m_z_ed` (zero for none)."""
 
     section_type: SectionType
     compression: DeformationForm  # k_σ (or σ_cr,cs) of the section in compression
     area: float  # mm²
     gamma_m0: float
     n_ed: float  # N
-    m_y_ed: float  # N mm
-    m_z_ed: float  # N mm
+    m_y_ed: float | None  # N mm; a circular hollow section may give m_ed instead
+    m_z_ed: float | None  # N mm
     bending_y: CombinedAxisForm | None = None  # y-y (major): needed where M_y,Ed > 0
     bending_z: CombinedAxisForm | None = None  # z-z (minor): needed where M_z,Ed > 0
     rhs_b: float | None = None  # outer width [mm], parallel to y-y
@@ -850,6 +856,10 @@ class CombinedForm:
     custom_links: tuple[CustomLink, ...] = ()
     i_b: float | None = None  # I-section flange width b of B.6.4.2 [mm]
     i_t_f: float | None = None  # I-section flange thickness t_f of B.6.4.2 [mm]
+    # Circular hollow section (B.6.4.3): the single moment M_Ed [N mm] (or give m_y_ed and m_z_ed,
+    # never both forms) and the bending inputs, the same about every axis
+    m_ed: float | None = None
+    bending: CombinedAxisForm | None = None
 
 
 @dataclass(frozen=True)
@@ -863,6 +873,7 @@ class CombinedOutcome:
     dimensions_source: str
     notes: tuple[str, ...]
     custom: CustomSectionCheck | None = None
+    bending: BendingOutcome | None = None  # circular hollow section: the one bending run
 
 
 def _rhs_dimensions(
@@ -982,9 +993,16 @@ def _tagged(steps: Iterable[CalcStep], skip: set[str], tag: str) -> list[CalcSte
 def run_combined(model: CSMBilinearModel, form: CombinedForm) -> CombinedOutcome:
     """B.6.4.1 (rectangular hollow section) or B.6.4.2 (I-section): B.5 and B.6.2 in compression,
     B.5 and B.6.3 about each axis that has a moment, then B.21 to B.24 or B.23 to B.27. Raises a
-    CSMError for invalid inputs, NotBuiltYetError for circular hollow sections (B.6.4.3),
-    NotApplicableError for the other shapes, tension, and any case a component refuses."""
+    CSMError for invalid inputs, NotApplicableError for the other shapes, tension, and any case a
+    component refuses. A circular hollow section (B.6.4.3) takes B.28 or B.29."""
     require_supported(form.section_type)
+    if form.section_type is SectionType.CHS:
+        return _run_combined_chs(model, form)
+    if form.m_y_ed is None or form.m_z_ed is None or form.m_ed is not None:
+        raise InvalidSectionError(
+            "Please give the design moments m_y_ed and m_z_ed (zero for none); the single moment "
+            "m_ed is for a circular hollow section only."
+        )
     check_actions(form.n_ed, form.m_y_ed, form.m_z_ed)
     is_i = form.section_type is SectionType.I_SECTION
     dims, dims_source, dim_notes, detected = _i_dimensions(form) if is_i else _rhs_dimensions(form)
@@ -1066,6 +1084,88 @@ def run_combined(model: CSMBilinearModel, form: CombinedForm) -> CombinedOutcome
     notes += dim_notes
     return CombinedOutcome(
         compression, by[0], by[1], result, trace, dims, dims_source, tuple(notes), custom_check
+    )
+
+
+def _run_combined_chs(model: CSMBilinearModel, form: CombinedForm) -> CombinedOutcome:
+    """B.6.4.3: B.5 and B.6.2 in compression, B.5 and B.6.3 for the tube in bending (any axis),
+    then B.28 or B.29."""
+    if form.m_ed is None and (form.m_y_ed is None or form.m_z_ed is None):
+        raise InvalidSectionError(
+            "A circular hollow section needs the design moment: give m_ed, or both m_y_ed and "
+            "m_z_ed (their resultant is used)."
+        )
+    if form.m_ed is not None and (form.m_y_ed is not None or form.m_z_ed is not None):
+        raise InvalidSectionError(
+            "Give either m_ed or the pair m_y_ed and m_z_ed for a circular hollow section, not "
+            "both: a tube has no preferred axis, and the pair is combined as their resultant."
+        )
+    if form.bending_y is not None or form.bending_z is not None:
+        raise InvalidSectionError(
+            "A circular hollow section bends alike about every axis: give the one `bending` input, "
+            "not bending_y or bending_z."
+        )
+    m_y_ed = 0.0 if form.m_y_ed is None else form.m_y_ed
+    m_z_ed = 0.0 if form.m_z_ed is None else form.m_z_ed
+    check_actions(form.n_ed, m_y_ed, m_z_ed)
+    check_chs_moment(form.m_ed, m_y_ed, m_z_ed)
+    m_ed = form.m_ed if form.m_ed is not None else math.hypot(m_y_ed, m_z_ed)
+    compression = run_compression(
+        model, CompressionForm(form.compression, form.area, form.gamma_m0)
+    )
+    lam = compression.deformation.slenderness.slenderness
+    run = None
+    if m_ed > 0:
+        if form.bending is None:
+            raise InvalidSectionError(
+                "M_Ed is not zero: please give the bending inputs (W_el, W_pl, λ_LT) of the tube."
+            )
+        run = run_bending(
+            model,
+            BendingForm(
+                deformation=DeformationForm(
+                    form.bending.geometry, form.compression.omega, form.compression.poisson_ratio
+                ),
+                section_type=SectionType.CHS,
+                axis=None,
+                w_el=form.bending.w_el,
+                w_pl=form.bending.w_pl,
+                gamma_m0=form.gamma_m0,
+                lambda_lt=form.bending.lambda_lt,
+                m_c_rd=form.bending.m_c_rd,
+            ),
+        )
+    data = CombinedInput(
+        section_type=SectionType.CHS,
+        n_ed=form.n_ed,
+        m_y_ed=m_y_ed,
+        m_z_ed=m_z_ed,
+        n_rd=compression.result.resistance,
+        lambda_p_cs=lam,
+        m_y_rd=None,
+        m_z_rd=None,
+        area=form.area,
+        m_rd=None if run is None else run.result.design_resistance,
+        m_ed=form.m_ed,
+    )
+    result = check_combined(data)
+    shared = {step.symbol for step in model.trace}
+    trace = CalcTrace(model.trace.steps)
+    for tag, outcome_trace in (
+        ("compression", compression.trace),
+        ("bending", None if run is None else run.trace),
+    ):
+        if outcome_trace is not None:
+            for step in _tagged(outcome_trace, shared, tag):
+                trace.add(step)
+    for step in result.trace:
+        trace.add(step)
+    notes = (
+        "A circular hollow section needs no b, h or t here: B.28 and B.29 use only n_csm and "
+        "the design resistances.",
+    )
+    return CombinedOutcome(
+        compression, None, None, result, trace, {}, "not used", notes, None, bending=run
     )
 
 

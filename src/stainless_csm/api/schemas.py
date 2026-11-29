@@ -843,7 +843,7 @@ class BendingResponse(BaseModel):
     )
 
 
-# --- B.6.4: combined bending and axial compression (B.6.4.1 RHS, B.6.4.2 I-section) ----------
+# --- B.6.4: combined bending and axial compression (B.6.4.1 RHS, B.6.4.2 I, B.6.4.3 CHS) -----
 
 
 class CombinedFormulaKey(StrEnum):
@@ -857,6 +857,8 @@ class CombinedFormulaKey(StrEnum):
     B25 = "b25"
     B26 = "b26"
     B27 = "b27"
+    B28 = "b28"
+    B29 = "b29"
 
 
 class CombinedAxisRequest(BaseModel):
@@ -874,20 +876,25 @@ class CombinedAxisRequest(BaseModel):
 
 
 class CombinedRequest(BaseModel):
-    """B.6.4.1 (rectangular hollow section) or B.6.4.2 (I-section) under N_Ed (compression) and
-    bending.
+    """B.6.4.1 (rectangular hollow section), B.6.4.2 (I-section) or B.6.4.3 (circular hollow
+    section) under N_Ed (compression) and bending.
 
     `geometry` carries the k_sigma (or sigma_cr_cs) of the section in compression. Give
     `bending_y` where m_y_ed is not zero and `bending_z` where m_z_ed is not zero. For a
     rectangular hollow section y-y is parallel to the outer width b and z-z to the outer depth h;
     for an I-section y-y is the major axis and z-z the minor axis. Every value outside Annex B is
     an input.
+
+    A circular hollow section has no preferred axis: give `m_ed` (the single moment of B.6.4.3) or
+    the pair `m_y_ed` and `m_z_ed` (combined as their resultant, which follows from the rotational
+    symmetry of the tube and is not printed in Annex B), never both, and the one `bending` input
+    (not bending_y or bending_z). For every other section `m_y_ed` and `m_z_ed` are required.
     """
 
     material: MaterialInput
     section_type: SectionType = Field(
-        description="The rectangular hollow section (B.6.4.1) and the I-section (B.6.4.2) are "
-        "built; the circular hollow section answers 'arrives next', the others are outside B.6.4"
+        description="The rectangular hollow section (B.6.4.1), the I-section (B.6.4.2) and the "
+        "circular hollow section (B.6.4.3) are built; the others are outside B.6.4"
     )
     geometry: GeometryInput
     omega: float = Field(description="Parameter Omega, an input")
@@ -897,10 +904,26 @@ class CombinedRequest(BaseModel):
     area: float = Field(description="Cross-section area A [mm2], an input")
     gamma_m0: float = Field(description="Partial factor gamma_M0, an input")
     n_ed: float = Field(description="N_Ed [N], compression positive; a tension is refused")
-    m_y_ed: float = Field(description="M_y,Ed [N mm], the magnitude; 0 for none")
-    m_z_ed: float = Field(description="M_z,Ed [N mm], the magnitude; 0 for none")
+    m_y_ed: float | None = Field(
+        default=None,
+        description="M_y,Ed [N mm], the magnitude; 0 for none. Required except for a circular "
+        "hollow section that gives m_ed",
+    )
+    m_z_ed: float | None = Field(
+        default=None, description="M_z,Ed [N mm], the magnitude; 0 for none, as for m_y_ed"
+    )
+    m_ed: float | None = Field(
+        default=None,
+        description="Circular hollow section only: the design moment M_Ed [N mm] of B.6.4.3, the "
+        "magnitude; not together with m_y_ed or m_z_ed",
+    )
     bending_y: CombinedAxisRequest | None = None
     bending_z: CombinedAxisRequest | None = None
+    bending: CombinedAxisRequest | None = Field(
+        default=None,
+        description="Circular hollow section only: the bending resistance inputs of the tube "
+        "(the same about every axis), needed where M_Ed is not zero",
+    )
     rhs_b: float | None = Field(
         default=None,
         description="Outer width b [mm]; taken from a template or a detected custom section when "
@@ -958,15 +981,28 @@ class InteractionCurvesOut(BaseModel):
     contour: list[CurvePointOut] | None = Field(
         description="The B.23 limit at this n_csm: x = M_y/M_N,y, y = M_z/M_N,z; biaxial only"
     )
+    chs_b28: list[CurvePointOut] | None = Field(
+        default=None,
+        description="Circular hollow section: x = n_csm, y = M_N,csm,Rd / M_csm,c,Rd = "
+        "1 - n_csm^1.7 (B.28); null for the other sections",
+    )
+    chs_b29: list[CurvePointOut] | None = Field(
+        default=None,
+        description="Circular hollow section: the line of B.29, x = n_csm, y = 1 - n_csm; null "
+        "for the other sections",
+    )
 
 
 class CombinedResponse(BaseModel):
     material: MaterialOut
     family: FamilyKey
     formula: CombinedFormulaKey
-    formula_label: str = Field(description="B.21 to B.27, or 'n_csm <= 1' (no moment)")
+    formula_label: str = Field(description="B.21 to B.29, or 'n_csm <= 1' (no moment)")
     n_csm: float = Field(description="N_Ed / N_csm,Rd")
-    lambda_p_cs: float = Field(description="Slenderness of the section in compression (B.5.2)")
+    lambda_p_cs: float = Field(
+        description="Slenderness of the section in compression (B.5.2); for a circular hollow "
+        "section lambda_c,cs, compared with 0.27"
+    )
     a_w: float | None = Field(description="B.21, capped at 0.5; null where unused")
     a_f: float | None = Field(description="B.22, capped at 0.5; null where unused")
     a: float | None = Field(
@@ -974,6 +1010,14 @@ class CombinedResponse(BaseModel):
     )
     m_n_y_rd: float | None = Field(description="M_N,csm,y,Rd [N mm]")
     m_n_z_rd: float | None = Field(description="M_N,csm,z,Rd [N mm]")
+    m_n_rd: float | None = Field(
+        default=None, description="Circular hollow section: M_N,csm,Rd of B.28 [N mm]"
+    )
+    m_ed: float | None = Field(
+        default=None,
+        description="Circular hollow section: the M_Ed used [N mm], typed or the resultant of "
+        "m_y_ed and m_z_ed",
+    )
     alpha_csm: float | None = Field(description="alpha_csm of B.23 (I-section: alpha_csm,y = 2)")
     alpha_csm_z: float | None = Field(
         description="alpha_csm,z of B.23: equal to alpha_csm for a rectangular hollow section, "
@@ -993,13 +1037,22 @@ class CombinedResponse(BaseModel):
     compression: CombinedComponentOut
     bending_y: CombinedComponentOut | None
     bending_z: CombinedComponentOut | None
+    bending: CombinedComponentOut | None = Field(
+        default=None, description="Circular hollow section: the bending resistance of the tube"
+    )
     n_ed: float
-    m_y_ed: float
-    m_z_ed: float
-    b: float = Field(description="RHS: outer width used [mm]; I-section: flange width b used [mm]")
-    h: float | None = Field(description="RHS: outer depth used [mm]; null for an I-section")
-    t: float = Field(
-        description="RHS: wall thickness used [mm]; I-section: flange thickness t_f used [mm]"
+    m_y_ed: float | None = Field(
+        description="As given; null for a circular hollow section with m_ed"
+    )
+    m_z_ed: float | None
+    b: float | None = Field(
+        description="RHS: outer width used [mm]; I-section: flange width b used [mm]; null for a "
+        "circular hollow section"
+    )
+    h: float | None = Field(description="RHS: outer depth used [mm]; null otherwise")
+    t: float | None = Field(
+        description="RHS: wall thickness used [mm]; I-section: flange thickness t_f used [mm]; "
+        "null for a circular hollow section"
     )
     dimensions_source: str
     curves: InteractionCurvesOut

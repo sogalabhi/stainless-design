@@ -24,7 +24,7 @@ Internal units are always **N, mm, N/mm²**. Conversion to kN happens only when 
 | B.6.3.3 | Bending about an axis that is not one of symmetry (channel minor, T-section major, angles) | done 2026-11-29 (backend; website fields not yet): ε_csm,t from a linear strain distribution, ε_csm,max, then B.19 or B.20 with W_el for the fibre that yields first. Typed inputs: depth along the bending direction, elastic neutral axis, plastic neutral axis (midway method only) and the design-axis method (midway, or equilibrium after Gere and Timoshenko, 10.7; the equilibrium route is not built for angles). B.18 applies on top |
 | B.6.4.1 | Combined bending and axial compression, rectangular hollow sections, Formulae B.21 to B.24 (B.21 or B.22 for one axis, B.23 for biaxial bending, B.24 for λ_p,cs above 0.60) | done 2026-11-29 (backend; website not yet): `POST /api/v1/combined` runs B.5 and B.6.2 in compression and B.5 and B.6.3 about each axis with a moment, then the criterion. N_Ed (compression only), M_y,Ed and M_z,Ed are typed; n_csm of 1 or more is "not satisfied" with the reason. b, h and t come from the template, the detected custom section, or typed values. **B.6.4 is the one place where a verdict (satisfied or not satisfied) is shown, and it is the Annex B criterion alone, not member buckling (8.3).** The response also carries the points of the interaction curves |
 | B.6.4.2 | Combined loading, I-sections: B.25 (major axis), B.26 and B.27 (minor axis), B.23 with α_csm,y = 2 and α_csm,z = 5 n_csm (not below 1), B.24 for λ_p,cs above 0.60 | done 2026-11-29 (backend; website not yet): the same `POST /api/v1/combined` with `section_type` "I-section". The flange width b and thickness t_f of a = (A − 2 b t_f) / A come from the template, or a drawn I with equal flanges, or are typed (`i_b`, `i_t_f`); for unequal flanges the tool asks you to type them, because the standard does not say which flange. B.25 is applied as a cap at M_csm,y,Rd (the standard prints "<"); n_csm of 1 or more (where B.27 gives zero) is "not satisfied" with the reason. Same verdict label: the Annex B criterion alone |
-| B.6.4.3 | Combined loading, circular hollow sections (B.28, B.29) | planned: the tool says "arrives next". Channels, T-sections and angles are outside B.6.4 (EN 1993-1-1, 8.2.9) |
+| B.6.4.3 | Combined loading, circular hollow sections: B.28 (λ_c,cs up to 0.27, the boundary included) and B.29 (above it) | done 2026-11-29 (backend; website not yet): the same `POST /api/v1/combined` with `section_type` "circular hollow section". λ_c,cs is the tube slenderness of B.5.2 of the section in compression (the B.5 result behind N_csm,Rd, which is also N_csm,c,Rd), and M_csm,c,Rd is the design bending resistance of the tube (B.18 carries through), the same about every axis. Give the single moment `m_ed`, or `m_y_ed` and `m_z_ed`, whose resultant √(M_y,Ed² + M_z,Ed²) is used as M_Ed: **this resultant is not printed in Annex B**; it follows from the rotational symmetry of the tube, and the working says so. Both forms at once are refused. n_csm of 1 or more under B.28 is "not satisfied" with the reason; B.29 is linear. The response carries the B.28 curve and the B.29 line. **The whole of B.6.4 is now built.** Channels, T-sections and angles are outside B.6.4 (EN 1993-1-1, 8.2.9) |
 
 ### Inputs from outside Annex B (never assumed)
 
@@ -85,7 +85,6 @@ later in a separate module. The source is `src/stainless_csm/data/symbols.json`;
 generated from it (`python -m stainless_csm.symbols`) and a test keeps the two in step.
 
 <!-- symbols:start -->
-
 **Material and the CSM model (B.4)**
 
 | Symbol | Meaning | Unit | Clause |
@@ -255,7 +254,11 @@ generated from it (`python -m stainless_csm.symbols`) and a test keeps the two i
 | criterion (B.25) | Criterion B.25: M_y,Ed over M_N,csm,y,Rd (major axis, I-section); satisfied when it does not exceed 1. | - | B.6.4.2(1), Formula B.25 |
 | criterion (B.26) | Criterion B.26: M_z,Ed over M_N,csm,z,Rd = M_csm,z,Rd (minor axis, I-section, n_csm up to a); satisfied when it does not exceed 1. | - | B.6.4.2(1), Formula B.26 |
 | criterion (B.27) | Criterion B.27: M_z,Ed over M_N,csm,z,Rd (minor axis, I-section, n_csm above a); satisfied when it does not exceed 1. | - | B.6.4.2(1), Formula B.27 |
-
+| M_Ed | Design bending moment of a circular hollow section: The design bending moment of a tube; an input, the magnitude (zero or more), or the resultant of M_y,Ed and M_z,Ed. | N mm | B.6.4.3, input |
+| λ_c,cs vs 0.27 | Which criterion applies to a tube: Whether λ_c,cs of the section in compression is up to 0.27 (B.28) or above it (B.29). | - | B.6.4.3(1) and (2) |
+| M_N,csm,Rd | Moment resistance of a tube with axial force: The CSM bending resistance of a circular hollow section reduced by the axial force, M_csm,c,Rd (1 − n_csm^1.7). | N mm | B.6.4.3(1), Formula B.28 |
+| criterion (B.28) | Criterion B.28: M_Ed over M_N,csm,Rd for a circular hollow section with λ_c,cs up to 0.27; satisfied when it does not exceed 1. | - | B.6.4.3(1), Formula B.28 |
+| criterion (B.29) | Criterion B.29: The linear sum of the axial and moment ratios of a circular hollow section with λ_c,cs above 0.27; satisfied when it does not exceed 1. | - | B.6.4.3(2), Formula B.29 |
 <!-- symbols:end -->
 
 ## Layout

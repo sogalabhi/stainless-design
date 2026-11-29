@@ -214,9 +214,9 @@ export interface paths {
         put?: never;
         /**
          * Combined
-         * @description B.6.4.1 (rectangular hollow section) or B.6.4.2 (I-section) under compression and bending
-         *     (B.5 and B.6.2 in compression, B.5 and B.6.3 about each axis with a moment, then B.21 to B.24
-         *     or B.23 to B.27). The one place
+         * @description B.6.4.1 (rectangular hollow section), B.6.4.2 (I-section) or B.6.4.3 (circular hollow
+         *     section) under compression and bending (B.5 and B.6.2 in compression, B.5 and B.6.3 about each
+         *     axis with a moment, then B.21 to B.24, B.23 to B.27 or B.28 and B.29). The one place
          *     where the verdict is shown: the Annex B criterion alone, not member buckling.
          */
         post: operations["combined_api_v1_combined_post"];
@@ -584,21 +584,26 @@ export interface components {
          * @description Which criterion of B.6.4.1 was checked (stable machine key).
          * @enum {string}
          */
-        CombinedFormulaKey: "axial" | "b21" | "b22" | "b23" | "b24" | "b25" | "b26" | "b27";
+        CombinedFormulaKey: "axial" | "b21" | "b22" | "b23" | "b24" | "b25" | "b26" | "b27" | "b28" | "b29";
         /**
          * CombinedRequest
-         * @description B.6.4.1 (rectangular hollow section) or B.6.4.2 (I-section) under N_Ed (compression) and
-         *     bending.
+         * @description B.6.4.1 (rectangular hollow section), B.6.4.2 (I-section) or B.6.4.3 (circular hollow
+         *     section) under N_Ed (compression) and bending.
          *
          *     `geometry` carries the k_sigma (or sigma_cr_cs) of the section in compression. Give
          *     `bending_y` where m_y_ed is not zero and `bending_z` where m_z_ed is not zero. For a
          *     rectangular hollow section y-y is parallel to the outer width b and z-z to the outer depth h;
          *     for an I-section y-y is the major axis and z-z the minor axis. Every value outside Annex B is
          *     an input.
+         *
+         *     A circular hollow section has no preferred axis: give `m_ed` (the single moment of B.6.4.3) or
+         *     the pair `m_y_ed` and `m_z_ed` (combined as their resultant, which follows from the rotational
+         *     symmetry of the tube and is not printed in Annex B), never both, and the one `bending` input
+         *     (not bending_y or bending_z). For every other section `m_y_ed` and `m_z_ed` are required.
          */
         CombinedRequest: {
             material: components["schemas"]["MaterialInput"];
-            /** @description The rectangular hollow section (B.6.4.1) and the I-section (B.6.4.2) are built; the circular hollow section answers 'arrives next', the others are outside B.6.4 */
+            /** @description The rectangular hollow section (B.6.4.1), the I-section (B.6.4.2) and the circular hollow section (B.6.4.3) are built; the others are outside B.6.4 */
             section_type: components["schemas"]["SectionType"];
             geometry: components["schemas"]["GeometryInput"];
             /**
@@ -628,16 +633,23 @@ export interface components {
             n_ed: number;
             /**
              * M Y Ed
-             * @description M_y,Ed [N mm], the magnitude; 0 for none
+             * @description M_y,Ed [N mm], the magnitude; 0 for none. Required except for a circular hollow section that gives m_ed
              */
-            m_y_ed: number;
+            m_y_ed?: number | null;
             /**
              * M Z Ed
-             * @description M_z,Ed [N mm], the magnitude; 0 for none
+             * @description M_z,Ed [N mm], the magnitude; 0 for none, as for m_y_ed
              */
-            m_z_ed: number;
+            m_z_ed?: number | null;
+            /**
+             * M Ed
+             * @description Circular hollow section only: the design moment M_Ed [N mm] of B.6.4.3, the magnitude; not together with m_y_ed or m_z_ed
+             */
+            m_ed?: number | null;
             bending_y?: components["schemas"]["CombinedAxisRequest"] | null;
             bending_z?: components["schemas"]["CombinedAxisRequest"] | null;
+            /** @description Circular hollow section only: the bending resistance inputs of the tube (the same about every axis), needed where M_Ed is not zero */
+            bending?: components["schemas"]["CombinedAxisRequest"] | null;
             /**
              * Rhs B
              * @description Outer width b [mm]; taken from a template or a detected custom section when left out, and a typed value wins
@@ -673,7 +685,7 @@ export interface components {
             formula: components["schemas"]["CombinedFormulaKey"];
             /**
              * Formula Label
-             * @description B.21 to B.27, or 'n_csm <= 1' (no moment)
+             * @description B.21 to B.29, or 'n_csm <= 1' (no moment)
              */
             formula_label: string;
             /**
@@ -683,7 +695,7 @@ export interface components {
             n_csm: number;
             /**
              * Lambda P Cs
-             * @description Slenderness of the section in compression (B.5.2)
+             * @description Slenderness of the section in compression (B.5.2); for a circular hollow section lambda_c,cs, compared with 0.27
              */
             lambda_p_cs: number;
             /**
@@ -711,6 +723,16 @@ export interface components {
              * @description M_N,csm,z,Rd [N mm]
              */
             m_n_z_rd: number | null;
+            /**
+             * M N Rd
+             * @description Circular hollow section: M_N,csm,Rd of B.28 [N mm]
+             */
+            m_n_rd?: number | null;
+            /**
+             * M Ed
+             * @description Circular hollow section: the M_Ed used [N mm], typed or the resultant of m_y_ed and m_z_ed
+             */
+            m_ed?: number | null;
             /**
              * Alpha Csm
              * @description alpha_csm of B.23 (I-section: alpha_csm,y = 2)
@@ -744,27 +766,32 @@ export interface components {
             compression: components["schemas"]["CombinedComponentOut"];
             bending_y: components["schemas"]["CombinedComponentOut"] | null;
             bending_z: components["schemas"]["CombinedComponentOut"] | null;
+            /** @description Circular hollow section: the bending resistance of the tube */
+            bending?: components["schemas"]["CombinedComponentOut"] | null;
             /** N Ed */
             n_ed: number;
-            /** M Y Ed */
-            m_y_ed: number;
+            /**
+             * M Y Ed
+             * @description As given; null for a circular hollow section with m_ed
+             */
+            m_y_ed: number | null;
             /** M Z Ed */
-            m_z_ed: number;
+            m_z_ed: number | null;
             /**
              * B
-             * @description RHS: outer width used [mm]; I-section: flange width b used [mm]
+             * @description RHS: outer width used [mm]; I-section: flange width b used [mm]; null for a circular hollow section
              */
-            b: number;
+            b: number | null;
             /**
              * H
-             * @description RHS: outer depth used [mm]; null for an I-section
+             * @description RHS: outer depth used [mm]; null otherwise
              */
             h: number | null;
             /**
              * T
-             * @description RHS: wall thickness used [mm]; I-section: flange thickness t_f used [mm]
+             * @description RHS: wall thickness used [mm]; I-section: flange thickness t_f used [mm]; null for a circular hollow section
              */
-            t: number;
+            t: number | null;
             /** Dimensions Source */
             dimensions_source: string;
             curves: components["schemas"]["InteractionCurvesOut"];
@@ -1400,6 +1427,16 @@ export interface components {
              * @description The B.23 limit at this n_csm: x = M_y/M_N,y, y = M_z/M_N,z; biaxial only
              */
             contour: components["schemas"]["CurvePointOut"][] | null;
+            /**
+             * Chs B28
+             * @description Circular hollow section: x = n_csm, y = M_N,csm,Rd / M_csm,c,Rd = 1 - n_csm^1.7 (B.28); null for the other sections
+             */
+            chs_b28?: components["schemas"]["CurvePointOut"][] | null;
+            /**
+             * Chs B29
+             * @description Circular hollow section: the line of B.29, x = n_csm, y = 1 - n_csm; null for the other sections
+             */
+            chs_b29?: components["schemas"]["CurvePointOut"][] | null;
         };
         /**
          * KSigmaInput

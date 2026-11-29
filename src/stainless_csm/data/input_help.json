@@ -291,7 +291,7 @@
     "nEd": {
       "name": "Design axial force N_Ed",
       "what": "The design compression force acting on the section with the bending moment. A positive number; a tension is refused.",
-      "why": "B.6.4.1 divides it by N_csm,Rd to get n_csm, which reduces the moment resistance in B.21 to B.23 and enters B.24 directly.",
+      "why": "B.6.4 divides it by N_csm,Rd to get n_csm, which reduces the moment resistance in B.21 to B.23, B.25 to B.28 and enters B.24 and B.29 directly.",
       "where": "Your structural analysis, at the section checked. Outside EN 1993-1-4.",
       "source": "Outside EN 1993-1-4: you provide it"
     },
@@ -306,6 +306,13 @@
       "name": "Design moment M_z,Ed",
       "what": "The design bending moment about the z-z axis: parallel to the outer depth h of a rectangular hollow section, the minor axis of an I-section. Type the magnitude; zero if there is none.",
       "why": "B.22 (B.26 or B.27 for an I-section) compares it with M_N,csm,z,Rd; with M_y,Ed also present B.23 applies; for a slender section B.24 adds it as M_z,Ed / M_csm,z,Rd.",
+      "where": "Your structural analysis, at the section checked. Outside EN 1993-1-4.",
+      "source": "Outside EN 1993-1-4: you provide it"
+    },
+    "mEd": {
+      "name": "Design moment M_Ed (circular hollow section)",
+      "what": "The design bending moment of a tube, which has no preferred axis. Type the magnitude; zero if there is none. Or give M_y,Ed and M_z,Ed instead, not both.",
+      "why": "B.28 compares it with M_N,csm,Rd (λ_c,cs up to 0.27); B.29 adds it as M_Ed / M_csm,c,Rd. The pair M_y,Ed, M_z,Ed is used as the resultant, which Annex B does not print.",
       "where": "Your structural analysis, at the section checked. Outside EN 1993-1-4.",
       "source": "Outside EN 1993-1-4: you provide it"
     },

@@ -1,7 +1,7 @@
-"""B.6.4: CSM combined bending and axial compression. Built so far: B.6.4.1, rectangular hollow
-sections (Formulae B.21 to B.24), and B.6.4.2, I-sections (Formulae B.25 to B.27, with B.23 and
-B.24). B.6.4.3 (circular hollow sections) slots in beside them: :func:`check_combined`
-dispatches on the section type.
+"""B.6.4: CSM combined bending and axial compression: B.6.4.1, rectangular hollow sections
+(Formulae B.21 to B.24), B.6.4.2, I-sections (Formulae B.25 to B.27, with B.23 and B.24), and
+B.6.4.3, circular hollow sections (Formulae B.28 and B.29). :func:`check_combined` dispatches on
+the section type.
 
 Units: N, mm, N/mm². Moments in N mm.
 
@@ -31,25 +31,37 @@ Readings where the standard is not explicit (plan.md section 8):
   assumes two equal flanges (item 3); the caller supplies both. B.26 and B.27 are one criterion
   split at n_csm = a. At n_csm = 1 B.27 gives zero capacity: not satisfied with the reason. In
   B.23 for an I-section α_csm,y = 2 and α_csm,z = 5 n_csm but not below 1 (B.6.4.2(2)).
+- Circular hollow sections (B.6.4.3): λ_c,cs is the tube slenderness of B.5.2 (B.10, B.11) of the
+  section in compression, the B.5 result behind N_csm,Rd, and N_csm,c,Rd of B.29 is N_csm,Rd. The
+  boundary λ_c,cs = 0.27 belongs to B.28 ("≤ 0,27"). M_csm,c,Rd is the design bending resistance
+  (B.18 carries through); a tube bends alike about every axis, so there is one resistance and no
+  axis. The standard names one moment M_Ed. A tube has no preferred axis, so if M_y,Ed and M_z,Ed
+  are given the resultant √(M_y,Ed² + M_z,Ed²) is used: this is NOT printed in Annex B; it follows
+  from the rotational symmetry of the tube and the trace says so. B.28 gives zero or negative
+  capacity at n_csm ≥ 1: not satisfied with the reason. B.29 is linear and needs no such rule.
 """
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 
 from stainless_csm.core import units
 from stainless_csm.core.enums import SectionType
-from stainless_csm.core.errors import (
-    InvalidSectionError,
-    NotApplicableError,
-    NotBuiltYetError,
-)
+from stainless_csm.core.errors import InvalidSectionError, NotApplicableError
 from stainless_csm.core.latex import tex
-from stainless_csm.core.trace import CalcStep, CalcTrace, Source, code, user_input
+from stainless_csm.core.trace import (
+    CalcStep,
+    CalcTrace,
+    Source,
+    SourceKind,
+    code,
+    user_input,
+)
 
 _CLAUSE = "B.6.4.1"
 _CLAUSE_I = "B.6.4.2"
-CLAUSES = (_CLAUSE, _CLAUSE_I)
+_CLAUSE_C = "B.6.4.3"
+CLAUSES = (_CLAUSE, _CLAUSE_I, _CLAUSE_C)
 
 # B.6.4.1(1)-(3): the section slenderness that separates B.21 to B.23 from B.24.
 LAMBDA_LIMIT = 0.60
@@ -65,6 +77,10 @@ ALPHA_Y_I = 2.0
 ALPHA_Z_FACTOR_I = 5.0
 ALPHA_Z_MIN_I = 1.0
 
+# B.6.4.3(1), (2): the tube slenderness that separates B.28 from B.29, and the exponent of B.28.
+LAMBDA_LIMIT_CHS = 0.27
+CHS_EXPONENT = 1.7
+
 SCOPE_NOTE = (
     "This is the Annex B criterion alone (B.6.4). Member buckling (8.3), lateral-torsional "
     "buckling and second-order effects are outside Annex B and are not checked."
@@ -73,7 +89,15 @@ LAMBDA_READING = (
     "The condition λ_p,cs ≤ 0.60 is read on the cross-section slenderness of the section in "
     "compression, the B.5 result behind N_csm,Rd (B.6.4.1 names no bending slenderness)."
 )
-NOT_BUILT = "B.6.4.{n}: arrives next"
+CHS_LAMBDA_READING = (
+    "λ_c,cs is the tube slenderness of B.5.2 (Formulae B.10 and B.11) of the section in "
+    "compression, the B.5 result behind N_csm,Rd; N_csm,c,Rd of B.29 is N_csm,Rd."
+)
+RESULTANT_NOTE = (
+    "M_Ed is the resultant √(M_y,Ed² + M_z,Ed²) of the two moments you gave. B.6.4.3 names one "
+    "moment M_Ed and Annex B does not print this resultant: it follows from the rotational "
+    "symmetry of the tube, which has no preferred axis."
+)
 
 OUTSIDE_B64 = (
     "B.6.4 covers the I-section, the rectangular hollow section and the circular hollow section "
@@ -92,6 +116,8 @@ class CombinedFormula(Enum):
     B25 = "B.25"  # I-section, bending about y-y
     B26 = "B.26"  # I-section, bending about z-z, n_csm <= a
     B27 = "B.27"  # I-section, bending about z-z, n_csm > a
+    B28 = "B.28"  # circular hollow section, λ_c,cs <= 0.27
+    B29 = "B.29"  # circular hollow section, λ_c,cs > 0.27
 
 
 def check_actions(n_ed: float, m_y_ed: float, m_z_ed: float) -> None:
@@ -112,6 +138,21 @@ def check_actions(n_ed: float, m_y_ed: float, m_z_ed: float) -> None:
             )
 
 
+def check_chs_moment(m_ed: float | None, m_y_ed: float, m_z_ed: float) -> None:
+    """A circular hollow section takes one moment M_Ed or the pair M_y,Ed and M_z,Ed, never both."""
+    if m_ed is None:
+        return
+    if not math.isfinite(m_ed):
+        raise InvalidSectionError(f"M_Ed must be a number, got {m_ed!r}.")
+    if m_ed < 0:
+        raise InvalidSectionError(f"M_Ed must be zero or more (the magnitude), got {m_ed:g}.")
+    if m_y_ed != 0 or m_z_ed != 0:
+        raise InvalidSectionError(
+            "Give either M_Ed or the pair M_y,Ed and M_z,Ed for a circular hollow section, not "
+            "both: a tube has no preferred axis, and the pair is combined as their resultant."
+        )
+
+
 @dataclass(frozen=True, slots=True)
 class CombinedInput:
     """The design actions and the resistances of the components (all N, mm, N mm)."""
@@ -126,23 +167,40 @@ class CombinedInput:
     m_y_rd: float | None
     m_z_rd: float | None
     area: float  # A, mm²
-    b: float  # RHS: outer width (parallel to y-y); I-section: flange width b (B.6.4.2), mm
-    h: float | None  # RHS: outer depth (parallel to z-z), mm; not used for an I-section
-    t: float  # RHS: wall thickness; I-section: flange thickness t_f, mm
+    # RHS: outer width (parallel to y-y); I-section: flange width b (B.6.4.2), mm; unused for a CHS
+    b: float = 0.0
+    h: float | None = None  # RHS: outer depth (parallel to z-z), mm; unused otherwise
+    t: float = 0.0  # RHS: wall thickness; I-section: flange thickness t_f, mm; unused for a CHS
+    # Circular hollow section (B.6.4.3): M_csm,c,Rd (the design bending resistance, any axis) and
+    # the single moment M_Ed. None: M_Ed is the resultant of m_y_ed and m_z_ed (rotational symmetry)
+    m_rd: float | None = None
+    m_ed: float | None = None  # N mm, >= 0
 
     def __post_init__(self) -> None:
         check_actions(self.n_ed, self.m_y_ed, self.m_z_ed)
-        for name, value in (
-            ("N_csm,Rd", self.n_rd),
-            ("A", self.area),
-            ("b", self.b),
-            ("t_f" if self.section_type is SectionType.I_SECTION else "t", self.t),
-        ):
+        chs = self.section_type is SectionType.CHS
+        checked = [("N_csm,Rd", self.n_rd), ("A", self.area)]
+        if not chs:
+            checked += [
+                ("b", self.b),
+                ("t_f" if self.section_type is SectionType.I_SECTION else "t", self.t),
+            ]
+        for name, value in checked:
             if not math.isfinite(value) or value <= 0:
                 raise InvalidSectionError(f"{name} must be a positive number, got {value!r}.")
         if not math.isfinite(self.lambda_p_cs) or self.lambda_p_cs < 0:
-            raise InvalidSectionError(f"λ_p,cs must be zero or more, got {self.lambda_p_cs!r}.")
-        if self.section_type is SectionType.I_SECTION:
+            symbol = "λ_c,cs" if chs else "λ_p,cs"
+            raise InvalidSectionError(f"{symbol} must be zero or more, got {self.lambda_p_cs!r}.")
+        if chs:
+            check_chs_moment(self.m_ed, self.m_y_ed, self.m_z_ed)
+            if self.moment_ed > 0 and (
+                self.m_rd is None or not math.isfinite(self.m_rd) or self.m_rd <= 0
+            ):
+                raise InvalidSectionError(
+                    "M_csm,c,Rd must be a positive number where M_Ed is not zero, "
+                    f"got {self.m_rd!r}."
+                )
+        elif self.section_type is SectionType.I_SECTION:
             if 2 * self.b * self.t > self.area:
                 raise InvalidSectionError(
                     f"The two flanges 2 b t_f = 2 × {self.b:g} × {self.t:g} = "
@@ -158,8 +216,8 @@ class CombinedInput:
                     f"smaller of b = {self.b:g} mm and h = {self.h:g} mm."
                 )
         for name, resistance, moment in (
-            ("M_csm,y,Rd", self.m_y_rd, self.m_y_ed),
-            ("M_csm,z,Rd", self.m_z_rd, self.m_z_ed),
+            ("M_csm,y,Rd", self.m_y_rd, 0.0 if chs else self.m_y_ed),
+            ("M_csm,z,Rd", self.m_z_rd, 0.0 if chs else self.m_z_ed),
         ):
             if moment > 0 and (
                 resistance is None or not math.isfinite(resistance) or resistance <= 0
@@ -168,6 +226,14 @@ class CombinedInput:
                     f"{name} must be a positive number where its moment is not zero, "
                     f"got {resistance!r}."
                 )
+
+    @property
+    def moment_ed(self) -> float:
+        """M_Ed of a circular hollow section: the typed value, or the resultant of M_y,Ed and
+        M_z,Ed (rotational symmetry)."""
+        if self.m_ed is not None:
+            return self.m_ed
+        return math.hypot(self.m_y_ed, self.m_z_ed)
 
 
 @dataclass(frozen=True, slots=True)
@@ -183,6 +249,10 @@ class InteractionCurves:
     alpha_curve: tuple[tuple[float, float], ...]
     # the B.23 contour at this n_csm: (M_y / M_N,y, M_z / M_N,z), only for n_csm < 1
     contour: tuple[tuple[float, float], ...] | None
+    # circular hollow section (B.6.4.3): (n_csm, M_N,csm,Rd / M_csm,c,Rd) of B.28, 1 − n^1.7 from
+    # n_csm = 0 to 1; and the line of B.29, 1 − n_csm; None for the other sections
+    chs_b28: tuple[tuple[float, float], ...] | None = None
+    chs_b29: tuple[tuple[float, float], ...] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -205,6 +275,8 @@ class CombinedResult:
     curves: InteractionCurves
     notes: tuple[str, ...]
     trace: CalcTrace
+    m_ed: float | None = None  # circular hollow section: the M_Ed used (typed or the resultant)
+    m_n_rd: float | None = None  # circular hollow section: M_N,csm,Rd of B.28, N mm
 
 
 def alpha_csm(n_csm: float) -> float:
@@ -247,6 +319,20 @@ def biaxial_contour(
     return tuple(out)
 
 
+def chs_moment_ratio(n_csm: float) -> float:
+    """M_N,csm,Rd / M_csm,c,Rd of B.28: 1 − n_csm^1.7. Needs 0 <= n_csm <= 1."""
+    return float(1 - n_csm**CHS_EXPONENT)
+
+
+def chs_curves(points: int = 51) -> tuple[tuple[tuple[float, float], ...], ...]:
+    """The B.28 curve and the B.29 line as (n_csm, M_N / M_csm,c,Rd) from n_csm = 0 to 1."""
+    ns = [i / (points - 1) for i in range(points)]
+    return (
+        tuple((n, chs_moment_ratio(n)) for n in ns),
+        tuple((n, 1 - n) for n in ns),
+    )
+
+
 def alpha_z_i_section(n_csm: float) -> float:
     """α_csm,z of B.23 for an I-section (B.6.4.2(2)): 5 n_csm but not less than 1."""
     return max(ALPHA_Z_FACTOR_I * n_csm, ALPHA_Z_MIN_I)
@@ -280,12 +366,13 @@ def _alpha_z_curve_i(points: int = 51) -> tuple[tuple[float, float], ...]:
 
 def check_combined(data: CombinedInput) -> CombinedResult:
     """B.6.4 for the section type: B.6.4.1 for a rectangular hollow section, B.6.4.2 for an
-    I-section.
+    I-section, B.6.4.3 for a circular hollow section.
 
-    Circular hollow sections (B.6.4.3) raise NotBuiltYetError; channels, T-sections and angles are
-    outside B.6.4 and raise NotApplicableError.
+    Channels, T-sections and angles are outside B.6.4 and raise NotApplicableError.
     """
     require_supported(data.section_type)
+    if data.section_type is SectionType.CHS:
+        return _circular(data)
     if data.section_type is SectionType.I_SECTION:
         return _i_section(data)
     return _rectangular(data)
@@ -293,10 +380,8 @@ def check_combined(data: CombinedInput) -> CombinedResult:
 
 def require_supported(section_type: SectionType) -> None:
     """The scope gate, before any component is calculated."""
-    if section_type in (SectionType.RHS, SectionType.I_SECTION):
+    if section_type in (SectionType.RHS, SectionType.I_SECTION, SectionType.CHS):
         return
-    if section_type is SectionType.CHS:
-        raise NotBuiltYetError(NOT_BUILT.format(n=3))
     raise NotApplicableError(OUTSIDE_B64.format(shape=section_type.value))
 
 
@@ -451,6 +536,31 @@ class _Run:
             trace=self.trace,
         )
 
+    def axial_only(self, zero: str = "Both moments are zero") -> CombinedResult:
+        """No moment: only the axial force against N_csm,Rd."""
+        n_csm, dimless = self.n_csm, units.DIMENSIONLESS
+        self.notes.append(
+            f"{zero}: only the axial force is compared with N_csm,Rd. Pure "
+            "compression is B.6.2; B.6.4 needs a moment."
+        )
+        ok = n_csm <= 1
+        self.reason = None if ok else "The axial force alone exceeds N_csm,Rd."
+        self.step(
+            "criterion (axial)",
+            "axial force alone against N_csm,Rd (no moment: B.6.4 has no formula to apply)",
+            "n_csm ≤ 1",
+            f"{n_csm:.6g} {'≤' if ok else '>'} 1: " + ("satisfied" if ok else "not satisfied"),
+            n_csm,
+            dimless,
+            tex(
+                r"n_{csm} = <v> " + (r"\le" if ok else r"\gt") + r" 1 \;\Rightarrow\; \text{<s>}",
+                v=n_csm,
+                s="satisfied" if ok else "not satisfied",
+            ),
+            code("B.6.2, Formulae (B.15) and (B.16)"),
+        )
+        return self.finish(CombinedFormula.AXIAL, n_csm, ok)
+
     def shortcut(
         self, formula_at_n1: dict[tuple[bool, bool], CombinedFormula]
     ) -> CombinedResult | None:
@@ -459,29 +569,7 @@ class _Run:
         data, n_csm, dimless = self.data, self.n_csm, units.DIMENSIONLESS
         has_y, has_z = self.has_y, self.has_z
         if not has_y and not has_z:
-            self.notes.append(
-                "Both moments are zero: only the axial force is compared with N_csm,Rd. Pure "
-                "compression is B.6.2; B.6.4 needs a moment."
-            )
-            ok = n_csm <= 1
-            self.reason = None if ok else "The axial force alone exceeds N_csm,Rd."
-            self.step(
-                "criterion (axial)",
-                "axial force alone against N_csm,Rd (no moment: B.6.4 has no formula to apply)",
-                "n_csm ≤ 1",
-                f"{n_csm:.6g} {'≤' if ok else '>'} 1: " + ("satisfied" if ok else "not satisfied"),
-                n_csm,
-                dimless,
-                tex(
-                    r"n_{csm} = <v> "
-                    + (r"\le" if ok else r"\gt")
-                    + r" 1 \;\Rightarrow\; \text{<s>}",
-                    v=n_csm,
-                    s="satisfied" if ok else "not satisfied",
-                ),
-                code("B.6.2, Formulae (B.15) and (B.16)"),
-            )
-            return self.finish(CombinedFormula.AXIAL, n_csm, ok)
+            return self.axial_only()
 
         if self.slender:
             # B.24: linear; each moment over its own resistance (zero moment: the term is zero)
@@ -907,3 +995,192 @@ def _i_section(data: CombinedInput) -> CombinedResult:
     assert capacity is not None
     criterion = run.criterion_uniaxial(formula, capacity, "y" if has_y else "z")
     return run.finish(formula, criterion, criterion <= 1)
+
+
+def _circular(data: CombinedInput) -> CombinedResult:
+    """B.6.4.3: B.28 for λ_c,cs <= 0.27, B.29 above it."""
+    run = _Run(data, _CLAUSE_C, "B.28", "B.28", ())
+    run.notes = [SCOPE_NOTE.replace("(B.6.4)", f"({_CLAUSE_C})"), CHS_LAMBDA_READING]
+    n_csm, lam, dimless = run.n_csm, run.lam, units.DIMENSIONLESS
+    low = lam <= LAMBDA_LIMIT_CHS
+    step = run.step
+    run.given(
+        "N_Ed",
+        "design axial compression force",
+        data.n_ed,
+        units.FORCE,
+        tex(r"N_{Ed} = <v>\,\mathrm{N}", v=data.n_ed),
+    )
+    m_ed = data.moment_ed
+    if data.m_ed is not None:
+        run.given(
+            "M_Ed",
+            "design bending moment (a tube bends alike about every axis)",
+            m_ed,
+            units.MOMENT,
+            tex(r"M_{Ed} = <v>\,\mathrm{N\,mm}", v=m_ed),
+        )
+    else:
+        run.given(
+            "M_y,Ed",
+            "design bending moment about y-y",
+            data.m_y_ed,
+            units.MOMENT,
+            tex(r"M_{y,Ed} = <v>\,\mathrm{N\,mm}", v=data.m_y_ed),
+        )
+        run.given(
+            "M_z,Ed",
+            "design bending moment about z-z",
+            data.m_z_ed,
+            units.MOMENT,
+            tex(r"M_{z,Ed} = <v>\,\mathrm{N\,mm}", v=data.m_z_ed),
+        )
+        step(
+            "M_Ed",
+            "design moment of the tube: the resultant of M_y,Ed and M_z,Ed (derived: not printed "
+            "in Annex B, which names one moment M_Ed; a tube has no preferred axis)",
+            "√(M_y,Ed² + M_z,Ed²)",
+            f"√({data.m_y_ed:g}² + {data.m_z_ed:g}²) = {m_ed:.6g}",
+            m_ed,
+            units.MOMENT,
+            tex(
+                r"M_{Ed} = \sqrt{M_{y,Ed}^2 + M_{z,Ed}^2} = \sqrt{<y>^2 + <z>^2}"
+                r" = <v>\,\mathrm{N\,mm}",
+                y=data.m_y_ed,
+                z=data.m_z_ed,
+                v=m_ed,
+            ),
+            Source(
+                SourceKind.DERIVED,
+                "Resultant of the two moments, from the rotational symmetry of the tube (a "
+                "circular hollow section has no preferred axis); not printed in "
+                "EN 1993-1-4:2025, Annex B. B.6.4.3 names one moment M_Ed",
+            ),
+        )
+        run.notes.append(RESULTANT_NOTE)
+    step(
+        "λ_c,cs vs 0.27",
+        "which criterion applies: B.28 up to 0.27, B.29 above it (the boundary belongs to B.28)",
+        "λ_c,cs ≤ 0.27: B.28;  λ_c,cs > 0.27: B.29",
+        f"{lam:.6g} {'≤' if low else '>'} 0.27, so " + ("B.28" if low else "B.29"),
+        lam,
+        dimless,
+        tex(
+            r"\bar\lambda_{c,cs} = <l> " + (r"\le" if low else r"\gt") + r" 0.27"
+            r"\;\Rightarrow\; \text{<f>}",
+            l=lam,
+            f="Formula B.28" if low else "Formula B.29",
+        ),
+        code(f"{_CLAUSE_C}(1) and (2)"),
+    )
+    step(
+        "n_csm",
+        "axial force over the CSM compression resistance (N_csm,c,Rd of B.29 is N_csm,Rd)",
+        "N_Ed / N_csm,Rd",
+        f"{data.n_ed:g} / {data.n_rd:.6g}",
+        n_csm,
+        dimless,
+        tex(
+            r"n_{csm} = \frac{N_{Ed}}{N_{csm,Rd}} = \frac{<n>}{<r>} = <v>",
+            n=data.n_ed,
+            r=data.n_rd,
+            v=n_csm,
+        ),
+        code(f"{_CLAUSE_C}(1), definition of n_csm"),
+    )
+    curve_b28, line_b29 = chs_curves()
+
+    def done(result: CombinedResult, m_n: float | None = None) -> CombinedResult:
+        curves = replace(result.curves, chs_b28=curve_b28, chs_b29=line_b29)
+        return replace(result, curves=curves, m_ed=m_ed, m_n_rd=m_n)
+
+    if m_ed == 0:
+        return done(run.axial_only("M_Ed is zero"))
+    assert data.m_rd is not None
+
+    if not low:
+        term_m = m_ed / data.m_rd
+        criterion = n_csm + term_m
+        ok = criterion <= 1
+        step(
+            "criterion (B.29)",
+            "linear interaction for λ_c,cs above 0.27 (Formula B.29)",
+            "N_Ed / N_csm,c,Rd + M_Ed / M_csm,c,Rd",
+            f"{n_csm:.6g} + {term_m:.6g} {'≤' if ok else '>'} 1: "
+            + ("satisfied" if ok else "not satisfied"),
+            criterion,
+            dimless,
+            tex(
+                r"\frac{N_{Ed}}{N_{csm,c,Rd}} + \frac{M_{Ed}}{M_{csm,c,Rd}} = <n> + <m> = <c> "
+                + (r"\le" if ok else r"\gt")
+                + r" 1 \;\Rightarrow\; \text{<s>}",
+                n=n_csm,
+                m=term_m,
+                c=criterion,
+                s="satisfied" if ok else "not satisfied",
+            ),
+            code(f"{_CLAUSE_C}(2), Formula (B.29)"),
+        )
+        if not ok and n_csm >= 1:
+            run.reason = "The axial force alone reaches N_csm,Rd (n_csm ≥ 1)."
+        return done(run.finish(CombinedFormula.B29, criterion, ok))
+
+    if n_csm >= 1:
+        run.reason = (
+            f"n_csm = {n_csm:.4g} is 1 or more: the axial force alone reaches N_csm,Rd, so no "
+            "bending moment can be carried. B.28 would give a moment capacity of zero or less, "
+            "which is not shown."
+        )
+        step(
+            "criterion (n_csm ≥ 1)",
+            "the axial force alone reaches N_csm,Rd, so B.28 cannot be met",
+            "n_csm ≥ 1 leaves no moment capacity",
+            f"{n_csm:.6g} ≥ 1: not satisfied",
+            n_csm,
+            dimless,
+            tex(r"n_{csm} = <v> \ge 1 \;\Rightarrow\; \text{not satisfied (B.28)}", v=n_csm),
+            code(f"{_CLAUSE_C}(1), Formula (B.28): 1 − n_csm^1.7 is zero or less"),
+        )
+        return done(run.finish(CombinedFormula.B28, None, False))
+
+    power = float(n_csm**CHS_EXPONENT)
+    m_n = data.m_rd * (1 - power)
+    step(
+        "M_N,csm,Rd",
+        "CSM moment resistance of the tube reduced by the axial force (B.28)",
+        "M_csm,c,Rd (1 − n_csm^1.7)",
+        f"{data.m_rd:.6g} × (1 − {n_csm:.6g}^1.7) = {data.m_rd:.6g} × (1 − {power:.6g})"
+        f" = {m_n:.6g}",
+        m_n,
+        units.MOMENT,
+        tex(
+            r"M_{N,csm,Rd} = M_{csm,c,Rd}\left(1 - n_{csm}^{1.7}\right)"
+            r" = <m> \times (1 - <p>) = <v>\,\mathrm{N\,mm}",
+            m=data.m_rd,
+            p=power,
+            v=m_n,
+        ),
+        code(f"{_CLAUSE_C}(1), Formula (B.28)"),
+    )
+    criterion = m_ed / m_n
+    ok = criterion <= 1
+    step(
+        "criterion (B.28)",
+        "bending of the tube with compression for λ_c,cs up to 0.27 (Formula B.28)",
+        "M_Ed / M_N,csm,Rd",
+        f"{m_ed:.6g} / {m_n:.6g} {'≤' if ok else '>'} 1: "
+        + ("satisfied" if ok else "not satisfied"),
+        criterion,
+        dimless,
+        tex(
+            r"\frac{M_{Ed}}{M_{N,csm,Rd}} = \frac{<m>}{<c>} = <v> "
+            + (r"\le" if ok else r"\gt")
+            + r" 1 \;\Rightarrow\; \text{<s>}",
+            m=m_ed,
+            c=m_n,
+            v=criterion,
+            s="satisfied" if ok else "not satisfied",
+        ),
+        code(f"{_CLAUSE_C}(1), Formula (B.28)"),
+    )
+    return done(run.finish(CombinedFormula.B28, criterion, ok), m_n)

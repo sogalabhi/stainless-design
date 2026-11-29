@@ -35,7 +35,7 @@ Rules that stay in force (from the README and the project notes):
 | B.6.3.3 | none printed (procedure in words) | Bending about an axis that is not one of symmetry: ε_csm,max, ε_csm,t, design neutral axis | DONE 2026-11-29 (engine, API, typed neutral-axis inputs; midway and equilibrium methods; no UI fields yet; section 9, "Decided 2026-11-29") |
 | B.6.4.1 | B.21 to B.24 | Combined loading, rectangular hollow sections | DONE 2026-11-29 (engine, service, `POST /api/v1/combined`; no UI fields yet; section 9, "Decided 2026-11-29 (B.6.4.1)") |
 | B.6.4.2 | B.25 to B.27, plus B.23 and B.24 with I-section values | Combined loading, I-sections | DONE 2026-11-29 (engine, service, `POST /api/v1/combined`; no UI fields yet; section 9, "Decided 2026-11-29 (B.6.4.2)") |
-| B.6.4.3 | B.28, B.29 | Combined loading, circular hollow sections | to do (phase 5) |
+| B.6.4.3 | B.28, B.29 | Combined loading, circular hollow sections | DONE 2026-11-29 (engine, service, `POST /api/v1/combined`; no UI fields yet; section 9, "Decided 2026-11-29 (B.6.4.3)") |
 
 ## 2. Formula sheet (verified against the page images)
 
@@ -142,7 +142,7 @@ README row marked done. A contract test (service against API) covers every new e
 | 3 | B.6.3.1 and B.6.3.3 | B.6.3.3(1) for channel minor axis, T-section major axis and angles (B.19 or B.20 with ε_csm,max, the first-yield fibre); B.18 (needs λ_LT and M_c,Rd as inputs); ε_csm,max and ε_csm,t from the linear strain assumption. ε_csm,t first uses the elastic neutral axis; if ε_csm,max > ε_y, it is recalculated at the midway point between the elastic and plastic axes (the approximation printed in B.6.3.3(3)), with both axis positions typed in. B.6.3.3(3) also allows the design axis from cross-section equilibrium; the code gives no procedure for it, so it uses the cited method of section 9 and is the user's choice beside the midway approximation | interpolation chart; neutral-axis shift diagram for angles, channels, T-sections |
 | 3b | detection of the type and symmetry of a custom section (for B.6.3.3, B.6.4, Table B.2, B.2 scope), DONE 2026-11-29 (backend) | `sections/detect.py`: `detect_custom_section(nodes, links)` merges straight chains, reads the pattern of the plates (RHS, I-section, T-section, channel, angle, else none with the reason), mirrors every plate in y-y and z-z for the symmetry, gives h, b, thicknesses, equal legs and a role per link (internal, outstand, free); `services.run_bending` uses it when `symmetric_about_axis` is not typed (and for h/b and legs of Table B.2); typed choices win and are noted; `POST /api/v1/section-properties/custom` returns `detected`, bending and compression return `detected_section` | the UI shows "Detected: ..." with a "Wrong? Edit" dialog (not built) |
 | 4 | B.6.4.1 RHS, DONE 2026-11-29 (backend) | `csm/combined.py`: B.21 to B.24 for RHS. Refuses bending with tension, and channels, T-sections and angles (outside B.6.4, B.3(2)). I-sections and CHS show "not built yet (phase 5)", which is not a refusal | interaction curve; biaxial surface |
-| 5 | B.6.4.2 DONE 2026-11-29 (backend); B.6.4.3 to do | B.25 to B.27, I-section values for B.23, B.28 and B.29. Refuses channels, T-sections and angles, which fall under EN 1993-1-1 8.2.9 (outside the Annex) | I-section and CHS interaction curves |
+| 5 | B.6.4.2 and B.6.4.3 DONE 2026-11-29 (backend) | B.25 to B.27, I-section values for B.23, B.28 and B.29. Refuses channels, T-sections and angles, which fall under EN 1993-1-1 8.2.9 (outside the Annex) | I-section and CHS interaction curves |
 | 6 | B.1 to B.3 wrapper | an applicability gate (section type, slenderness limits, a reminder of the member limits), and a summary that places N_csm,t,Rd, N_csm,Rd, M_csm,c,Rd where 8.2 uses N_t,Rd, N_c,Rd, M_c,Rd | "Summary" page: all resistances in one place, with the flow diagram |
 | 7 | polish | generic input sweep, report export, remaining 3D surfaces | see section 5 |
 | 8 | tests | bring the out-of-date front-end tests up to date and fix `make_fixtures.py` (deferred on purpose until the site is feature-complete) | |
@@ -159,7 +159,7 @@ browser checks are.
 | B.18 interpolation (phase 3, first part), DONE 2026-11-28 | a few hours | Sonnet | Opus |
 | B.6.3.3 unsymmetric sections (phase 3), DONE 2026-11-29 (backend) | 1 to 2 days | Sonnet, from a spec by Opus | Opus |
 | B.6.4.1 combined loading, rectangular hollow sections (phase 4), DONE 2026-11-29 (backend) | about 1 day | Sonnet | Opus |
-| B.6.4.2 and B.6.4.3, I-sections and circular hollow sections (phase 5); B.6.4.2 DONE 2026-11-29 (backend) | about 1 day | Sonnet | Opus |
+| B.6.4.2 and B.6.4.3, I-sections and circular hollow sections (phase 5); both DONE 2026-11-29 (backend) | about 1 day | Sonnet | Opus |
 | B.1 to B.3 checks and the summary page (phase 6) | half a day to 1 day | Sonnet | Opus |
 | Finite strip, B.5.2(2) (phase 2b) | 2 to 3 days; the spike can fail | Sonnet | Opus |
 
@@ -1222,6 +1222,14 @@ the gain surface, the 3D stub column and the stocky-against-slender view with re
 - B.26 (n_csm <= a) and B.27 (n_csm > a); the boundary n_csm = a belongs to B.26. n_csm >= 1 is "not satisfied" with the reason for every axis (B.27 gives zero capacity at n_csm = 1).
 - B.23 for an I-section: alpha_csm,y = 2 and alpha_csm,z = 5 n_csm but not below 1 (B.6.4.2(2)); the result carries `alpha` (y) and `alpha_z`. For the rectangular hollow section both are the same alpha_csm. B.24 is as in B.6.4.1.
 - The response has `a` (null for an RHS), `alpha_csm_z`, and for an I-section `h` is null and `t` holds t_f. Interaction curves: y_curve is B.25, z_curve is B.26/B.27 (the parabola), alpha_curve is alpha_csm,z, the contour uses both exponents.
+
+**Decided 2026-11-29 (B.6.4.3 readings, built in the engine):**
+
+- λ_c,cs is the tube slenderness of B.5.2 (B.10, B.11) of the section in compression, the B.5 result behind N_csm,Rd; N_csm,c,Rd of B.29 is N_csm,Rd. The boundary λ_c,cs = 0.27 belongs to B.28 (the standard writes "<= 0,27"). The trace and a note say so.
+- M_csm,c,Rd is the design bending resistance of the tube (B.18 carries through). A CHS bends alike about every axis: one `bending` input, no axis; `bending_y` and `bending_z` are refused for a CHS.
+- The standard names one moment M_Ed. A tube has no preferred axis, so the request takes `m_ed`, or `m_y_ed` and `m_z_ed` whose resultant sqrt(M_y,Ed^2 + M_z,Ed^2) is used (a DERIVED trace step: not printed in Annex B, from the rotational symmetry of the tube; a note and the README say so). Both forms at once are an InvalidSectionError. For the other sections `m_y_ed` and `m_z_ed` stay required.
+- B.28 at n_csm >= 1 gives zero or negative capacity: "not satisfied" with the reason, no capacity shown (as B.6.4.1). B.29 is linear and just evaluated; if it fails with n_csm >= 1 the reason says the axial force alone reaches N_csm,Rd. M_Ed = 0 gives the axial-only check.
+- A CHS needs no b, h or t, so the response has them null (`b`, `t` now nullable) and adds `m_ed` (the one used), `m_n_rd` (M_N,csm,Rd of B.28) and `bending`. Interaction curves: `chs_b28` (1 - n^1.7) and `chs_b29` (1 - n) against n_csm, for the CHS chart.
 
 - B.6.4 may show "satisfied / not satisfied", labelled as the Annex B criterion alone. This is the
   one exception to "numbers only", and the README says so. N_Ed, M_y,Ed and M_z,Ed are typed inputs.

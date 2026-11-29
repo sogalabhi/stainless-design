@@ -16,7 +16,7 @@ DOCK_KEYS = {
     "kSigma", "plateWidth", "plateThickness",
     "axis", "wEl", "wPl", "lambdaLT", "mCRd", "kSigmaBending", "sigmaCrBending",
     "naDepth", "elasticAxis", "plasticAxis", "designAxisMethod", "symmetricAboutAxis",
-    "nEd", "myEd", "mzEd", "iB", "iTf",
+    "nEd", "myEd", "mzEd", "mEd", "iB", "iTf",
 }  # fmt: skip
 
 PARTS = ("what", "why", "where", "source")

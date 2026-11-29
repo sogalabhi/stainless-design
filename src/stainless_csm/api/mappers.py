@@ -438,6 +438,8 @@ def combined_form(request: s.CombinedRequest) -> services.CombinedForm:
         m_z_ed=request.m_z_ed,
         bending_y=_axis_form(request.bending_y),
         bending_z=_axis_form(request.bending_z),
+        m_ed=request.m_ed,
+        bending=_axis_form(request.bending),
         rhs_b=request.rhs_b,
         rhs_h=request.rhs_h,
         rhs_t=request.rhs_t,
@@ -460,6 +462,8 @@ def combined_curves_out(curves: InteractionCurves) -> s.InteractionCurvesOut:
         z_curve=_points(curves.z_curve),
         alpha_curve=_points(curves.alpha_curve) or [],
         contour=_points(curves.contour),
+        chs_b28=_points(curves.chs_b28),
+        chs_b29=_points(curves.chs_b29),
     )
 
 
