@@ -40,6 +40,7 @@ const fields = (items: { field: string }[]) => items.map((item) => item.field);
 describe("nothing in the Bending group is pre-filled", () => {
   it("everything starts empty, and the bending k_σ are separate from the compression ones", () => {
     expect(defaultBendingForm).toEqual({
+      direction: "sagging",
       axis: null,
       wEl: null,
       wPl: null,

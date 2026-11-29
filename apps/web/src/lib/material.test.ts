@@ -4,7 +4,8 @@ import type { GradeOut } from "../api/types";
 import { CUSTOM, defaultMaterialForm, equivalentGrades, selectGrade, withFu, withFy } from "./material";
 
 const table = grades as GradeOut[];
-const start = defaultMaterialForm; // 1.4307, 210 / 500
+// The default form is now empty (nothing pre-filled), so start from 1.4307 explicitly.
+const start = { ...defaultMaterialForm, designation: "1.4307", family: "austenitic" as const, fy: 210, fu: 500 };
 
 describe("selecting a grade", () => {
   it("fills f_y, f_u and family from Table 5.1", () => {

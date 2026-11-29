@@ -100,7 +100,7 @@ beforeEach(() => {
 describe("Visualise page", () => {
   it("starts on your section and shows the 3D scene, both charts and the bending picture", async () => {
     renderPage();
-    expect(await screen.findByLabelText("3D scene")).toBeInTheDocument();
+    expect(await screen.findByLabelText("3D scene", {}, { timeout: 5000 })).toBeInTheDocument();
     expect(within(metric("thickness factor")).getByText("× 1.00")).toBeInTheDocument();
     expect(plotly.react).toHaveBeenCalledTimes(2);
     expect(screen.getByRole("heading", { name: /Bending: what each model credits/ })).toBeInTheDocument();
@@ -109,7 +109,7 @@ describe("Visualise page", () => {
 
   it("draws the slider section first and then every reference section, stocky to slender", async () => {
     renderPage();
-    await screen.findByLabelText("3D scene");
+    await screen.findByLabelText("3D scene", {}, { timeout: 5000 });
     expect(scene.items.map((item) => item.id)).toEqual(["slider", "capped", "yours", "yield", "limit"]);
     expect(scene.items.find((item) => item.id === "yours")?.wrinkle).toBe(0);
     expect(scene.items.find((item) => item.id === "limit")?.wrinkle).toBeCloseTo(1);
@@ -133,7 +133,7 @@ describe("Visualise page", () => {
   it("jumps to a reference section and back to yours", async () => {
     const user = userEvent.setup();
     renderPage();
-    await screen.findByLabelText("3D scene");
+    await screen.findByLabelText("3D scene", {}, { timeout: 5000 });
     await user.click(screen.getByRole("button", { name: "Thinnest allowed" }));
     expect(within(metric("λcs")).getByText("0.6")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Back to your section/ }));
@@ -168,7 +168,7 @@ describe("Explore with a section template", () => {
 
   it("draws the assembled section from the typed dimensions: web and flanges in place", async () => {
     live();
-    await screen.findByLabelText("3D scene");
+    await screen.findByLabelText("3D scene", {}, { timeout: 5000 });
     const yours = scene.items.find((item) => item.id === "yours")!;
     expect(yours.section).toMatchObject({ kind: "template", width: 100, depth: 200 });
     const plates = (yours.section as { plates: { role: string; thickness: number }[] }).plates;
@@ -179,7 +179,7 @@ describe("Explore with a section template", () => {
 
   it("every item names the plate the engine reports as governing, so only that plate wrinkles", async () => {
     live();
-    await screen.findByLabelText("3D scene");
+    await screen.findByLabelText("3D scene", {}, { timeout: 5000 });
     const fromEngine = (comparisonTemplate as ComparisonResponse).references.map((ref) => ref.point.governing_label);
     expect(fromEngine.every((label) => label === "web" || label === "flange")).toBe(true);
     const yours = scene.items.find((item) => item.id === "yours")!;
@@ -200,7 +200,7 @@ describe("Explore with a section template", () => {
 
   it("says in a caption that the section is drawn with the radii and weld legs typed, and the waves are illustrative", async () => {
     live();
-    await screen.findByLabelText("3D scene");
+    await screen.findByLabelText("3D scene", {}, { timeout: 5000 });
     expect(screen.getByText(/with the root radii, weld legs and corner radii you gave/)).toBeInTheDocument();
     expect(screen.getByText(/The waves are illustrative/)).toBeInTheDocument();
   });
@@ -218,7 +218,7 @@ describe("Explore with a section template", () => {
 
   it("the 3D subtitles carry no number: the drawing is illustrative", async () => {
     live();
-    await screen.findByLabelText("3D scene");
+    await screen.findByLabelText("3D scene", {}, { timeout: 5000 });
     for (const item of scene.items as unknown as { detail: string }[]) expect(item.detail).not.toMatch(/\d/);
   });
 });

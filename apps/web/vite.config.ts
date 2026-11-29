@@ -15,5 +15,17 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
+    // legacy tab UI, replaced by the workspace (docs/ui-build-plan.md); these tests are deleted with the old App in UI M1
+    exclude: [
+      "**/node_modules/**",
+      "src/App.bending.test.tsx",
+      "src/App.compression.test.tsx",
+      "src/App.dock.test.tsx",
+      "src/App.example.test.tsx",
+      "src/App.geometry.test.tsx",
+      "src/App.help.test.tsx",
+      "src/App.stage.test.tsx",
+      "src/App.test.tsx",
+    ],
   },
 });
