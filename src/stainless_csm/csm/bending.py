@@ -1,4 +1,4 @@
-"""B.6.3.1(1) and B.6.3.2: CSM bending resistance about an axis of symmetry, Table B.2.
+"""B.6.3.1 and B.6.3.2: CSM bending resistance about an axis of symmetry, Table B.2, Formula B.18.
 
 Units: N, mm, N/mm². The moment is in N mm; convert to kN m only at the UI edge.
 
@@ -8,13 +8,16 @@ of compression. Below 1.0 the section buckles before it yields and Formula B.19 
 ratio; from 1.0 Formula B.20 credits strain hardening and the plastic reserve, with the bending
 parameter α of Table B.2.
 
-W_el, W_pl and λ_LT are not defined by Annex B and are inputs. Only the bending cases that B.6.3.2
-covers (an axis of symmetry) and λ_LT <= 0.2 are calculated. The others raise
-:class:`NotBuiltYetError` (B.6.3.3 and B.18, phase 3) or :class:`NotApplicableError` (λ_LT above
-0.4, where B.6.3.1 does not apply).
+W_el, W_pl and λ_LT are not defined by Annex B and are inputs. Bending about an axis of symmetry is
+calculated for λ_LT <= 0.4: up to 0.2 the resistance is B.19 or B.20, and from 0.2 to 0.4 Formula
+B.18 interpolates between it and M_c,Rd of 8.2.4, an input. Bending about an axis that is not one of
+symmetry raises :class:`NotBuiltYetError` (B.6.3.3, phase 3). λ_LT above 0.4 raises
+:class:`NotApplicableError` (B.6.3.1 does not apply), and so does a B.18 case where M_csm,c,Rd
+is not greater than M_c,Rd (B.6.3.1(2) then gives no CSM resistance).
 """
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 
@@ -98,7 +101,10 @@ def check_scope(section_type: SectionType, axis: BendingAxis | None, lambda_lt: 
     """The gate of B.6.3.1 and the scope of B.6.3.2, before any calculation.
 
     - λ_LT above 0.4: refused, B.6.3.1 does not apply (use 8.2.4).
-    - not about an axis of symmetry (B.6.3.3), or 0.2 < λ_LT <= 0.4 (B.18): not built yet.
+    - not about an axis of symmetry (B.6.3.3): not built yet.
+
+    0.2 < λ_LT <= 0.4 is in scope: B.18 interpolates, and needs M_c,Rd (checked by
+    :func:`require_m_c_rd`).
     """
     if not math.isfinite(lambda_lt) or lambda_lt < 0:
         raise InvalidSectionError(f"λ_LT must be zero or more, got {lambda_lt!r}.")
@@ -116,12 +122,28 @@ def check_scope(section_type: SectionType, axis: BendingAxis | None, lambda_lt: 
             f"B.6.3.3: arrives in phase 3. The {where} is not an axis of symmetry, so the maximum "
             "design strain ε_csm,max and the fibre that yields first are needed."
         )
-    if lambda_lt > LAMBDA_LT_DIRECT:
-        raise NotBuiltYetError(
-            f"B.18 interpolation: arrives in phase 3. λ_LT = {lambda_lt:g} lies between "
-            f"{LAMBDA_LT_DIRECT:g} and {LAMBDA_LT_LIMIT:g}, so B.6.3.1(2) interpolates with the "
-            "8.2.4 resistance M_c,Rd."
+
+
+def interpolates(lambda_lt: float) -> bool:
+    """True where B.6.3.1(2) applies: 0.2 < λ_LT <= 0.4, Formula B.18."""
+    return LAMBDA_LT_DIRECT < lambda_lt <= LAMBDA_LT_LIMIT
+
+
+def require_m_c_rd(lambda_lt: float, m_c_rd: float | None) -> None:
+    """B.18 needs M_c,Rd of 8.2.4, which is outside Annex B and so an input."""
+    if interpolates(lambda_lt) and m_c_rd is None:
+        raise InvalidSectionError(
+            f"Please give M_c,Rd, the bending resistance of 8.2.4: λ_LT = {lambda_lt:g} lies "
+            f"between {LAMBDA_LT_DIRECT:g} and {LAMBDA_LT_LIMIT:g}, so B.6.3.1(2) interpolates "
+            "between M_csm,c,Rd and M_c,Rd (Formula B.18)."
         )
+
+
+def moment_b18(m_csm_c_rd: float, m_c_rd: float, lambda_lt: float) -> float:
+    """Formula (B.18): M_csm,int,Rd = M_c,Rd + (M_csm,c,Rd − M_c,Rd)(0.4 − λ_LT)/0.2, in N mm."""
+    return m_c_rd + (m_csm_c_rd - m_c_rd) * (LAMBDA_LT_LIMIT - lambda_lt) / (
+        LAMBDA_LT_LIMIT - LAMBDA_LT_DIRECT
+    )
 
 
 def table_b2_rows() -> tuple[BendingParameterRow, ...]:
@@ -252,11 +274,15 @@ class BendingInput:
     # the section's width along the bending depth, for the neutral axis of the Stage's frames; the
     # resistance does not use it
     profile: WidthProfile | None = None
+    # M_c,Rd of 8.2.4 in N mm: an input, used only by B.18 (0.2 < λ_LT <= 0.4)
+    m_c_rd: float | None = None
 
     def __post_init__(self) -> None:
         for name, value in (("W_el", self.w_el), ("W_pl", self.w_pl), ("γM0", self.gamma_m0)):
             if not math.isfinite(value) or value <= 0:
                 raise InvalidMaterialError(f"{name} must be a positive number, got {value!r}.")
+        if self.m_c_rd is not None and (not math.isfinite(self.m_c_rd) or self.m_c_rd <= 0):
+            raise InvalidSectionError(f"M_c,Rd must be a positive number, got {self.m_c_rd!r}.")
         if self.w_pl < self.w_el:
             raise InvalidSectionError(
                 f"W_pl ({self.w_pl:g} mm³) is less than W_el ({self.w_el:g} mm³): the plastic "
@@ -278,6 +304,16 @@ class BendingResult:
     frames: StageFrames  # the section loaded from zero strain to ε_csm (the Section Stage slider)
     notes: tuple[str, ...]
     trace: CalcTrace
+    # B.18, for 0.2 < λ_LT <= 0.4 only: M_c,Rd as typed and M_csm,int,Rd, both N mm
+    m_c_rd: float | None = None
+    interpolated_resistance: float | None = None
+
+    @property
+    def design_resistance(self) -> float:
+        """The design CSM bending resistance: M_csm,int,Rd where B.18 applies, else M_csm,c,Rd."""
+        if self.interpolated_resistance is not None:
+            return self.interpolated_resistance
+        return self.resistance
 
 
 def _aspect_text(row: BendingParameterRow) -> str:
@@ -293,6 +329,7 @@ class CSMBending:
     def calculate(self) -> BendingResult:
         data, model = self._data, self._data.model
         check_scope(data.section_type, data.axis, data.lambda_lt)
+        require_m_c_rd(data.lambda_lt, data.m_c_rd)
         data.deformation.require_allowed()  # NotApplicableError beyond the B.5 slenderness limit
         ratio = data.deformation.strain_ratio
         assert ratio is not None  # guaranteed by require_allowed
@@ -331,23 +368,43 @@ class CSMBending:
                 )
             )
 
-        step(
-            "λ_LT",
-            "relative slenderness for lateral-torsional buckling (your input): B.19 and B.20 "
-            "apply for λ_LT ≤ 0.2",
-            "λ_LT ≤ 0.2: B.19 or B.20",
-            f"{data.lambda_lt:g} ≤ {LAMBDA_LT_DIRECT:g}",
-            data.lambda_lt,
-            dimless,
-            tex(
-                r"\bar{\lambda}_{LT} = <l> \le 0.2 \;\Rightarrow\; "
-                r"\text{Formulas B.19 or B.20}",
-                l=data.lambda_lt,
-            ),
-            # the value is typed (member design, outside Annex B); B.6.3.1(1) is the 0.2 gate
-            user_input("Entered by the user (member design); B.6.3.1(1) applies λ_LT ≤ 0.2"),
-            clause=_GATE_CLAUSE,
-        )
+        b18 = interpolates(data.lambda_lt)
+        if b18:
+            step(
+                "λ_LT",
+                "relative slenderness for lateral-torsional buckling (your input): between 0.2 "
+                "and 0.4, B.19 or B.20 give M_csm,c,Rd and Formula B.18 interpolates",
+                "0.2 < λ_LT ≤ 0.4: B.19 or B.20, then B.18",
+                f"{LAMBDA_LT_DIRECT:g} < {data.lambda_lt:g} ≤ {LAMBDA_LT_LIMIT:g}",
+                data.lambda_lt,
+                dimless,
+                tex(
+                    r"0.2 \lt \bar{\lambda}_{LT} = <l> \le 0.4 \;\Rightarrow\; "
+                    r"\text{Formula B.19 or B.20, then B.18}",
+                    l=data.lambda_lt,
+                ),
+                # typed (member design, outside Annex B); B.6.3.1(2) sets the 0.2 to 0.4 range
+                user_input("Entered by the user (member design); B.6.3.1(2) for 0.2 < λ_LT ≤ 0.4"),
+                clause=_GATE_CLAUSE,
+            )
+        else:
+            step(
+                "λ_LT",
+                "relative slenderness for lateral-torsional buckling (your input): B.19 and B.20 "
+                "apply for λ_LT ≤ 0.2",
+                "λ_LT ≤ 0.2: B.19 or B.20",
+                f"{data.lambda_lt:g} ≤ {LAMBDA_LT_DIRECT:g}",
+                data.lambda_lt,
+                dimless,
+                tex(
+                    r"\bar{\lambda}_{LT} = <l> \le 0.2 \;\Rightarrow\; "
+                    r"\text{Formulas B.19 or B.20}",
+                    l=data.lambda_lt,
+                ),
+                # the value is typed (member design, outside Annex B); B.6.3.1(1) is the 0.2 gate
+                user_input("Entered by the user (member design); B.6.3.1(1) applies λ_LT ≤ 0.2"),
+                clause=_GATE_CLAUSE,
+            )
 
         row = table_b2_row(data.section_type, data.axis, data.h_over_b, data.legs_equal)
         axis_text = "any axis" if row.axis == "any" else f"{row.axis} axis"
@@ -474,7 +531,18 @@ class CSMBending:
                 code("B.6.3.2(1), Formula (B.20)"),
             )
 
+        interpolated = None
+        if b18:
+            interpolated = self._b18(step, resistance)
+
         notes = [MEMBER_NOTE]
+        if b18:
+            notes.insert(
+                0,
+                f"λ_LT = {data.lambda_lt:g} lies between 0.2 and 0.4, so the design resistance is "
+                "M_csm,int,Rd of Formula B.18, between M_csm,c,Rd (B.19 or B.20) and M_c,Rd of "
+                "8.2.4. The Stage draws the cross-section at its strain limit, M_csm,c,Rd.",
+            )
         if b19:
             notes.insert(
                 0,
@@ -503,4 +571,67 @@ class CSMBending:
             frames=frames,
             notes=tuple(notes),
             trace=trace,
+            m_c_rd=data.m_c_rd if b18 else None,
+            interpolated_resistance=interpolated,
         )
+
+    def _b18(self, step: Callable[..., None], m_csm_c_rd: float) -> float:
+        """B.6.3.1(2): M_c,Rd, the comparison with M_csm,c,Rd and Formula B.18, in N mm."""
+        data = self._data
+        m_c_rd = data.m_c_rd
+        assert m_c_rd is not None  # require_m_c_rd ran first
+        moment_unit = r"\,\mathrm{N\,mm}"
+        step(
+            "M_c,Rd",
+            "bending resistance of the cross-section from 8.2.4 (your input; outside Annex B)",
+            "M_c,Rd (8.2.4)",
+            f"{m_c_rd:g}",
+            m_c_rd,
+            units.MOMENT,
+            tex(r"M_{c,Rd} = <v>" + moment_unit, v=m_c_rd),
+            user_input("Entered by the user: the 8.2.4 resistance that B.6.3.1(2) compares with"),
+            clause=_GATE_CLAUSE,
+        )
+        greater = m_csm_c_rd > m_c_rd
+        step(
+            "M_csm,c,Rd vs M_c,Rd",
+            "B.18 is used only when M_csm,c,Rd is greater than M_c,Rd",
+            "M_csm,c,Rd > M_c,Rd: Formula B.18",
+            f"{m_csm_c_rd:.6g} {'>' if greater else '≤'} {m_c_rd:.6g}",
+            m_csm_c_rd / m_c_rd,
+            units.DIMENSIONLESS,
+            tex(
+                r"M_{csm,c,Rd} = <a> " + (r"\gt" if greater else r"\le") + r" M_{c,Rd} = <b>",
+                a=m_csm_c_rd,
+                b=m_c_rd,
+            ),
+            code("B.6.3.1(2)"),
+            clause=_GATE_CLAUSE,
+        )
+        if not greater:
+            raise NotApplicableError(
+                f"B.6.3.1(2): M_csm,c,Rd = {m_csm_c_rd / 1e6:.4g} kN m is not greater than "
+                f"M_c,Rd = {m_c_rd / 1e6:.4g} kN m, so Formula B.18 does not apply and the CSM "
+                "gives no bending resistance here; use M_c,Rd of 8.2.4."
+            )
+        value = moment_b18(m_csm_c_rd, m_c_rd, data.lambda_lt)
+        step(
+            "M_csm,int,Rd",
+            "interpolated CSM design bending moment resistance (Formula B.18)",
+            "M_c,Rd + (M_csm,c,Rd − M_c,Rd)(0.4 − λ_LT) / 0.2",
+            f"{m_c_rd:.6g} + ({m_csm_c_rd:.6g} − {m_c_rd:.6g}) × (0.4 − {data.lambda_lt:g}) / 0.2",
+            value,
+            units.MOMENT,
+            tex(
+                r"M_{csm,int,Rd} = M_{c,Rd} + \left(M_{csm,c,Rd} - M_{c,Rd}\right)"
+                r"\frac{0.4 - \bar{\lambda}_{LT}}{0.2} = <c> + (<m> - <c>) \times "
+                r"\frac{0.4 - <l>}{0.2} = <v>" + moment_unit,
+                c=m_c_rd,
+                m=m_csm_c_rd,
+                l=data.lambda_lt,
+                v=value,
+            ),
+            code("B.6.3.1(2), Formula (B.18)"),
+            clause=_GATE_CLAUSE,
+        )
+        return value

@@ -14,7 +14,7 @@ DOCK_KEYS = {
     "area", "gammaM0", "hasHoles",
     "route", "nu", "omega", "sigmaCr",
     "kSigma", "plateWidth", "plateThickness",
-    "axis", "wEl", "wPl", "lambdaLT", "kSigmaBending", "sigmaCrBending",
+    "axis", "wEl", "wPl", "lambdaLT", "mCRd", "kSigmaBending", "sigmaCrBending",
 }  # fmt: skip
 
 PARTS = ("what", "why", "where", "source")

@@ -307,7 +307,7 @@
     "/api/v1/bending": {
       "post": {
         "summary": "Bending",
-        "description": "B.6.3.1(1) and B.6.3.2: CSM bending resistance about an axis of symmetry (B.5 for the\nsection in bending, then B.19 or B.20 with the α of Table B.2).",
+        "description": "B.6.3.1 and B.6.3.2: CSM bending resistance about an axis of symmetry (B.5 for the\nsection in bending, then B.19 or B.20 with the α of Table B.2; B.18 for 0.2 < λ_LT <= 0.4).",
         "operationId": "bending_api_v1_bending_post",
         "requestBody": {
           "content": {
@@ -581,6 +581,18 @@
             "title": "Lambda Lt",
             "description": "Relative slenderness for lateral-torsional buckling"
           },
+          "m_c_rd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "M C Rd",
+            "description": "M_c,Rd from 8.2.4 [N mm], an input, needed only for 0.2 < lambda_LT <= 0.4 (Formula B.18)"
+          },
           "custom_section": {
             "anyOf": [
               {
@@ -668,6 +680,35 @@
             "title": "Resistance",
             "description": "M_csm,c,Rd [N mm]"
           },
+          "m_c_rd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "M C Rd",
+            "description": "M_c,Rd from 8.2.4 as typed [N mm]; only for 0.2 < lambda_LT <= 0.4"
+          },
+          "interpolated_resistance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interpolated Resistance",
+            "description": "M_csm,int,Rd [N mm], Formula B.18; only for 0.2 < lambda_LT <= 0.4"
+          },
+          "design_resistance": {
+            "type": "number",
+            "title": "Design Resistance",
+            "description": "The resistance to use [N mm]: M_csm,int,Rd where B.18 applies, else M_csm,c,Rd"
+          },
           "above_elastic": {
             "type": "number",
             "title": "Above Elastic",
@@ -723,6 +764,9 @@
           "elastic_moment",
           "plastic_moment",
           "resistance",
+          "m_c_rd",
+          "interpolated_resistance",
+          "design_resistance",
           "above_elastic",
           "above_plastic",
           "frames",

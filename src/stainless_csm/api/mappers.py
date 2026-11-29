@@ -318,6 +318,7 @@ def bending_form(request: s.BendingRequest) -> services.BendingForm:
         w_pl=request.w_pl,
         gamma_m0=request.gamma_m0,
         lambda_lt=request.lambda_lt,
+        m_c_rd=request.m_c_rd,
         custom_nodes=tuple(nodes),
         custom_links=tuple(links),
         hogging=request.hogging,

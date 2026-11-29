@@ -1031,7 +1031,7 @@
       "topics": [
         "bending"
       ],
-      "detail": "λ_LT comes from member design (8.3), which is outside Annex B, so it is an input. B.6.3.1 uses it as a gate. Up to 0.2 the cross-section formulas B.19 and B.20 apply. Between 0.2 and 0.4, Formula B.18 interpolates towards the 8.2.4 resistance (this tool does that in a later phase). Above 0.4, B.6.3 does not apply and the resistance of 8.2.4 is used.",
+      "detail": "λ_LT comes from member design (8.3), which is outside Annex B, so it is an input. B.6.3.1 uses it as a gate. Up to 0.2 the cross-section formulas B.19 and B.20 apply. Between 0.2 and 0.4, Formula B.18 interpolates towards the 8.2.4 resistance M_c,Rd, which is an input. Above 0.4, B.6.3 does not apply and the resistance of 8.2.4 is used.",
       "diagram": "bending"
     },
     {
@@ -1088,6 +1088,34 @@
         "bending"
       ],
       "detail": "Formula B.19 for ε_csm/ε_y below 1.0, Formula B.20 from 1.0. Both start from the strain limit ε_csm of B.5.1, found for the section in bending, and divide by γ_M0. This is the cross-section resistance only: lateral-torsional buckling and the member are outside Annex B, and comparing it with an applied moment is left to you.",
+      "diagram": "bending"
+    },
+    {
+      "group": "Bending (B.6.3)",
+      "symbol": "M_c,Rd",
+      "latex": "M_{c,Rd}",
+      "name": "Bending resistance of the cross-section (8.2.4)",
+      "meaning": "The ordinary design bending resistance of 8.2.4, which B.18 interpolates towards; an input.",
+      "unit": "N mm",
+      "clause": "input",
+      "topics": [
+        "bending"
+      ],
+      "detail": "M_c,Rd comes from 8.2.4, which is outside Annex B, so it is an input. Only B.18 uses it, for 0.2 < λ_LT ≤ 0.4. If M_csm,c,Rd is not greater than M_c,Rd, B.6.3.1(2) gives no CSM resistance and M_c,Rd of 8.2.4 applies.",
+      "diagram": "bending"
+    },
+    {
+      "group": "Bending (B.6.3)",
+      "symbol": "M_csm,int,Rd",
+      "latex": "M_{csm,int,Rd}",
+      "name": "Interpolated CSM bending resistance",
+      "meaning": "Design CSM bending resistance for 0.2 < λ_LT ≤ 0.4, between M_csm,c,Rd and M_c,Rd.",
+      "unit": "N mm",
+      "clause": "B.6.3.1(2), Formula B.18",
+      "topics": [
+        "bending"
+      ],
+      "detail": "M_csm,int,Rd = M_c,Rd + (M_csm,c,Rd − M_c,Rd)(0.4 − λ_LT)/0.2. It equals M_csm,c,Rd at λ_LT = 0.2 and M_c,Rd at λ_LT = 0.4. It applies only where M_csm,c,Rd is greater than M_c,Rd.",
       "diagram": "bending"
     },
     {

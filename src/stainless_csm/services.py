@@ -396,7 +396,8 @@ def run_compression(model: CSMBilinearModel, form: CompressionForm) -> Compressi
 @dataclass(frozen=True)
 class BendingForm:
     """The section in bending: its B.5 inputs with the k_σ (or σ_cr,cs) of the *bending* stress
-    pattern, the axis, W_el, W_pl, γM0 and λ_LT (all inputs, never assumed)."""
+    pattern, the axis, W_el, W_pl, γM0 and λ_LT (all inputs, never assumed). For 0.2 < λ_LT <= 0.4,
+    B.18 also needs M_c,Rd of 8.2.4, an input."""
 
     deformation: DeformationForm
     section_type: SectionType
@@ -405,6 +406,8 @@ class BendingForm:
     w_pl: float  # mm³
     gamma_m0: float
     lambda_lt: float
+    # M_c,Rd of 8.2.4 in N mm (an input, outside Annex B): needed only for 0.2 < λ_LT <= 0.4 (B.18)
+    m_c_rd: float | None = None
     # the outline of a custom section, for the stress through the depth and the forces (never a
     # resistance); a template gives its own
     custom_nodes: tuple[CustomNode, ...] = ()
@@ -489,6 +492,7 @@ def run_bending(model: CSMBilinearModel, form: BendingForm) -> BendingOutcome:
         w_pl=form.w_pl,
         gamma_m0=form.gamma_m0,
         lambda_lt=form.lambda_lt,
+        m_c_rd=form.m_c_rd,
         h_over_b=h_over_b,
         legs_equal=legs_equal,
         profile=None if loops is None else WidthProfile(loops, _depth_normal(form)),

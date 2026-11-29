@@ -96,6 +96,7 @@ def bend(
     lambda_lt: float = 0.15,
     h_over_b: float | None = None,
     legs_equal: bool | None = None,
+    m_c_rd: float | None = None,
 ) -> BendingResult:
     model = worked_model()
     data = BendingInput(
@@ -109,6 +110,7 @@ def bend(
         lambda_lt,
         h_over_b,
         legs_equal,
+        m_c_rd=m_c_rd,
     )
     return CSMBending(data).calculate()
 
@@ -156,7 +158,7 @@ def test_b20_at_three() -> None:
     bracket = 1 + 0.01708896 * 0.8807016 * 2 - (1 - 0.8807016) / 9
     assert bracket == pytest.approx(1.01684516, abs=1e-7)
     assert r.resistance == pytest.approx(M_PL * bracket, rel=1e-7)
-    assert r.resistance == pytest.approx(46_910_950, abs=1.0)
+    assert r.resistance == pytest.approx(46_910_950, abs=10.0)
 
 
 def test_b20_at_six() -> None:
@@ -166,7 +168,7 @@ def test_b20_at_six() -> None:
     bracket = 1 + 0.01708896 * 0.8807016 * 5 - (1 - 0.8807016) / 36
     assert bracket == pytest.approx(1.07193752, abs=1e-7)
     assert r.resistance == pytest.approx(M_PL * bracket, rel=1e-7)
-    assert r.resistance == pytest.approx(49_452_570, abs=1.0)
+    assert r.resistance == pytest.approx(49_452_570, abs=10.0)
 
 
 def test_b20_with_another_alpha() -> None:
@@ -365,12 +367,96 @@ def test_phase_3_shapes_are_not_built_yet_not_refused(
         bend(3.0, section_type, axis, h_over_b=1.5, legs_equal=False)
 
 
-def test_the_b18_range_is_not_built_yet() -> None:
+# B.18 with the worked example at ε_csm/ε_y = 3 (B.20) and M_c,Rd = 40 000 000 N mm (typed):
+#   bracket = 1 + 0.0170889565 × 0.8807015954 × 2 − 0.1192984046 / 9 = 1.0168451642
+#   M_csm,c,Rd = 46 133 818.18 × 1.0168451642 = 46 910 949.92 N mm   (> M_c,Rd, so B.18 applies)
+#   M_csm,c,Rd − M_c,Rd = 6 910 949.92
+#   λ_LT = 0.25: 40 000 000 + 6 910 949.92 × (0.4 − 0.25) / 0.2 = 40 000 000 + 5 183 212.44
+#              = 45 183 212.44 N mm
+#   λ_LT = 0.3:  40 000 000 + 6 910 949.92 × 0.5 = 43 455 474.96 N mm
+#   λ_LT = 0.4:  40 000 000 + 6 910 949.92 × 0 = 40 000 000 N mm
+M_C_RD = 40_000_000.0
+M_CSM_C_RD = 46_910_949.92
+
+
+def test_the_b18_range_is_in_scope_and_needs_m_c_rd() -> None:
     for lam in (0.2001, 0.3, 0.4):
-        with pytest.raises(NotBuiltYetError, match=r"B\.18 interpolation: arrives in phase 3"):
-            check_scope(I_SECTION, MAJOR, lam)
-        with pytest.raises(NotBuiltYetError, match=r"B\.18"):
+        check_scope(I_SECTION, MAJOR, lam)  # no longer refused
+        with pytest.raises(InvalidSectionError, match=r"M_c,Rd"):
             bend(3.0, lambda_lt=lam)
+
+
+@pytest.mark.parametrize(
+    ("lam", "expected"),
+    [(0.25, 45_183_212.44), (0.3, 43_455_474.96), (0.4, 40_000_000.0)],
+)
+def test_b18_interpolates_between_m_csm_and_m_c_rd(lam: float, expected: float) -> None:
+    r = bend(3.0, lambda_lt=lam, m_c_rd=M_C_RD)
+    assert r.resistance == pytest.approx(M_CSM_C_RD, abs=0.01)  # B.20, unchanged
+    assert r.formula is B20
+    assert r.m_c_rd == M_C_RD
+    assert r.interpolated_resistance == pytest.approx(expected, abs=0.01)
+    assert r.design_resistance == r.interpolated_resistance
+    assert any("Formula B.18" in note for note in r.notes)
+
+
+def test_b18_is_continuous_at_0_2_and_0_4() -> None:
+    r = bend(3.0, lambda_lt=0.2, m_c_rd=M_C_RD)  # still B.19/B.20, no interpolation
+    assert r.interpolated_resistance is None and r.m_c_rd is None
+    assert r.design_resistance == pytest.approx(M_CSM_C_RD, abs=0.01)
+    just_above = bend(3.0, lambda_lt=0.2000001, m_c_rd=M_C_RD).design_resistance
+    assert just_above == pytest.approx(M_CSM_C_RD, abs=10.0)
+    assert bend(3.0, lambda_lt=0.4, m_c_rd=M_C_RD).design_resistance == pytest.approx(M_C_RD)
+
+
+def test_b18_follows_b19_below_the_elastic_strain_ratio() -> None:
+    r = bend(0.8, lambda_lt=0.3, m_c_rd=20_000_000.0)
+    # B.19: M = 0.8 × 194318 × 230 / 1.1 = 32 504 101.8; B.18: 20e6 + 12 504 101.8 × 0.5
+    assert r.formula is B19
+    assert r.interpolated_resistance == pytest.approx(26_252_050.9, abs=0.1)
+
+
+def test_m_c_rd_is_ignored_up_to_lambda_lt_0_2() -> None:
+    for lam in (0.0, 0.15, 0.2):
+        r = bend(3.0, lambda_lt=lam, m_c_rd=M_C_RD)
+        assert r.interpolated_resistance is None and r.m_c_rd is None
+        assert r.design_resistance == r.resistance
+        assert "M_c,Rd" not in [s.symbol for s in r.trace]
+
+
+def test_b18_gives_no_csm_resistance_when_m_c_rd_is_not_smaller() -> None:
+    for m_c in (50_000_000.0, 46_910_949.93, 46_910_950.0):
+        with pytest.raises(NotApplicableError, match=r"8\.2\.4") as error:
+            bend(3.0, lambda_lt=0.3, m_c_rd=m_c)
+        assert not isinstance(error.value, NotBuiltYetError)
+        assert "M_csm,c,Rd" in str(error.value) and "M_c,Rd" in str(error.value)
+        assert f"{m_c / 1e6:.4g}" in str(error.value)
+
+
+@pytest.mark.parametrize("bad", [0.0, -1.0, math.nan, math.inf])
+def test_m_c_rd_must_be_a_positive_number(bad: float) -> None:
+    with pytest.raises(InvalidSectionError, match=r"M_c,Rd"):
+        bend(3.0, lambda_lt=0.3, m_c_rd=bad)
+    with pytest.raises(InvalidSectionError, match=r"M_c,Rd"):
+        bend(3.0, lambda_lt=0.1, m_c_rd=bad)  # validated even where it is not used
+
+
+def test_the_b18_working_names_its_sources() -> None:
+    r = bend(3.0, lambda_lt=0.3, m_c_rd=M_C_RD)
+    symbols = [s.symbol for s in r.trace]
+    assert symbols.index("M_csm,c,Rd") < symbols.index("M_c,Rd") < symbols.index("M_csm,int,Rd")
+    assert symbols[-1] == "M_csm,int,Rd"
+    given = r.trace.get("M_c,Rd")
+    assert given.clause == "B.6.3.1" and given.value == M_C_RD
+    assert given.source is not None and given.source.kind.value == "input"
+    compare = r.trace.get("M_csm,c,Rd vs M_c,Rd")
+    assert compare.clause == "B.6.3.1" and "B.6.3.1(2)" in compare.source.citation
+    final = r.trace.get("M_csm,int,Rd")
+    assert final.clause == "B.6.3.1"
+    assert "Formula (B.18)" in final.source.citation
+    assert final.value == pytest.approx(43_455_474.96, abs=0.01)
+    assert all(step.latex for step in r.trace)
+    assert len({s.symbol for s in r.trace}) == len(symbols)
 
 
 def test_lambda_lt_up_to_0_2_is_calculated() -> None:

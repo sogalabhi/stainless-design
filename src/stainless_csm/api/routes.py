@@ -162,8 +162,8 @@ def compression(request: s.CompressionRequest) -> s.CompressionResponse:
 
 @router.post("/bending", response_model=s.BendingResponse, responses=ERRORS)
 def bending(request: s.BendingRequest) -> s.BendingResponse:
-    """B.6.3.1(1) and B.6.3.2: CSM bending resistance about an axis of symmetry (B.5 for the
-    section in bending, then B.19 or B.20 with the α of Table B.2)."""
+    """B.6.3.1 and B.6.3.2: CSM bending resistance about an axis of symmetry (B.5 for the
+    section in bending, then B.19 or B.20 with the α of Table B.2; B.18 for 0.2 < λ_LT <= 0.4)."""
     material = services.build_material(mappers.material_form(request.material))
     model = CSMBilinearModel(material)
     form = mappers.bending_form(request)
@@ -183,6 +183,9 @@ def bending(request: s.BendingRequest) -> s.BendingResponse:
         elastic_moment=result.elastic_moment,
         plastic_moment=result.plastic_moment,
         resistance=result.resistance,
+        m_c_rd=result.m_c_rd,
+        interpolated_resistance=result.interpolated_resistance,
+        design_resistance=result.design_resistance,
         above_elastic=result.above_elastic,
         above_plastic=result.above_plastic,
         frames=mappers.stage_frames_out(result.frames),

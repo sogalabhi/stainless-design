@@ -192,8 +192,8 @@ export interface paths {
         put?: never;
         /**
          * Bending
-         * @description B.6.3.1(1) and B.6.3.2: CSM bending resistance about an axis of symmetry (B.5 for the
-         *     section in bending, then B.19 or B.20 with the α of Table B.2).
+         * @description B.6.3.1 and B.6.3.2: CSM bending resistance about an axis of symmetry (B.5 for the
+         *     section in bending, then B.19 or B.20 with the α of Table B.2; B.18 for 0.2 < λ_LT <= 0.4).
          */
         post: operations["bending_api_v1_bending_post"];
         delete?: never;
@@ -351,6 +351,11 @@ export interface components {
              * @description Relative slenderness for lateral-torsional buckling
              */
             lambda_lt: number;
+            /**
+             * M C Rd
+             * @description M_c,Rd from 8.2.4 [N mm], an input, needed only for 0.2 < lambda_LT <= 0.4 (Formula B.18)
+             */
+            m_c_rd?: number | null;
             /** @description The nodes and links of a custom section. Only draws the stress through the depth and the forces of the stress block (the neutral axis from equilibrium); the resistance does not use it */
             custom_section?: components["schemas"]["CustomPropertiesRequest"] | null;
             /**
@@ -402,6 +407,21 @@ export interface components {
              * @description M_csm,c,Rd [N mm]
              */
             resistance: number;
+            /**
+             * M C Rd
+             * @description M_c,Rd from 8.2.4 as typed [N mm]; only for 0.2 < lambda_LT <= 0.4
+             */
+            m_c_rd: number | null;
+            /**
+             * Interpolated Resistance
+             * @description M_csm,int,Rd [N mm], Formula B.18; only for 0.2 < lambda_LT <= 0.4
+             */
+            interpolated_resistance: number | null;
+            /**
+             * Design Resistance
+             * @description The resistance to use [N mm]: M_csm,int,Rd where B.18 applies, else M_csm,c,Rd
+             */
+            design_resistance: number;
             /**
              * Above Elastic
              * @description M_csm,c,Rd / M_el - 1, as a fraction

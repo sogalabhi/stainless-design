@@ -30,7 +30,7 @@ Rules that stay in force (from the README and the project notes):
 | B.5.2 | B.8 to B.11 | λ_p,cs, λ_c,cs, σ_cr,p, σ_cr,c | done (conservative most-slender-plate route, or a typed σ_cr,cs); a numerical σ_cr,cs by finite strip (B.5.2(2)) is phase 2b, section 4g |
 | B.6.1 | B.12 to B.14 | Tension resistance | done |
 | B.6.2 | B.15 to B.17 | Compression resistance | done (phase 1, 2026-10-09); the extra charts of section 5 remain |
-| B.6.3.1 | B.18 | Gate on λ_LT, and interpolation for 0.2 < λ_LT <= 0.4 | gate done (phase 2: B.19 or B.20 up to 0.2, refusal above 0.4); B.18 to do (phase 3) |
+| B.6.3.1 | B.18 | Gate on λ_LT, and interpolation for 0.2 < λ_LT <= 0.4 | gate done (phase 2: B.19 or B.20 up to 0.2, refusal above 0.4); B.18 DONE 2026-11-28 (engine, API, M_c,Rd typed input; no UI field yet) |
 | B.6.3.2 | B.19, B.20, Table B.2 | Bending about an axis of symmetry, and the parameter α | done (phase 2, 2026-10-09); the extra charts of section 5 remain |
 | B.6.3.3 | none printed (procedure in words) | Bending about an axis that is not one of symmetry: ε_csm,max, ε_csm,t, design neutral axis | to do (phase 3) |
 | B.6.4.1 | B.21 to B.24 | Combined loading, rectangular hollow sections | to do (phase 4) |
@@ -155,7 +155,7 @@ browser checks are.
 
 | Work | Rough effort | Built by | Reviewed by |
 |---|---|---|---|
-| B.18 interpolation (phase 3, first part) | a few hours | Sonnet | Opus |
+| B.18 interpolation (phase 3, first part), DONE 2026-11-28 | a few hours | Sonnet | Opus |
 | B.6.3.3 unsymmetric sections (phase 3) | 1 to 2 days | Sonnet, from a spec by Opus | Opus |
 | B.6.4.1 combined loading, rectangular hollow sections (phase 4) | about 1 day | Sonnet | Opus |
 | B.6.4.2 and B.6.4.3, I-sections and circular hollow sections (phase 5) | about 1 day | Sonnet | Opus |
@@ -1163,6 +1163,18 @@ the gain surface, the 3D stub column and the stocky-against-slender view with re
 13. B.5 slenderness depends on the stress pattern (k_σ, or σ_cr,cs), so a section has one λ_p,cs and ε_csm in compression and another in bending about each axis. Annex B does not say this in words; it follows from B.8, B.9 and EN 1993-1-5. The tool keeps separate typed k_σ for compression and for bending.
 
 ## 9. Decisions needed from you
+
+**Decided 2026-11-28:**
+
+- B.6.4 may show "satisfied / not satisfied", labelled as the Annex B criterion alone. This is the
+  one exception to "numbers only", and the README says so. N_Ed, M_y,Ed and M_z,Ed are typed inputs.
+- When n_csm ≥ 1, show "not satisfied" with the reason (the axial force alone reaches N_csm,Rd).
+  Never show a negative or zero moment capacity as a result.
+- Build order: the engine, API and tests for every remaining clause first (phases 3, 4, 5, 6, then
+  2b, the finite strip). The website pages come after.
+- Workflow: done in one session on the branch `annex-b-complete`, one commit per phase once its
+  tests pass.
+- The finite-strip rows below are taken as recommended unless the spike shows otherwise.
 
 | Decision | Recommendation |
 |---|---|

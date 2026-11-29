@@ -232,6 +232,13 @@
       "where": "Member design for lateral-torsional buckling (8.3). It is outside Annex B, so you work it out and give it here.",
       "source": "Outside EN 1993-1-4: you provide it"
     },
+    "mCRd": {
+      "name": "Bending resistance M_c,Rd",
+      "what": "The design bending resistance of the cross-section from 8.2.4, the value the CSM resistance is compared with.",
+      "why": "Only B.18 uses it, when 0.2 < λ_LT ≤ 0.4: the resistance is interpolated between M_csm,c,Rd and M_c,Rd.",
+      "where": "8.2.4, the ordinary cross-section bending resistance. It is outside Annex B, so you work it out and give it here.",
+      "source": "Outside EN 1993-1-4: you provide it"
+    },
     "kSigmaBending": {
       "name": "Plate buckling factor k_σ in bending",
       "what": "The buckling factor of one plate when the section bends about the chosen axis. Its stress pattern is not the one of compression, so it has its own value.",

@@ -20,7 +20,7 @@ Internal units are always **N, mm, N/mm²**. Conversion to kN happens only when 
 | B.6.1 | Tension, Formulas B.12 to B.14 (resistance only; no force check) | done |
 | B.6.2 | Compression, Formulas B.15 to B.17 (resistance only; no force check) | done |
 | B.6.3.1(1), B.6.3.2 | Bending about an axis of symmetry, Formulas B.19 and B.20, Table B.2 (resistance only; no moment check) | done (phase 2): I-section (major, minor), rectangular and circular hollow sections, channel (major), T-section (minor); λ_LT up to 0.2 |
-| B.6.3.1(2) | Interpolation, Formula B.18, for 0.2 < λ_LT ≤ 0.4 | planned (phase 3): the tool says "arrives in phase 3". λ_LT above 0.4 is refused (B.6.3.1 does not apply; use 8.2.4) |
+| B.6.3.1(2) | Interpolation, Formula B.18, for 0.2 < λ_LT ≤ 0.4 | done: M_c,Rd of 8.2.4 is an input (needed only in this range); if M_csm,c,Rd is not greater than M_c,Rd the tool says there is no CSM resistance (use 8.2.4). λ_LT above 0.4 is refused (B.6.3.1 does not apply; use 8.2.4) |
 | B.6.3.3 | Bending about an axis that is not one of symmetry (channel minor, T-section major, angles) | planned (phase 3): the tool says "arrives in phase 3" |
 | B.6.4 | Combined bending and axial force, B.21 to B.29 | planned |
 
@@ -43,7 +43,8 @@ argument). The working shows such a value as "input", never as a clause.
 | σ_cr,cs and the section family, optionally (a numerical value) | B.8 |
 | Axis of bending (major or minor; none for a circular hollow section) | Table B.2, which is in the PDF, so α is looked up and never typed |
 | W_el and W_pl about the axis of bending (the Use buttons may copy them from the geometry window, only on a click) | B.19, B.20 |
-| λ_LT | B.6.3.1 (the gate: up to 0.2 B.19 and B.20, above 0.4 not applicable) |
+| λ_LT | B.6.3.1 (the gate: up to 0.2 B.19 and B.20, 0.2 to 0.4 B.18, above 0.4 not applicable) |
+| M_c,Rd | 8.2.4 (outside Annex B; needed only for 0.2 < λ_LT ≤ 0.4, B.18) |
 | k_σ of each plate role for **bending** about the chosen axis (or a typed σ_cr,cs for bending), separate from the compression ones | B.9 for the section in bending |
 | Area A | B.12, B.15, B.16 |
 | "Section has holes" (tension only; B.6.2 has no holes clause) | B.12 |
@@ -194,6 +195,8 @@ generated from it (`python -m stainless_csm.symbols`) and a test keeps the two i
 | M_el | Elastic moment: W_el f_y / γ_M0, the moment at first yield; a reference line, equal to Formula B.19 at ε_csm/ε_y = 1.0. | N mm | B.6.3.2 |
 | M_pl | Plastic moment: W_pl f_y / γ_M0, the factor in front of the bracket of Formula B.20; a reference line. | N mm | B.6.3.2 |
 | M_csm,c,Rd | CSM bending resistance: Design value of the CSM bending moment resistance of the cross-section about an axis of symmetry. | N mm | B.6.3.2 |
+| M_c,Rd | Bending resistance of the cross-section (8.2.4): The ordinary design bending resistance of 8.2.4, which B.18 interpolates towards; an input. | N mm | input |
+| M_csm,int,Rd | Interpolated CSM bending resistance: Design CSM bending resistance for 0.2 < λ_LT ≤ 0.4, between M_csm,c,Rd and M_c,Rd. | N mm | B.6.3.1(2), Formula B.18 |
 
 **Stress block forces (textbook)**
 
@@ -340,7 +343,7 @@ axis, z-z for the minor one), copied only on a click. The tab shows ε_csm/ε_y,
 formula applied (B.19 below 1.0, B.20 from 1.0) and why, Table B.2 with the row used lit, a chart of M_csm,c,Rd
 against ε_csm/ε_y with W_el f_y / γ_M0 and W_pl f_y / γ_M0 as reference lines and your section as a dot, and an
 illustration of strain and stress across the depth at ε_csm. λ_LT above 0.4 is refused ("B.6.3.1 does not apply;
-use 8.2.4"); the B.18 range (0.2 to 0.4) and the shapes that need B.6.3.3 show "arrives in phase 3", which is
+use 8.2.4"); the shapes that need B.6.3.3 show "arrives in phase 3". The engine and API already do B.18 (0.2 to 0.4, with M_c,Rd as an input); the tab has no M_c,Rd field yet, so it shows "Please give M_c,Rd" in that range, which is
 a case not built yet and not a refusal of the standard.
 
 **Explore** shows stocky against slender live. It uses the same dock inputs as the other tabs and
@@ -380,7 +383,7 @@ The API port is 8100 (8000 is often taken by other dev servers); change it with
 | POST | `/api/v1/material-model` | B.4 |
 | POST | `/api/v1/tension` | B.6.1; the response also carries `frames` (the Section Stage slider: strain and stress from zero to the limit, with `source`), `yield_resistance` and `above_yield` |
 | POST | `/api/v1/compression` | B.6.2, with B.5 for the section; also `frames`, `yield_resistance` and `above_yield` |
-| POST | `/api/v1/bending` | B.6.3.1(1) and B.6.3.2: the λ_LT gate, B.5 for the section in bending (`geometry.k_sigma` are the bending values), then B.19 or B.20 with α from Table B.2; also `frames` (with the resistance B.19 or B.20 give at each frame), `above_elastic` and `above_plastic`; 422 with `error_type` `NotApplicableError` (λ_LT above 0.4, beyond the B.5 limit) or `NotBuiltYetError` (B.18 range, B.6.3.3 shapes) |
+| POST | `/api/v1/bending` | B.6.3.1 and B.6.3.2: the λ_LT gate (for 0.2 < λ_LT ≤ 0.4 B.18 with the typed `m_c_rd`; the response adds `m_c_rd`, `interpolated_resistance` and `design_resistance`), B.5 for the section in bending (`geometry.k_sigma` are the bending values), then B.19 or B.20 with α from Table B.2; also `frames` (with the resistance B.19 or B.20 give at each frame), `above_elastic` and `above_plastic`; 422 with `error_type` `NotApplicableError` (λ_LT above 0.4, beyond the B.5 limit) or `NotBuiltYetError` (B.6.3.3 shapes) |
 | POST | `/api/v1/deformation-capacity` | B.5, with 8.2.2(5) for a section template (`geometry.kind = "template"`) |
 | POST | `/api/v1/section-properties` | not a clause: reference geometry (A, centroid, I, W_el, W_pl, plastic axes, shear centre) from the template dimensions; needs r_o (RHS) or r (angle) |
 | POST | `/api/v1/section-comparison` | B.5 and B.4 for the section made thicker and thinner (t_w, t_f and t are multiplied; c is derived again at each point) |

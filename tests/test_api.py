@@ -552,7 +552,6 @@ def test_bending_lambda_lt_above_0_4_is_refused_with_the_8_2_4_message() -> None
 @pytest.mark.parametrize(
     ("changes", "fragment"),
     [
-        ({"lambda_lt": 0.3}, "B.18 interpolation: arrives in phase 3"),
         ({"section_type": "channel", "axis": "minor"}, "B.6.3.3: arrives in phase 3"),
         ({"section_type": "angle", "axis": "major"}, "B.6.3.3: arrives in phase 3"),
         ({"section_type": "T-section", "axis": "major"}, "B.6.3.3: arrives in phase 3"),
@@ -566,6 +565,38 @@ def test_bending_not_built_yet_is_a_422_with_its_own_error_type(
     assert r.status_code == 422
     assert r.json()["error_type"] == "NotBuiltYetError"
     assert fragment in r.json()["detail"]
+
+
+def test_bending_b18_range_interpolates_with_m_c_rd() -> None:
+    base = client.post(f"{V1}/bending", json=bending_body()).json()
+    m_csm = base["resistance"]
+    assert base["m_c_rd"] is None and base["interpolated_resistance"] is None
+    assert base["design_resistance"] == m_csm
+    m_c = 0.8 * m_csm
+    r = client.post(f"{V1}/bending", json=bending_body(lambda_lt=0.3, m_c_rd=m_c))
+    assert r.status_code == 200
+    body = r.json()
+    assert body["resistance"] == pytest.approx(m_csm)
+    assert body["m_c_rd"] == m_c
+    expected = m_c + (m_csm - m_c) * 0.5
+    assert body["interpolated_resistance"] == pytest.approx(expected)
+    assert body["design_resistance"] == body["interpolated_resistance"]
+    assert {"M_c,Rd", "M_csm,int,Rd"} <= {s["symbol"] for s in body["trace"]}
+
+
+def test_bending_b18_without_m_c_rd_is_a_422() -> None:
+    r = client.post(f"{V1}/bending", json=bending_body(lambda_lt=0.3))
+    assert r.status_code == 422
+    assert r.json()["error_type"] == "InvalidSectionError"
+    assert "M_c,Rd" in r.json()["detail"]
+
+
+def test_bending_b18_with_a_larger_m_c_rd_is_not_applicable() -> None:
+    m_csm = client.post(f"{V1}/bending", json=bending_body()).json()["resistance"]
+    r = client.post(f"{V1}/bending", json=bending_body(lambda_lt=0.3, m_c_rd=2 * m_csm))
+    assert r.status_code == 422
+    assert r.json()["error_type"] == "NotApplicableError"
+    assert "8.2.4" in r.json()["detail"]
 
 
 def test_bending_beyond_the_b5_limit_is_a_clear_422() -> None:

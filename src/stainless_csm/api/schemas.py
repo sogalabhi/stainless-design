@@ -611,6 +611,11 @@ class BendingRequest(BaseModel):
     w_pl: float = Field(description="Plastic section modulus W_pl about the axis [mm3], an input")
     gamma_m0: float = Field(description="Partial factor gamma_M0, an input")
     lambda_lt: float = Field(description="Relative slenderness for lateral-torsional buckling")
+    m_c_rd: float | None = Field(
+        default=None,
+        description="M_c,Rd from 8.2.4 [N mm], an input, needed only for 0.2 < lambda_LT <= 0.4 "
+        "(Formula B.18)",
+    )
     custom_section: CustomPropertiesRequest | None = Field(
         default=None,
         description="The nodes and links of a custom section. Only draws the stress through the "
@@ -648,6 +653,15 @@ class BendingResponse(BaseModel):
     elastic_moment: float = Field(description="W_el f_y / gamma_M0 [N mm], a reference line")
     plastic_moment: float = Field(description="W_pl f_y / gamma_M0 [N mm], a reference line")
     resistance: float = Field(description="M_csm,c,Rd [N mm]")
+    m_c_rd: float | None = Field(
+        description="M_c,Rd from 8.2.4 as typed [N mm]; only for 0.2 < lambda_LT <= 0.4"
+    )
+    interpolated_resistance: float | None = Field(
+        description="M_csm,int,Rd [N mm], Formula B.18; only for 0.2 < lambda_LT <= 0.4"
+    )
+    design_resistance: float = Field(
+        description="The resistance to use [N mm]: M_csm,int,Rd where B.18 applies, else M_csm,c,Rd"
+    )
     above_elastic: float = Field(description="M_csm,c,Rd / M_el - 1, as a fraction")
     above_plastic: float = Field(
         description="M_csm,c,Rd / M_pl - 1, as a fraction; negative on the B.19 branch"
