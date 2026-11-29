@@ -203,6 +203,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/combined": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Combined
+         * @description B.6.4.1: a rectangular hollow section under compression and bending (B.5 and B.6.2 in
+         *     compression, B.5 and B.6.3 about each axis with a moment, then B.21 to B.24). The one place
+         *     where the verdict is shown: the Annex B criterion alone, not member buckling.
+         */
+        post: operations["combined_api_v1_combined_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/section-properties": {
         parameters: {
             query?: never;
@@ -505,6 +527,229 @@ export interface components {
              */
             selected?: boolean;
         };
+        /**
+         * CombinedAxisRequest
+         * @description The bending resistance about one axis, needed where that axis has a moment. `geometry` has
+         *     the k_sigma (or sigma_cr_cs) of the *bending* pattern about this axis (EN 1993-1-5, 6.4.1).
+         */
+        CombinedAxisRequest: {
+            geometry: components["schemas"]["GeometryInput"];
+            /**
+             * W El
+             * @description Elastic section modulus W_el about the axis [mm3], an input
+             */
+            w_el: number;
+            /**
+             * W Pl
+             * @description Plastic section modulus W_pl about the axis [mm3], an input
+             */
+            w_pl: number;
+            /**
+             * Lambda Lt
+             * @description Relative slenderness for lateral-torsional buckling
+             */
+            lambda_lt: number;
+            /**
+             * M C Rd
+             * @description M_c,Rd from 8.2.4 [N mm], an input, needed only for 0.2 < lambda_LT <= 0.4
+             */
+            m_c_rd?: number | null;
+        };
+        /**
+         * CombinedComponentOut
+         * @description What B.5 and B.6.2 or B.6.3 gave for one component (compression, or one bending axis).
+         */
+        CombinedComponentOut: {
+            slenderness: components["schemas"]["SlendernessOut"];
+            strain_limit: components["schemas"]["StrainLimitOut"];
+            /**
+             * Strain Ratio
+             * @description eps_csm / eps_y, from B.5.1
+             */
+            strain_ratio: number;
+            /**
+             * Formula Label
+             * @description B.15 or B.16 (compression); B.19 or B.20 (bending)
+             */
+            formula_label: string;
+            /**
+             * Resistance
+             * @description N_csm,Rd [N] (compression), or the design bending resistance M_csm,Rd [N mm]: M_csm,int,Rd where B.18 applies, else M_csm,c,Rd
+             */
+            resistance: number;
+        };
+        /**
+         * CombinedFormulaKey
+         * @description Which criterion of B.6.4.1 was checked (stable machine key).
+         * @enum {string}
+         */
+        CombinedFormulaKey: "axial" | "b21" | "b22" | "b23" | "b24";
+        /**
+         * CombinedRequest
+         * @description B.6.4.1: a rectangular hollow section under N_Ed (compression) and bending.
+         *
+         *     `geometry` carries the k_sigma (or sigma_cr_cs) of the section in compression. Give
+         *     `bending_y` where m_y_ed is not zero and `bending_z` where m_z_ed is not zero. y-y is parallel
+         *     to the outer width b, z-z to the outer depth h. Every value outside Annex B is an input.
+         */
+        CombinedRequest: {
+            material: components["schemas"]["MaterialInput"];
+            /** @description Only the rectangular hollow section is built; the I-section and the circular hollow section answer 'arrives next', the others are outside B.6.4 */
+            section_type: components["schemas"]["SectionType"];
+            geometry: components["schemas"]["GeometryInput"];
+            /**
+             * Omega
+             * @description Parameter Omega, an input
+             */
+            omega: number;
+            /**
+             * Poisson Ratio
+             * @description Poisson ratio nu, an input; not needed with sigma_cr
+             */
+            poisson_ratio?: number | null;
+            /**
+             * Area
+             * @description Cross-section area A [mm2], an input
+             */
+            area: number;
+            /**
+             * Gamma M0
+             * @description Partial factor gamma_M0, an input
+             */
+            gamma_m0: number;
+            /**
+             * N Ed
+             * @description N_Ed [N], compression positive; a tension is refused
+             */
+            n_ed: number;
+            /**
+             * M Y Ed
+             * @description M_y,Ed [N mm], the magnitude; 0 for none
+             */
+            m_y_ed: number;
+            /**
+             * M Z Ed
+             * @description M_z,Ed [N mm], the magnitude; 0 for none
+             */
+            m_z_ed: number;
+            bending_y?: components["schemas"]["CombinedAxisRequest"] | null;
+            bending_z?: components["schemas"]["CombinedAxisRequest"] | null;
+            /**
+             * Rhs B
+             * @description Outer width b [mm]; taken from a template or a detected custom section when left out, and a typed value wins
+             */
+            rhs_b?: number | null;
+            /**
+             * Rhs H
+             * @description Outer depth h [mm], as for rhs_b
+             */
+            rhs_h?: number | null;
+            /**
+             * Rhs T
+             * @description Wall thickness t [mm], as for rhs_b
+             */
+            rhs_t?: number | null;
+            /** @description The nodes and links of a custom section: only the detection of its type and of b, h and t (geometry, not a rule); the resistance does not use it */
+            custom_section?: components["schemas"]["CustomPropertiesRequest"] | null;
+        };
+        /** CombinedResponse */
+        CombinedResponse: {
+            material: components["schemas"]["MaterialOut"];
+            family: components["schemas"]["FamilyKey"];
+            formula: components["schemas"]["CombinedFormulaKey"];
+            /**
+             * Formula Label
+             * @description B.21, B.22, B.23, B.24, or 'n_csm <= 1' (no moment)
+             */
+            formula_label: string;
+            /**
+             * N Csm
+             * @description N_Ed / N_csm,Rd
+             */
+            n_csm: number;
+            /**
+             * Lambda P Cs
+             * @description Slenderness of the section in compression (B.5.2)
+             */
+            lambda_p_cs: number;
+            /**
+             * A W
+             * @description B.21, capped at 0.5; null where unused
+             */
+            a_w: number | null;
+            /**
+             * A F
+             * @description B.22, capped at 0.5; null where unused
+             */
+            a_f: number | null;
+            /**
+             * M N Y Rd
+             * @description M_N,csm,y,Rd [N mm]
+             */
+            m_n_y_rd: number | null;
+            /**
+             * M N Z Rd
+             * @description M_N,csm,z,Rd [N mm]
+             */
+            m_n_z_rd: number | null;
+            /**
+             * Alpha Csm
+             * @description alpha_csm of B.23
+             */
+            alpha_csm: number | null;
+            /**
+             * Criterion
+             * @description The left-hand side that must not exceed 1; null when n_csm >= 1 under B.21 to B.23 (no moment capacity is shown)
+             */
+            criterion: number | null;
+            /**
+             * Satisfied
+             * @description The Annex B criterion alone (B.6.4.1): not member buckling (8.3)
+             */
+            satisfied: boolean;
+            /**
+             * Verdict Label
+             * @description Always says this is the Annex B criterion alone, not a member check
+             */
+            verdict_label: string;
+            /**
+             * Reason
+             * @description Why it is not satisfied where that is not obvious
+             */
+            reason: string | null;
+            compression: components["schemas"]["CombinedComponentOut"];
+            bending_y: components["schemas"]["CombinedComponentOut"] | null;
+            bending_z: components["schemas"]["CombinedComponentOut"] | null;
+            /** N Ed */
+            n_ed: number;
+            /** M Y Ed */
+            m_y_ed: number;
+            /** M Z Ed */
+            m_z_ed: number;
+            /**
+             * B
+             * @description Outer width used [mm]
+             */
+            b: number;
+            /**
+             * H
+             * @description Outer depth used [mm]
+             */
+            h: number;
+            /**
+             * T
+             * @description Wall thickness used [mm]
+             */
+            t: number;
+            /** Dimensions Source */
+            dimensions_source: string;
+            curves: components["schemas"]["InteractionCurvesOut"];
+            /** Notes */
+            notes: string[];
+            /** Trace */
+            trace: components["schemas"]["TraceStepOut"][];
+            detected_section?: components["schemas"]["DetectedSectionOut"] | null;
+        };
         /** ComparisonPointOut */
         ComparisonPointOut: {
             /**
@@ -671,6 +916,13 @@ export interface components {
             point_figure: {
                 [key: string]: unknown;
             };
+        };
+        /** CurvePointOut */
+        CurvePointOut: {
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
         };
         /** CustomLinkIn */
         CustomLinkIn: {
@@ -1098,6 +1350,32 @@ export interface components {
              * @description True when the value comes from EN 1993-1-4
              */
             in_standard: boolean;
+        };
+        /**
+         * InteractionCurvesOut
+         * @description Points for the interaction charts, computed from the formulas (not from the design point).
+         */
+        InteractionCurvesOut: {
+            /**
+             * Y Curve
+             * @description x = n_csm, y = M_N,csm,y,Rd / M_csm,y,Rd (B.21 with its cap); null if no M_y
+             */
+            y_curve: components["schemas"]["CurvePointOut"][] | null;
+            /**
+             * Z Curve
+             * @description The same for B.22 (a_f)
+             */
+            z_curve: components["schemas"]["CurvePointOut"][] | null;
+            /**
+             * Alpha Curve
+             * @description x = n_csm, y = alpha_csm (B.23)
+             */
+            alpha_curve: components["schemas"]["CurvePointOut"][];
+            /**
+             * Contour
+             * @description The B.23 limit at this n_csm: x = M_y/M_N,y, y = M_z/M_N,z; biaxial only
+             */
+            contour: components["schemas"]["CurvePointOut"][] | null;
         };
         /**
          * KSigmaInput
@@ -2193,6 +2471,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BendingResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    combined_api_v1_combined_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CombinedRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CombinedResponse"];
                 };
             };
             /** @description Unprocessable Entity */

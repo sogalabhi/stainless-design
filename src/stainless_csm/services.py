@@ -2,7 +2,7 @@
 engine. No UI framework is imported here."""
 
 import math
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from enum import Enum
 
@@ -20,6 +20,13 @@ from stainless_csm.csm.bending import (
     check_scope,
     require_neutral_axis,
     table_b2_rows,
+)
+from stainless_csm.csm.combined import (
+    CombinedInput,
+    CombinedResult,
+    check_actions,
+    check_combined,
+    require_supported,
 )
 from stainless_csm.csm.compression import CompressionInput, CompressionResult, CSMCompression
 from stainless_csm.csm.deformation_capacity import (
@@ -799,6 +806,198 @@ def _require_neutral_axis(
             f"applies. {error} If the drawing is wrong or you want B.6.3.2, set the section as "
             "symmetric about the axis."
         ) from error
+
+
+# --- B.6.4: combined bending and axial compression --------------------------------------------
+
+
+@dataclass(frozen=True)
+class CombinedAxisForm:
+    """The inputs of the bending resistance about one axis: its B.5 geometry with the k_σ (or
+    σ_cr,cs) of the *bending* stress pattern about that axis, W_el, W_pl, λ_LT and, for
+    0.2 < λ_LT <= 0.4, M_c,Rd. All inputs, never assumed."""
+
+    geometry: GeometryForm
+    w_el: float  # mm³
+    w_pl: float  # mm³
+    lambda_lt: float
+    m_c_rd: float | None = None  # N mm, only for B.18
+
+
+@dataclass(frozen=True)
+class CombinedForm:
+    """B.6.4.1: the compression inputs (B.5 and B.6.2), the bending inputs of each axis that has a
+    moment, the area, γM0, and the design actions N_Ed (compression), M_y,Ed and M_z,Ed
+    (magnitudes). b, h and t of the rectangular hollow section come from the template, else from
+    the detection of a custom section, else from the typed `rhs_*` fields (a typed value wins)."""
+
+    section_type: SectionType
+    compression: DeformationForm  # k_σ (or σ_cr,cs) of the section in compression
+    area: float  # mm²
+    gamma_m0: float
+    n_ed: float  # N
+    m_y_ed: float  # N mm
+    m_z_ed: float  # N mm
+    bending_y: CombinedAxisForm | None = None  # y-y (major): needed where M_y,Ed > 0
+    bending_z: CombinedAxisForm | None = None  # z-z (minor): needed where M_z,Ed > 0
+    rhs_b: float | None = None  # outer width [mm], parallel to y-y
+    rhs_h: float | None = None  # outer depth [mm], parallel to z-z
+    rhs_t: float | None = None  # wall thickness [mm]
+    custom_nodes: tuple[CustomNode, ...] = ()
+    custom_links: tuple[CustomLink, ...] = ()
+
+
+@dataclass(frozen=True)
+class CombinedOutcome:
+    compression: CompressionOutcome
+    bending_y: BendingOutcome | None
+    bending_z: BendingOutcome | None
+    result: CombinedResult
+    trace: CalcTrace  # B.4, compression, each bending axis (symbols tagged), then B.6.4.1
+    dimensions: dict[str, float]  # the b, h, t used [mm]
+    dimensions_source: str
+    notes: tuple[str, ...]
+    custom: CustomSectionCheck | None = None
+
+
+def _rhs_dimensions(
+    form: CombinedForm,
+) -> tuple[dict[str, float], str, list[str], DetectedSection | None]:
+    """b, h and t of the RHS, and where they come from."""
+    geometry = form.compression.geometry
+    notes: list[str] = []
+    detected: DetectedSection | None = None
+    typed = {"b": form.rhs_b, "h": form.rhs_h, "t": form.rhs_t}
+    if geometry.kind is GeometryKind.TEMPLATE:
+        if geometry.shape is not SectionType.RHS:
+            raise InvalidSectionError(
+                "B.6.4.1 is checked on a rectangular hollow section, but the section template "
+                "is a different shape."
+            )
+        template = {"b": geometry.b, "h": geometry.h, "t": geometry.t}
+        found = {k: float(v) for k, v in template.items() if v is not None}
+        source = "from the section template"
+    else:
+        found, source = {}, ""
+        if form.custom_links:
+            detected, detect_notes = _detect_for_check(form.custom_nodes, form.custom_links)
+            notes += detect_notes
+            if detected is not None:
+                found = {k: v for k, v in detected.dimensions.items() if k in typed}
+                source = "detected from your nodes and links"
+    used = dict(found)
+    for name, value in typed.items():
+        if value is not None:
+            if name in found and abs(found[name] - value) > 1e-9:
+                notes.append(
+                    f"{name} = {value:g} mm typed; the {source} gives {found[name]:g} mm. "
+                    "Your value is used."
+                )
+            used[name] = float(value)
+    missing = [name for name in ("b", "h", "t") if name not in used]
+    if missing:
+        raise InvalidSectionError(
+            "B.6.4.1 needs the outer width b, outer depth h and wall thickness t of the "
+            f"rectangular hollow section: please give {', '.join(missing)}."
+        )
+    if any(value is not None for value in typed.values()):
+        source = "typed by you" if not found else f"{source}, with typed values where given"
+    return used, source, notes, detected
+
+
+def _tagged(steps: Iterable[CalcStep], skip: set[str], tag: str) -> list[CalcStep]:
+    """The steps of a component run, without the shared B.4 steps, their symbols tagged so the
+    three runs (compression, bending y-y, bending z-z) can sit in one trace."""
+    return [
+        replace(step, symbol=f"{step.symbol} [{tag}]") for step in steps if step.symbol not in skip
+    ]
+
+
+def run_combined(model: CSMBilinearModel, form: CombinedForm) -> CombinedOutcome:
+    """B.6.4.1 for a rectangular hollow section: B.5 and B.6.2 in compression, B.5 and B.6.3 about
+    each axis that has a moment, then B.21 to B.24. Raises a CSMError for invalid inputs,
+    NotBuiltYetError for I-sections and circular hollow sections (B.6.4.2, B.6.4.3),
+    NotApplicableError for the other shapes, tension, and any case a component refuses."""
+    require_supported(form.section_type)
+    check_actions(form.n_ed, form.m_y_ed, form.m_z_ed)
+    dims, dims_source, dim_notes, detected = _rhs_dimensions(form)
+    custom_check = None
+    if form.custom_links:
+        notes_c = list(dim_notes)
+        if detected is not None:
+            shape_notes, matches = _shape_notes(detected, form.section_type)
+            notes_c += shape_notes
+            custom_check = CustomSectionCheck(detected, shape_matches=matches, notes=tuple(notes_c))
+        else:
+            custom_check = CustomSectionCheck(None, notes=tuple(notes_c))
+    compression = run_compression(
+        model, CompressionForm(form.compression, form.area, form.gamma_m0)
+    )
+    lam = compression.deformation.slenderness.slenderness
+    needs = (
+        ("y", form.m_y_ed, form.bending_y, BendingAxis.MAJOR),
+        ("z", form.m_z_ed, form.bending_z, BendingAxis.MINOR),
+    )
+    runs: dict[str, BendingOutcome | None] = {"y": None, "z": None}
+    for name, moment, axis_form, axis in needs:
+        if moment <= 0:
+            continue
+        if axis_form is None:
+            raise InvalidSectionError(
+                f"M_{name},Ed is not zero: please give the bending inputs about {name}-{name} "
+                "(k_σ for that bending pattern, W_el, W_pl, λ_LT)."
+            )
+        runs[name] = run_bending(
+            model,
+            BendingForm(
+                deformation=DeformationForm(
+                    axis_form.geometry, form.compression.omega, form.compression.poisson_ratio
+                ),
+                section_type=form.section_type,
+                axis=axis,
+                w_el=axis_form.w_el,
+                w_pl=axis_form.w_pl,
+                gamma_m0=form.gamma_m0,
+                lambda_lt=axis_form.lambda_lt,
+                m_c_rd=axis_form.m_c_rd,
+            ),
+        )
+    by = runs["y"], runs["z"]
+    data = CombinedInput(
+        section_type=form.section_type,
+        n_ed=form.n_ed,
+        m_y_ed=form.m_y_ed,
+        m_z_ed=form.m_z_ed,
+        n_rd=compression.result.resistance,
+        lambda_p_cs=lam,
+        m_y_rd=None if by[0] is None else by[0].result.design_resistance,
+        m_z_rd=None if by[1] is None else by[1].result.design_resistance,
+        area=form.area,
+        b=dims["b"],
+        h=dims["h"],
+        t=dims["t"],
+    )
+    result = check_combined(data)
+    shared = {step.symbol for step in model.trace}
+    trace = CalcTrace(model.trace.steps)
+    for tag, outcome_trace in (
+        ("compression", compression.trace),
+        ("bending y-y", None if by[0] is None else by[0].trace),
+        ("bending z-z", None if by[1] is None else by[1].trace),
+    ):
+        if outcome_trace is not None:
+            for step in _tagged(outcome_trace, shared, tag):
+                trace.add(step)
+    for step in result.trace:
+        trace.add(step)
+    notes = [
+        f"b, h and t ({dims_source}): b = {dims['b']:g} mm, h = {dims['h']:g} mm, "
+        f"t = {dims['t']:g} mm."
+    ]
+    notes += dim_notes
+    return CombinedOutcome(
+        compression, by[0], by[1], result, trace, dims, dims_source, tuple(notes), custom_check
+    )
 
 
 # --- Comparison: the same section made thicker or thinner -------------------------------------

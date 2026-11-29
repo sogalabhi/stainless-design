@@ -33,7 +33,7 @@ Rules that stay in force (from the README and the project notes):
 | B.6.3.1 | B.18 | Gate on λ_LT, and interpolation for 0.2 < λ_LT <= 0.4 | gate done (phase 2: B.19 or B.20 up to 0.2, refusal above 0.4); B.18 DONE 2026-11-28 (engine, API, M_c,Rd typed input; no UI field yet) |
 | B.6.3.2 | B.19, B.20, Table B.2 | Bending about an axis of symmetry, and the parameter α | done (phase 2, 2026-10-09); the extra charts of section 5 remain |
 | B.6.3.3 | none printed (procedure in words) | Bending about an axis that is not one of symmetry: ε_csm,max, ε_csm,t, design neutral axis | DONE 2026-11-29 (engine, API, typed neutral-axis inputs; midway and equilibrium methods; no UI fields yet; section 9, "Decided 2026-11-29") |
-| B.6.4.1 | B.21 to B.24 | Combined loading, rectangular hollow sections | to do (phase 4) |
+| B.6.4.1 | B.21 to B.24 | Combined loading, rectangular hollow sections | DONE 2026-11-29 (engine, service, `POST /api/v1/combined`; no UI fields yet; section 9, "Decided 2026-11-29 (B.6.4.1)") |
 | B.6.4.2 | B.25 to B.27, plus B.23 and B.24 with I-section values | Combined loading, I-sections | to do (phase 5) |
 | B.6.4.3 | B.28, B.29 | Combined loading, circular hollow sections | to do (phase 5) |
 
@@ -141,7 +141,7 @@ README row marked done. A contract test (service against API) covers every new e
 | 2c | resultant forces of the stress block (textbook, not a clause), DONE 2026-11-24 for templates symmetric about the bending axis | the compression and tension forces, their lines of action, the lever arm and the moment of the drawn stress block at every Stage frame, by exact integration of the frame's stress over the section outline (Gere eqs. 10-3 and 10-4); never used for a resistance | a "Forces" choice on the Stage for bending: the two resultants and the lever arm in the 2D drawing and the 3D cut, the block split into its parts, the block's moment beside M_csm,c,Rd. Spec in section 4i |
 | 3 | B.6.3.1 and B.6.3.3 | B.6.3.3(1) for channel minor axis, T-section major axis and angles (B.19 or B.20 with ε_csm,max, the first-yield fibre); B.18 (needs λ_LT and M_c,Rd as inputs); ε_csm,max and ε_csm,t from the linear strain assumption. ε_csm,t first uses the elastic neutral axis; if ε_csm,max > ε_y, it is recalculated at the midway point between the elastic and plastic axes (the approximation printed in B.6.3.3(3)), with both axis positions typed in. B.6.3.3(3) also allows the design axis from cross-section equilibrium; the code gives no procedure for it, so it uses the cited method of section 9 and is the user's choice beside the midway approximation | interpolation chart; neutral-axis shift diagram for angles, channels, T-sections |
 | 3b | detection of the type and symmetry of a custom section (for B.6.3.3, B.6.4, Table B.2, B.2 scope), DONE 2026-11-29 (backend) | `sections/detect.py`: `detect_custom_section(nodes, links)` merges straight chains, reads the pattern of the plates (RHS, I-section, T-section, channel, angle, else none with the reason), mirrors every plate in y-y and z-z for the symmetry, gives h, b, thicknesses, equal legs and a role per link (internal, outstand, free); `services.run_bending` uses it when `symmetric_about_axis` is not typed (and for h/b and legs of Table B.2); typed choices win and are noted; `POST /api/v1/section-properties/custom` returns `detected`, bending and compression return `detected_section` | the UI shows "Detected: ..." with a "Wrong? Edit" dialog (not built) |
-| 4 | B.6.4.1 RHS | `csm/combined.py`: B.21 to B.24 for RHS. Refuses bending with tension, and channels, T-sections and angles (outside B.6.4, B.3(2)). I-sections and CHS show "not built yet (phase 5)", which is not a refusal | interaction curve; biaxial surface |
+| 4 | B.6.4.1 RHS, DONE 2026-11-29 (backend) | `csm/combined.py`: B.21 to B.24 for RHS. Refuses bending with tension, and channels, T-sections and angles (outside B.6.4, B.3(2)). I-sections and CHS show "not built yet (phase 5)", which is not a refusal | interaction curve; biaxial surface |
 | 5 | B.6.4.2 and B.6.4.3 | B.25 to B.27, I-section values for B.23, B.28 and B.29. Refuses channels, T-sections and angles, which fall under EN 1993-1-1 8.2.9 (outside the Annex) | I-section and CHS interaction curves |
 | 6 | B.1 to B.3 wrapper | an applicability gate (section type, slenderness limits, a reminder of the member limits), and a summary that places N_csm,t,Rd, N_csm,Rd, M_csm,c,Rd where 8.2 uses N_t,Rd, N_c,Rd, M_c,Rd | "Summary" page: all resistances in one place, with the flow diagram |
 | 7 | polish | generic input sweep, report export, remaining 3D surfaces | see section 5 |
@@ -158,7 +158,7 @@ browser checks are.
 |---|---|---|---|
 | B.18 interpolation (phase 3, first part), DONE 2026-11-28 | a few hours | Sonnet | Opus |
 | B.6.3.3 unsymmetric sections (phase 3), DONE 2026-11-29 (backend) | 1 to 2 days | Sonnet, from a spec by Opus | Opus |
-| B.6.4.1 combined loading, rectangular hollow sections (phase 4) | about 1 day | Sonnet | Opus |
+| B.6.4.1 combined loading, rectangular hollow sections (phase 4), DONE 2026-11-29 (backend) | about 1 day | Sonnet | Opus |
 | B.6.4.2 and B.6.4.3, I-sections and circular hollow sections (phase 5) | about 1 day | Sonnet | Opus |
 | B.1 to B.3 checks and the summary page (phase 6) | half a day to 1 day | Sonnet | Opus |
 | Finite strip, B.5.2(2) (phase 2b) | 2 to 3 days; the spike can fail | Sonnet | Opus |
@@ -1203,6 +1203,16 @@ the gain surface, the 3D stub column and the stocky-against-slender view with re
   geometry is `sections/detect.py` (section 4, phase 3b).
 
 **Decided 2026-11-28:**
+
+**Decided 2026-11-29 (B.6.4.1 readings, built in the engine):**
+
+- The condition λ_p,cs <= 0.60 is read on the cross-section slenderness of the section in compression (the B.5 result behind N_csm,Rd), because B.6.4.1 names n_csm and N_csm,Rd and no bending slenderness. It decides between B.21 to B.23 and B.24 for both axes. The trace and a note say so.
+- N_csm,c,Rd of B.24 is N_csm,Rd (section 8 item 1); M_csm,y,Rd and M_csm,z,Rd are the design bending resistances (`design_resistance`, so B.18 and B.6.3.3 carry through). y-y is parallel to the outer width b, z-z to the outer depth h.
+- b, h, t come from the RHS template, else from the custom-section detection, else typed (`rhs_b`, `rhs_h`, `rhs_t`); a typed value wins and a note says so.
+- N_Ed is a positive compression force; a tension is refused (NotApplicableError). M_y,Ed and M_z,Ed are magnitudes. A bending axis's inputs are asked for only where its moment is not zero. Both moments zero: only n_csm <= 1 is checked, with a note that pure compression is B.6.2.
+- n_csm >= 1 under B.21 to B.23: "not satisfied", no criterion value, no moment capacity shown. B.24 needs no such rule (it is linear). n_csm exactly 1 with a moment: not satisfied.
+- The response carries interaction-curve points (M_N/M against n_csm for each axis, α_csm against n_csm, the B.23 contour at the actual n_csm) for the website charts of section 5.
+- Component runs share one trace; the symbols of the second and third are tagged ("[compression]", "[bending y-y]", "[bending z-z]").
 
 - B.6.4 may show "satisfied / not satisfied", labelled as the Annex B criterion alone. This is the
   one exception to "numbers only", and the README says so. N_Ed, M_y,Ed and M_z,Ed are typed inputs.

@@ -51,6 +51,7 @@ def test_topics_are_the_pages() -> None:
         "deformation",
         "compression",
         "bending",
+        "combined",
     }
     assert 0 < len(symbols_for("tension")) < len(load_symbols())
     assert 0 < len(symbols_for("compression")) < len(load_symbols())
@@ -175,6 +176,56 @@ def trace_symbols() -> set[str]:
         )
         found |= {s.symbol for s in services.run_bending(model, custom).trace}
         found |= {"sym_axis [your choice]"} if shape is SectionType.CHANNEL else set()
+    # B.6.4.1: every criterion (B.21, B.22, B.23, B.24), the axial-only check and n_csm >= 1
+    rhs = services.GeometryForm(
+        services.GeometryKind.TEMPLATE,
+        shape=SectionType.RHS,
+        h=150,
+        b=100,
+        t=6,
+        r_o=12,
+        k_sigma={PlateRole.WEB: 4.0, PlateRole.FLANGE: 4.0},
+    )
+    axis = services.CombinedAxisForm(rhs, 150_000.0, 190_000.0, 0.1)
+    for n_ed, m_y, m_z in (
+        (240_000.0, 10e6, 0.0),
+        (240_000.0, 0.0, 5e6),
+        (240_000.0, 10e6, 5e6),
+        (240_000.0, 0.0, 0.0),
+        (900_000.0, 10e6, 0.0),
+    ):
+        combined = services.CombinedForm(
+            SectionType.RHS,
+            services.DeformationForm(rhs, OMEGA, NU),
+            2800.0,
+            GAMMA_M0,
+            n_ed,
+            m_y,
+            m_z,
+            axis,
+            axis,
+        )
+        found |= {s.symbol for s in services.run_combined(model, combined).trace}
+    thin = services.GeometryForm(
+        services.GeometryKind.TEMPLATE,
+        shape=SectionType.RHS,
+        h=150,
+        b=100,
+        t=2,
+        r_o=0.0,
+        k_sigma={PlateRole.WEB: 4.0, PlateRole.FLANGE: 4.0},
+    )
+    slender = services.CombinedForm(
+        SectionType.RHS,
+        services.DeformationForm(thin, OMEGA, NU),
+        950.0,
+        GAMMA_M0,
+        20_000.0,
+        1e6,
+        0.0,
+        services.CombinedAxisForm(thin, 40e3, 45e3, 0.1),
+    )
+    found |= {s.symbol for s in services.run_combined(model, slender).trace}
     return {normalised(s) for s in found}
 
 

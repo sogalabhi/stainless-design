@@ -513,3 +513,16 @@ def test_custom_properties_endpoint() -> None:
     assert {row["key"] for row in data["rows"]} >= {"A", "I_y", "I_yz", "W_pl_y", "theta_u"}
     bad = client.post("/api/v1/section-properties/custom", json={**body, "links": []})
     assert bad.status_code == 422 or bad.status_code == 400
+
+
+def test_rhs_outline_without_r_o_asks_for_it_instead_of_crashing() -> None:
+    """r_o only draws the section; without it the outline refuses with a clear message."""
+    from stainless_csm.core.errors import InvalidSectionError
+    from stainless_csm.sections.properties import outline
+    from stainless_csm.services import GeometryForm, GeometryKind, build_template
+
+    geometry = GeometryForm(
+        kind=GeometryKind.TEMPLATE, shape=SectionType.RHS, h=150.0, b=100.0, t=6.0, r_o=None
+    )
+    with pytest.raises(InvalidSectionError, match="r_o"):
+        outline(build_template(geometry, for_plates=False))

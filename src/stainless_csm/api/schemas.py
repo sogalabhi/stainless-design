@@ -843,6 +843,142 @@ class BendingResponse(BaseModel):
     )
 
 
+# --- B.6.4.1: combined bending and axial compression, rectangular hollow sections -------------
+
+
+class CombinedFormulaKey(StrEnum):
+    """Which criterion of B.6.4.1 was checked (stable machine key)."""
+
+    AXIAL = "axial"
+    B21 = "b21"
+    B22 = "b22"
+    B23 = "b23"
+    B24 = "b24"
+
+
+class CombinedAxisRequest(BaseModel):
+    """The bending resistance about one axis, needed where that axis has a moment. `geometry` has
+    the k_sigma (or sigma_cr_cs) of the *bending* pattern about this axis (EN 1993-1-5, 6.4.1)."""
+
+    geometry: GeometryInput
+    w_el: float = Field(description="Elastic section modulus W_el about the axis [mm3], an input")
+    w_pl: float = Field(description="Plastic section modulus W_pl about the axis [mm3], an input")
+    lambda_lt: float = Field(description="Relative slenderness for lateral-torsional buckling")
+    m_c_rd: float | None = Field(
+        default=None,
+        description="M_c,Rd from 8.2.4 [N mm], an input, needed only for 0.2 < lambda_LT <= 0.4",
+    )
+
+
+class CombinedRequest(BaseModel):
+    """B.6.4.1: a rectangular hollow section under N_Ed (compression) and bending.
+
+    `geometry` carries the k_sigma (or sigma_cr_cs) of the section in compression. Give
+    `bending_y` where m_y_ed is not zero and `bending_z` where m_z_ed is not zero. y-y is parallel
+    to the outer width b, z-z to the outer depth h. Every value outside Annex B is an input.
+    """
+
+    material: MaterialInput
+    section_type: SectionType = Field(
+        description="Only the rectangular hollow section is built; the I-section and the circular "
+        "hollow section answer 'arrives next', the others are outside B.6.4"
+    )
+    geometry: GeometryInput
+    omega: float = Field(description="Parameter Omega, an input")
+    poisson_ratio: float | None = Field(
+        default=None, description="Poisson ratio nu, an input; not needed with sigma_cr"
+    )
+    area: float = Field(description="Cross-section area A [mm2], an input")
+    gamma_m0: float = Field(description="Partial factor gamma_M0, an input")
+    n_ed: float = Field(description="N_Ed [N], compression positive; a tension is refused")
+    m_y_ed: float = Field(description="M_y,Ed [N mm], the magnitude; 0 for none")
+    m_z_ed: float = Field(description="M_z,Ed [N mm], the magnitude; 0 for none")
+    bending_y: CombinedAxisRequest | None = None
+    bending_z: CombinedAxisRequest | None = None
+    rhs_b: float | None = Field(
+        default=None,
+        description="Outer width b [mm]; taken from a template or a detected custom section when "
+        "left out, and a typed value wins",
+    )
+    rhs_h: float | None = Field(default=None, description="Outer depth h [mm], as for rhs_b")
+    rhs_t: float | None = Field(default=None, description="Wall thickness t [mm], as for rhs_b")
+    custom_section: CustomPropertiesRequest | None = Field(
+        default=None,
+        description="The nodes and links of a custom section: only the detection of its type and "
+        "of b, h and t (geometry, not a rule); the resistance does not use it",
+    )
+
+
+class CombinedComponentOut(BaseModel):
+    """What B.5 and B.6.2 or B.6.3 gave for one component (compression, or one bending axis)."""
+
+    slenderness: SlendernessOut
+    strain_limit: StrainLimitOut
+    strain_ratio: float = Field(description="eps_csm / eps_y, from B.5.1")
+    formula_label: str = Field(description="B.15 or B.16 (compression); B.19 or B.20 (bending)")
+    resistance: float = Field(
+        description="N_csm,Rd [N] (compression), or the design bending resistance M_csm,Rd "
+        "[N mm]: M_csm,int,Rd where B.18 applies, else M_csm,c,Rd"
+    )
+
+
+class CurvePointOut(BaseModel):
+    x: float
+    y: float
+
+
+class InteractionCurvesOut(BaseModel):
+    """Points for the interaction charts, computed from the formulas (not from the design point)."""
+
+    y_curve: list[CurvePointOut] | None = Field(
+        description="x = n_csm, y = M_N,csm,y,Rd / M_csm,y,Rd (B.21 with its cap); null if no M_y"
+    )
+    z_curve: list[CurvePointOut] | None = Field(description="The same for B.22 (a_f)")
+    alpha_curve: list[CurvePointOut] = Field(description="x = n_csm, y = alpha_csm (B.23)")
+    contour: list[CurvePointOut] | None = Field(
+        description="The B.23 limit at this n_csm: x = M_y/M_N,y, y = M_z/M_N,z; biaxial only"
+    )
+
+
+class CombinedResponse(BaseModel):
+    material: MaterialOut
+    family: FamilyKey
+    formula: CombinedFormulaKey
+    formula_label: str = Field(description="B.21, B.22, B.23, B.24, or 'n_csm <= 1' (no moment)")
+    n_csm: float = Field(description="N_Ed / N_csm,Rd")
+    lambda_p_cs: float = Field(description="Slenderness of the section in compression (B.5.2)")
+    a_w: float | None = Field(description="B.21, capped at 0.5; null where unused")
+    a_f: float | None = Field(description="B.22, capped at 0.5; null where unused")
+    m_n_y_rd: float | None = Field(description="M_N,csm,y,Rd [N mm]")
+    m_n_z_rd: float | None = Field(description="M_N,csm,z,Rd [N mm]")
+    alpha_csm: float | None = Field(description="alpha_csm of B.23")
+    criterion: float | None = Field(
+        description="The left-hand side that must not exceed 1; null when n_csm >= 1 under "
+        "B.21 to B.23 (no moment capacity is shown)"
+    )
+    satisfied: bool = Field(
+        description="The Annex B criterion alone (B.6.4.1): not member buckling (8.3)"
+    )
+    verdict_label: str = Field(
+        description="Always says this is the Annex B criterion alone, not a member check"
+    )
+    reason: str | None = Field(description="Why it is not satisfied where that is not obvious")
+    compression: CombinedComponentOut
+    bending_y: CombinedComponentOut | None
+    bending_z: CombinedComponentOut | None
+    n_ed: float
+    m_y_ed: float
+    m_z_ed: float
+    b: float = Field(description="Outer width used [mm]")
+    h: float = Field(description="Outer depth used [mm]")
+    t: float = Field(description="Wall thickness used [mm]")
+    dimensions_source: str
+    curves: InteractionCurvesOut
+    notes: list[str]
+    trace: list[TraceStepOut]
+    detected_section: DetectedSectionOut | None = None
+
+
 # --- Section properties: reference values from the template dimensions ------------------------
 
 

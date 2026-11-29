@@ -211,6 +211,68 @@ def bending(request: s.BendingRequest) -> s.BendingResponse:
     )
 
 
+@router.post("/combined", response_model=s.CombinedResponse, responses=ERRORS)
+def combined(request: s.CombinedRequest) -> s.CombinedResponse:
+    """B.6.4.1: a rectangular hollow section under compression and bending (B.5 and B.6.2 in
+    compression, B.5 and B.6.3 about each axis with a moment, then B.21 to B.24). The one place
+    where the verdict is shown: the Annex B criterion alone, not member buckling."""
+    material = services.build_material(mappers.material_form(request.material))
+    model = CSMBilinearModel(material)
+    outcome = services.run_combined(model, mappers.combined_form(request))
+    result = outcome.result
+    comp = outcome.compression
+    custom = outcome.custom
+
+    def bending_out(run: services.BendingOutcome | None) -> s.CombinedComponentOut | None:
+        if run is None:
+            return None
+        return mappers.combined_component_out(
+            run.deformation,
+            run.result.strain_ratio,
+            run.result.formula.value,
+            run.result.design_resistance,
+        )
+
+    return s.CombinedResponse(
+        material=mappers.material_out(material, request.material.designation),
+        family=mappers.family_key(comp.deformation.family),
+        formula=s.CombinedFormulaKey[result.formula.name],
+        formula_label=result.formula.value,
+        n_csm=result.n_csm,
+        lambda_p_cs=result.lambda_p_cs,
+        a_w=result.a_w,
+        a_f=result.a_f,
+        m_n_y_rd=result.m_n_y_rd,
+        m_n_z_rd=result.m_n_z_rd,
+        alpha_csm=result.alpha,
+        criterion=result.criterion,
+        satisfied=result.satisfied,
+        verdict_label=mappers.VERDICT_LABEL,
+        reason=result.reason,
+        compression=mappers.combined_component_out(
+            comp.deformation,
+            comp.result.strain_ratio,
+            comp.result.formula.value,
+            comp.result.resistance,
+        ),
+        bending_y=bending_out(outcome.bending_y),
+        bending_z=bending_out(outcome.bending_z),
+        n_ed=request.n_ed,
+        m_y_ed=request.m_y_ed,
+        m_z_ed=request.m_z_ed,
+        b=outcome.dimensions["b"],
+        h=outcome.dimensions["h"],
+        t=outcome.dimensions["t"],
+        dimensions_source=outcome.dimensions_source,
+        curves=mappers.combined_curves_out(result.curves),
+        notes=list(outcome.notes)
+        + ([] if custom is None else [n for n in custom.notes if n not in outcome.notes])
+        + list(result.notes),
+        trace=mappers.trace_steps(outcome.trace),
+        detected_section=mappers.detected_section_out(None if custom is None else custom.detected),
+    )
+
+
 @router.post("/section-properties", response_model=s.SectionPropertiesResponse, responses=ERRORS)
 def section_properties(request: s.SectionPropertiesRequest) -> s.SectionPropertiesResponse:
     """A, centroid, I, W_el, W_pl, plastic axes and shear centre from the template dimensions.

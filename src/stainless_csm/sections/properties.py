@@ -148,7 +148,11 @@ def outline(template: Template) -> list[Loop]:
         ]
     if isinstance(template, RHS):
         h, b, t = template.h, template.b, template.t
-        assert template.r_o is not None
+        if template.r_o is None:
+            raise InvalidSectionError(
+                "Please give the outer corner radius r_o of the rectangular hollow section "
+                "(0 for sharp corners): the outline cannot be drawn without it."
+            )
         r_o = template.r_o
         r_i = max(r_o - t, 0.0)
         return [

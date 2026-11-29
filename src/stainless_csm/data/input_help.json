@@ -287,6 +287,27 @@
       "why": "Symmetric: B.6.3.2 applies. Not symmetric (unequal flanges, a channel about its minor axis, a T-section about its major axis, an angle): B.6.3.3 applies and needs the neutral-axis inputs.",
       "where": "Detected from the drawing (geometry, not a rule of EN 1993-1-4). Change it only if the detection is wrong; your choice always wins.",
       "source": "In EN 1993-1-4 (B.6.3.2, B.6.3.3)"
+    },
+    "nEd": {
+      "name": "Design axial force N_Ed",
+      "what": "The design compression force acting on the section with the bending moment. A positive number; a tension is refused.",
+      "why": "B.6.4.1 divides it by N_csm,Rd to get n_csm, which reduces the moment resistance in B.21 to B.23 and enters B.24 directly.",
+      "where": "Your structural analysis, at the section checked. Outside EN 1993-1-4.",
+      "source": "Outside EN 1993-1-4: you provide it"
+    },
+    "myEd": {
+      "name": "Design moment M_y,Ed",
+      "what": "The design bending moment about the y-y axis, which is parallel to the outer width b. Type the magnitude; zero if there is none.",
+      "why": "B.21 compares it with M_N,csm,y,Rd; with M_z,Ed also present B.23 applies; for a slender section B.24 adds it as M_y,Ed / M_csm,y,Rd.",
+      "where": "Your structural analysis, at the section checked. Outside EN 1993-1-4.",
+      "source": "Outside EN 1993-1-4: you provide it"
+    },
+    "mzEd": {
+      "name": "Design moment M_z,Ed",
+      "what": "The design bending moment about the z-z axis, which is parallel to the outer depth h. Type the magnitude; zero if there is none.",
+      "why": "B.22 compares it with M_N,csm,z,Rd; with M_y,Ed also present B.23 applies; for a slender section B.24 adds it as M_z,Ed / M_csm,z,Rd.",
+      "where": "Your structural analysis, at the section checked. Outside EN 1993-1-4.",
+      "source": "Outside EN 1993-1-4: you provide it"
     }
   }
 }

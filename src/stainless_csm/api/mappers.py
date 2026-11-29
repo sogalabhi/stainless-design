@@ -14,6 +14,7 @@ from stainless_csm.csm.bending import (
     NeutralAxisInput,
     table_b2_rows,
 )
+from stainless_csm.csm.combined import InteractionCurves
 from stainless_csm.csm.deformation_capacity import LIMITS, DeformationResult, SectionFamily
 from stainless_csm.csm.slenderness import SlendernessResult
 from stainless_csm.csm.stage import StageFrames
@@ -183,7 +184,14 @@ _FAMILY_KEYS = {
 
 
 def deformation_form(request: s.DeformationRequest) -> services.DeformationForm:
-    g = request.geometry
+    return services.DeformationForm(
+        geometry=geometry_form(request.geometry),
+        omega=request.omega,
+        poisson_ratio=request.poisson_ratio,
+    )
+
+
+def geometry_form(g: s.GeometryInput) -> services.GeometryForm:
     family = (
         None
         if g.family is None
@@ -196,7 +204,7 @@ def deformation_form(request: s.DeformationRequest) -> services.DeformationForm:
         for role, value in (g.k_sigma.model_dump() if g.k_sigma else {}).items()
         if value is not None
     }
-    geometry = services.GeometryForm(
+    return services.GeometryForm(
         kind=services.GeometryKind[g.kind.name],
         d=g.d,
         t=g.t,
@@ -216,9 +224,6 @@ def deformation_form(request: s.DeformationRequest) -> services.DeformationForm:
         c_stem=g.c_stem,
         r_o=g.r_o,
         k_sigma=k_sigma,
-    )
-    return services.DeformationForm(
-        geometry=geometry, omega=request.omega, poisson_ratio=request.poisson_ratio
     )
 
 
@@ -387,6 +392,88 @@ def table_b2_out(result: BendingResult) -> list[s.BendingParameterRowOut]:
         )
         for row in table_b2_rows()
     ]
+
+
+# --- combined (B.6.4.1) ----------------------------------------------------------------
+
+
+VERDICT_LABEL = (
+    "The Annex B criterion alone (B.6.4.1): satisfied or not satisfied. Member buckling (8.3) is "
+    "outside Annex B and is not checked."
+)
+
+
+def _axis_form(request: s.CombinedAxisRequest | None) -> services.CombinedAxisForm | None:
+    if request is None:
+        return None
+    return services.CombinedAxisForm(
+        geometry=geometry_form(request.geometry),
+        w_el=request.w_el,
+        w_pl=request.w_pl,
+        lambda_lt=request.lambda_lt,
+        m_c_rd=request.m_c_rd,
+    )
+
+
+def combined_form(request: s.CombinedRequest) -> services.CombinedForm:
+    nodes, links = (
+        ([], [])
+        if request.custom_section is None
+        else custom_nodes_and_links(request.custom_section)
+    )
+    return services.CombinedForm(
+        section_type=request.section_type,
+        compression=deformation_form(
+            s.DeformationRequest(
+                material=request.material,
+                geometry=request.geometry,
+                omega=request.omega,
+                poisson_ratio=request.poisson_ratio,
+            )
+        ),
+        area=request.area,
+        gamma_m0=request.gamma_m0,
+        n_ed=request.n_ed,
+        m_y_ed=request.m_y_ed,
+        m_z_ed=request.m_z_ed,
+        bending_y=_axis_form(request.bending_y),
+        bending_z=_axis_form(request.bending_z),
+        rhs_b=request.rhs_b,
+        rhs_h=request.rhs_h,
+        rhs_t=request.rhs_t,
+        custom_nodes=tuple(nodes),
+        custom_links=tuple(links),
+    )
+
+
+def _points(points: tuple[tuple[float, float], ...] | None) -> list[s.CurvePointOut] | None:
+    if points is None:
+        return None
+    return [s.CurvePointOut(x=x, y=y) for x, y in points]
+
+
+def combined_curves_out(curves: InteractionCurves) -> s.InteractionCurvesOut:
+    return s.InteractionCurvesOut(
+        y_curve=_points(curves.y_curve),
+        z_curve=_points(curves.z_curve),
+        alpha_curve=_points(curves.alpha_curve) or [],
+        contour=_points(curves.contour),
+    )
+
+
+def combined_component_out(
+    deformation: services.DeformationOutcome,
+    strain_ratio: float,
+    formula_label: str,
+    resistance: float,
+) -> s.CombinedComponentOut:
+    return s.CombinedComponentOut(
+        slenderness=slenderness_out(deformation.slenderness, deformation.template_plates),
+        strain_limit=strain_limit_out(deformation.capacity),
+        strain_ratio=strain_ratio,
+        formula_label=formula_label,
+        resistance=resistance,
+    )
 
 
 # --- comparison ------------------------------------------------------------------------

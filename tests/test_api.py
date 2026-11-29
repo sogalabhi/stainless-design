@@ -183,6 +183,7 @@ def test_openapi_spec_documents_every_endpoint() -> None:
         f"{V1}/tension",
         f"{V1}/compression",
         f"{V1}/bending",
+        f"{V1}/combined",
         f"{V1}/deformation-capacity",
         f"{V1}/section-comparison",
         f"{V1}/section-properties",
@@ -1626,3 +1627,142 @@ def test_compression_reports_the_detection_of_a_custom_section() -> None:
     plain = client.post(f"{V1}/compression", json=compression_body()).json()
     assert plain["detected_section"] is None
     assert plain["resistance"] == out["resistance"]  # the drawing is not an input
+
+
+# --- B.6.4.1: combined bending and axial compression (rectangular hollow sections) -------------
+
+
+def combined_geometry(k_web: float, k_flange: float, t: float = 6) -> dict[str, object]:
+    return rhs_template(h=150, b=100, t=t, r_o=12, k_sigma={"web": k_web, "flange": k_flange})
+
+
+def combined_body(designation: str = "1.4307", **changes: object) -> dict[str, object]:
+    """RHS 150 x 100 x 6 (A typed 2800): compression k_σ 4, bending y k_σ web 23.9, z k_σ 4."""
+    body: dict[str, object] = {
+        "material": material(designation),
+        "section_type": "rectangular hollow section",
+        "geometry": combined_geometry(4.0, 4.0),
+        "omega": OMEGA,
+        "poisson_ratio": NU,
+        "area": 2800,
+        "gamma_m0": GAMMA_M0,
+        "n_ed": 300_000,
+        "m_y_ed": 10e6,
+        "m_z_ed": 5e6,
+        "bending_y": {
+            "geometry": combined_geometry(23.9, 4.0),
+            "w_el": 150_000,
+            "w_pl": 190_000,
+            "lambda_lt": 0.1,
+        },
+        "bending_z": {
+            "geometry": combined_geometry(4.0, 4.0),
+            "w_el": 100_000,
+            "w_pl": 120_000,
+            "lambda_lt": 0.1,
+        },
+    }
+    return {**body, **changes}
+
+
+def test_combined_biaxial_returns_b23_and_the_verdict_with_its_label() -> None:
+    r = client.post(f"{V1}/combined", json=combined_body())
+    assert r.status_code == 200
+    out = r.json()
+    assert (out["formula"], out["formula_label"]) == ("b23", "B.23")
+    assert out["n_csm"] == pytest.approx(300_000 / out["compression"]["resistance"])
+    assert out["a_w"] == 0.5 and out["a_f"] == pytest.approx(1000 / 2800)
+    assert out["alpha_csm"] == pytest.approx(1.66 / (1 - 1.13 * out["n_csm"] ** 2))
+    assert out["satisfied"] is (out["criterion"] <= 1)
+    assert "Annex B criterion alone" in out["verdict_label"]
+    assert out["lambda_p_cs"] == out["compression"]["slenderness"]["value"]
+    assert (out["b"], out["h"], out["t"]) == (100, 150, 6)
+    assert out["bending_y"]["formula_label"] == "B.20" and out["bending_z"]["resistance"] > 0
+    assert out["trace"][-1]["symbol"] == "criterion (B.23)"
+    assert all(step["source"] and step["latex"] for step in out["trace"])
+    curves = out["curves"]
+    assert curves["y_curve"][0] == {"x": 0.0, "y": 1.0} and curves["contour"] is not None
+    assert {"x": 0.8, "y": pytest.approx(5.997109, abs=1e-5)} in curves["alpha_curve"]
+
+
+def test_combined_uniaxial_needs_only_that_axis() -> None:
+    body = combined_body(m_z_ed=0, bending_z=None)
+    out = client.post(f"{V1}/combined", json=body).json()
+    assert out["formula"] == "b21" and out["bending_z"] is None and out["m_n_z_rd"] is None
+    body = combined_body(m_y_ed=0, bending_y=None)
+    assert client.post(f"{V1}/combined", json=body).json()["formula"] == "b22"
+
+
+def test_combined_n_csm_of_one_or_more_is_not_satisfied_with_a_reason_not_a_422() -> None:
+    out = client.post(f"{V1}/combined", json=combined_body(n_ed=900_000)).json()
+    assert out["n_csm"] > 1
+    assert out["satisfied"] is False and out["criterion"] is None
+    assert out["m_n_y_rd"] is None and "alone reaches" in out["reason"]
+
+
+def test_combined_refusals_are_422_with_an_error_type() -> None:
+    tension = client.post(f"{V1}/combined", json=combined_body(n_ed=-1000))
+    assert tension.status_code == 422 and tension.json()["error_type"] == "NotApplicableError"
+    for shape, error in (
+        ("I-section", "NotBuiltYetError"),
+        ("circular hollow section", "NotBuiltYetError"),
+        ("channel", "NotApplicableError"),
+        ("T-section", "NotApplicableError"),
+        ("angle", "NotApplicableError"),
+    ):
+        r = client.post(f"{V1}/combined", json=combined_body(section_type=shape))
+        assert r.status_code == 422 and r.json()["error_type"] == error, shape
+    missing = client.post(f"{V1}/combined", json=combined_body(bending_z=None))
+    assert missing.status_code == 422 and "M_z,Ed is not zero" in missing.json()["detail"]
+
+
+def test_combined_every_input_outside_annex_b_is_required() -> None:
+    for name in ("area", "gamma_m0", "omega", "n_ed", "m_y_ed", "m_z_ed"):
+        body = combined_body()
+        del body[name]
+        r = client.post(f"{V1}/combined", json=body)
+        assert r.status_code == 422 and name in r.text, name
+
+
+def test_combined_contract_equals_service() -> None:
+    from stainless_csm.sections.templates import PlateRole
+
+    def geometry(kw: float, kf: float) -> services.GeometryForm:
+        return services.GeometryForm(
+            services.GeometryKind.TEMPLATE,
+            shape=SectionType.RHS,
+            h=150,
+            b=100,
+            t=6,
+            r_o=12,
+            k_sigma={PlateRole.WEB: kw, PlateRole.FLANGE: kf},
+        )
+
+    form = services.CombinedForm(
+        SectionType.RHS,
+        services.DeformationForm(geometry(4.0, 4.0), OMEGA, NU),
+        2800.0,
+        GAMMA_M0,
+        300_000.0,
+        10e6,
+        5e6,
+        services.CombinedAxisForm(geometry(23.9, 4.0), 150_000.0, 190_000.0, 0.1),
+        services.CombinedAxisForm(geometry(4.0, 4.0), 100_000.0, 120_000.0, 0.1),
+    )
+    model = CSMBilinearModel(services.build_material(services.MaterialForm("1.4307", E)))
+    outcome = services.run_combined(model, form)
+    result = outcome.result
+    api = client.post(f"{V1}/combined", json=combined_body()).json()
+    assert api["n_csm"] == result.n_csm
+    assert api["criterion"] == result.criterion
+    assert api["satisfied"] == result.satisfied
+    assert api["m_n_y_rd"] == result.m_n_y_rd and api["m_n_z_rd"] == result.m_n_z_rd
+    assert api["alpha_csm"] == result.alpha
+    assert api["compression"]["resistance"] == outcome.compression.result.resistance
+    assert [step["symbol"] for step in api["trace"]] == [s.symbol for s in outcome.trace]
+    assert [step["value"] for step in api["trace"]] == [s.value for s in outcome.trace]
+
+
+def test_no_emoji_in_the_combined_response() -> None:
+    text = client.post(f"{V1}/combined", json=combined_body()).text
+    assert not any(ord(ch) > 0x1F000 for ch in text)

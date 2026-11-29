@@ -1369,6 +1369,230 @@
       ],
       "detail": "Gere & Timoshenko, eq. (10-4), p. 517. It differs a little from M_csm,c,Rd: γ_M0 divides the code value and not the block, B.20 is a fitted formula, and W_el and W_pl are typed while the block is integrated over the drawn outline. A picture and a readout from the Forces choice of the Section Stage, never the resistance: M_csm,c,Rd stays the value of B.19 and B.20. Gere's C and T are written F_c and F_t because C₁, C₂ and C₃ are the Table B.1 coefficients.",
       "diagram": "bending"
+    },
+    {
+      "group": "Combined loading (B.6.4)",
+      "symbol": "N_Ed",
+      "latex": "N_{Ed}",
+      "name": "Design axial compression force",
+      "meaning": "The design compression force on the section; an input, a positive number.",
+      "unit": "N",
+      "clause": "B.6.4.1, input",
+      "topics": [
+        "combined"
+      ],
+      "detail": "N_Ed is typed. B.6.4 covers bending with axial compression only, so a tension is refused (EN 1993-1-1, 8.2.9 is the route for tension with bending). It is compared with N_csm,Rd to give n_csm.",
+      "diagram": "bending"
+    },
+    {
+      "group": "Combined loading (B.6.4)",
+      "symbol": "M_y,Ed",
+      "latex": "M_{y,Ed}",
+      "name": "Design bending moment about y-y",
+      "meaning": "The design bending moment about the y-y axis; an input, the magnitude (zero or more).",
+      "unit": "N mm",
+      "clause": "B.6.4.1, input",
+      "topics": [
+        "combined"
+      ],
+      "detail": "M_y,Ed is typed as a magnitude. With M_z,Ed equal to zero the criterion is B.21 (or B.24 for a slender section). The y-y axis is parallel to the outer width b of the rectangular hollow section.",
+      "diagram": "bending"
+    },
+    {
+      "group": "Combined loading (B.6.4)",
+      "symbol": "M_z,Ed",
+      "latex": "M_{z,Ed}",
+      "name": "Design bending moment about z-z",
+      "meaning": "The design bending moment about the z-z axis; an input, the magnitude (zero or more).",
+      "unit": "N mm",
+      "clause": "B.6.4.1, input",
+      "topics": [
+        "combined"
+      ],
+      "detail": "M_z,Ed is typed as a magnitude. With M_y,Ed equal to zero the criterion is B.22 (or B.24 for a slender section). The z-z axis is parallel to the outer depth h of the rectangular hollow section.",
+      "diagram": "bending"
+    },
+    {
+      "group": "Combined loading (B.6.4)",
+      "symbol": "n_csm",
+      "latex": "n_{csm}",
+      "name": "Axial force ratio",
+      "meaning": "The design axial force over the CSM compression resistance, N_Ed / N_csm,Rd.",
+      "unit": "-",
+      "clause": "B.6.4.1(1)",
+      "topics": [
+        "combined"
+      ],
+      "detail": "n_csm = N_Ed / N_csm,Rd, with N_csm,Rd from B.15 or B.16. At n_csm of 1 or more the axial force alone reaches the resistance and B.21 and B.22 leave no moment capacity: the check is then not satisfied, and no moment capacity is shown. N_csm,c,Rd of B.24 is taken as the same quantity as N_csm,Rd.",
+      "diagram": "bending"
+    },
+    {
+      "group": "Combined loading (B.6.4)",
+      "symbol": "a_w",
+      "latex": "a_w",
+      "name": "Web area share",
+      "meaning": "The share of the area not in the two flanges, (A − 2 b t) / A, capped at 0.5; for bending about y-y.",
+      "unit": "-",
+      "clause": "B.6.4.1(1)",
+      "topics": [
+        "combined"
+      ],
+      "detail": "a_w = (A − 2 b t) / A but not more than 0.5, with b the outer width and t the wall thickness of the rectangular hollow section (the Annex does not define them; they are read from the formula). It lowers the effect of the axial force on the moment capacity in B.21: a larger web share gives a larger M_N.",
+      "diagram": "bending"
+    },
+    {
+      "group": "Combined loading (B.6.4)",
+      "symbol": "a_f",
+      "latex": "a_f",
+      "name": "Flange area share",
+      "meaning": "The share of the area not in the two sides, (A − 2 h t) / A, capped at 0.5; for bending about z-z.",
+      "unit": "-",
+      "clause": "B.6.4.1(1)",
+      "topics": [
+        "combined"
+      ],
+      "detail": "a_f = (A − 2 h t) / A but not more than 0.5, with h the outer depth and t the wall thickness. It plays in B.22 the part a_w plays in B.21.",
+      "diagram": "bending"
+    },
+    {
+      "group": "Combined loading (B.6.4)",
+      "symbol": "M_N,csm,y,Rd",
+      "latex": "M_{N,csm,y,Rd}",
+      "name": "Moment resistance about y-y with axial force",
+      "meaning": "The CSM bending resistance about y-y reduced for the axial force (Formula B.21), never above M_csm,y,Rd.",
+      "unit": "N mm",
+      "clause": "B.6.4.1(1), Formula B.21",
+      "topics": [
+        "combined"
+      ],
+      "detail": "M_N,csm,y,Rd = M_csm,y,Rd (1 − n_csm) / (1 − 0.5 a_w), limited to M_csm,y,Rd. M_csm,y,Rd is the design bending resistance of B.6.3, so B.18 and B.6.3.3 are carried through. The cap makes it flat for n_csm up to 0.5 a_w.",
+      "diagram": "bending"
+    },
+    {
+      "group": "Combined loading (B.6.4)",
+      "symbol": "M_N,csm,z,Rd",
+      "latex": "M_{N,csm,z,Rd}",
+      "name": "Moment resistance about z-z with axial force",
+      "meaning": "The CSM bending resistance about z-z reduced for the axial force (Formula B.22), never above M_csm,z,Rd.",
+      "unit": "N mm",
+      "clause": "B.6.4.1(1), Formula B.22",
+      "topics": [
+        "combined"
+      ],
+      "detail": "M_N,csm,z,Rd = M_csm,z,Rd (1 − n_csm) / (1 − 0.5 a_f), limited to M_csm,z,Rd. M_csm,z,Rd is the design bending resistance of B.6.3 about the z-z axis.",
+      "diagram": "bending"
+    },
+    {
+      "group": "Combined loading (B.6.4)",
+      "symbol": "α_csm",
+      "latex": "\\alpha_{csm}",
+      "name": "Exponent of the biaxial criterion",
+      "meaning": "The exponent of B.23 (the same for both axes): 1.66 / (1 − 1.13 n_csm²) up to n_csm = 0.8, then 6.",
+      "unit": "-",
+      "clause": "B.6.4.1(2), Formula B.23",
+      "topics": [
+        "combined"
+      ],
+      "detail": "α_csm = 1.66 / (1 − 1.13 n_csm²) for n_csm up to 0.8 and 6 above, where the first expression reaches 6 within rounding. A larger exponent makes the interaction curve fuller, nearer a square.",
+      "diagram": "bending"
+    },
+    {
+      "group": "Combined loading (B.6.4)",
+      "symbol": "λ_p,cs vs 0.60",
+      "latex": "\\bar\\lambda_{p,cs}\\ \\text{vs}\\ 0.60",
+      "name": "Which criterion applies",
+      "meaning": "Compares λ_p,cs with 0.60: up to it B.21 to B.23 apply, above it B.24.",
+      "unit": "-",
+      "clause": "B.6.4.1(1) to (3)",
+      "topics": [
+        "combined"
+      ],
+      "detail": "The condition is read on the cross-section slenderness of the section in compression, the B.5 result behind N_csm,Rd, because B.6.4.1 names no bending slenderness. It decides between the nonlinear interaction (B.21 to B.23) and the linear one (B.24) for both axes.",
+      "diagram": "bending"
+    },
+    {
+      "group": "Combined loading (B.6.4)",
+      "symbol": "criterion (axial)",
+      "latex": "n_{csm}",
+      "name": "Axial check, no moment",
+      "meaning": "With both moments zero only the axial force is compared with N_csm,Rd (n_csm up to 1).",
+      "unit": "-",
+      "clause": "B.6.2",
+      "topics": [
+        "combined"
+      ],
+      "detail": "B.6.4 needs a moment; with none, the check reduces to n_csm up to 1, which is B.6.2 compared with N_Ed. B.6.4 is the one place the tool shows satisfied or not satisfied, and it is the Annex B criterion alone: member buckling (8.3) is outside Annex B and is not checked.",
+      "diagram": "bending"
+    },
+    {
+      "group": "Combined loading (B.6.4)",
+      "symbol": "criterion (n_csm ≥ 1)",
+      "latex": "n_{csm} \\ge 1",
+      "name": "Axial force reaches the resistance",
+      "meaning": "n_csm is 1 or more, so B.21 to B.23 leave no moment capacity: not satisfied.",
+      "unit": "-",
+      "clause": "B.6.4.1(1)",
+      "topics": [
+        "combined"
+      ],
+      "detail": "The factor (1 − n_csm) of B.21 and B.22 is zero or less, so no moment can be carried. The tool reports not satisfied with this reason and never shows a zero or negative moment capacity. B.6.4 is the one place the tool shows satisfied or not satisfied, and it is the Annex B criterion alone: member buckling (8.3) is outside Annex B and is not checked.",
+      "diagram": "bending"
+    },
+    {
+      "group": "Combined loading (B.6.4)",
+      "symbol": "criterion (B.21)",
+      "latex": "\\frac{M_{y,Ed}}{M_{N,csm,y,Rd}}",
+      "name": "Criterion B.21",
+      "meaning": "M_y,Ed over M_N,csm,y,Rd; satisfied when it does not exceed 1.",
+      "unit": "-",
+      "clause": "B.6.4.1(1), Formula B.21",
+      "topics": [
+        "combined"
+      ],
+      "detail": "The left-hand side of Formula B.21 divided by its right-hand side. A value of 1 or less is satisfied. B.6.4 is the one place the tool shows satisfied or not satisfied, and it is the Annex B criterion alone: member buckling (8.3) is outside Annex B and is not checked.",
+      "diagram": "bending"
+    },
+    {
+      "group": "Combined loading (B.6.4)",
+      "symbol": "criterion (B.22)",
+      "latex": "\\frac{M_{z,Ed}}{M_{N,csm,z,Rd}}",
+      "name": "Criterion B.22",
+      "meaning": "M_z,Ed over M_N,csm,z,Rd; satisfied when it does not exceed 1.",
+      "unit": "-",
+      "clause": "B.6.4.1(1), Formula B.22",
+      "topics": [
+        "combined"
+      ],
+      "detail": "The left-hand side of Formula B.22 divided by its right-hand side. A value of 1 or less is satisfied. B.6.4 is the one place the tool shows satisfied or not satisfied, and it is the Annex B criterion alone: member buckling (8.3) is outside Annex B and is not checked.",
+      "diagram": "bending"
+    },
+    {
+      "group": "Combined loading (B.6.4)",
+      "symbol": "criterion (B.23)",
+      "latex": "(\\ldots)^{\\alpha_{csm}} + (\\ldots)^{\\alpha_{csm}}",
+      "name": "Criterion B.23",
+      "meaning": "The sum of the two moment ratios, each to the power α_csm; satisfied when it does not exceed 1.",
+      "unit": "-",
+      "clause": "B.6.4.1(2), Formula B.23",
+      "topics": [
+        "combined"
+      ],
+      "detail": "Each moment is divided by its own M_N,csm,Rd (B.21 and B.22) and raised to α_csm; the sum is the criterion. A value of 1 or less is satisfied. B.6.4 is the one place the tool shows satisfied or not satisfied, and it is the Annex B criterion alone: member buckling (8.3) is outside Annex B and is not checked.",
+      "diagram": "bending"
+    },
+    {
+      "group": "Combined loading (B.6.4)",
+      "symbol": "criterion (B.24)",
+      "latex": "\\frac{N_{Ed}}{N_{csm,c,Rd}} + \\frac{M_{y,Ed}}{M_{csm,y,Rd}} + \\frac{M_{z,Ed}}{M_{csm,z,Rd}}",
+      "name": "Criterion B.24",
+      "meaning": "The linear sum of the axial and moment ratios for λ_p,cs above 0.60; satisfied when it does not exceed 1.",
+      "unit": "-",
+      "clause": "B.6.4.1(3), Formula B.24",
+      "topics": [
+        "combined"
+      ],
+      "detail": "The three ratios are added with no interaction exponent, using N_csm,Rd for N_csm,c,Rd and the design bending resistances M_csm,y,Rd and M_csm,z,Rd. A value of 1 or less is satisfied. B.6.4 is the one place the tool shows satisfied or not satisfied, and it is the Annex B criterion alone: member buckling (8.3) is outside Annex B and is not checked.",
+      "diagram": "bending"
     }
   ]
 }

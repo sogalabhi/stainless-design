@@ -9,3 +9,4 @@ Times are local (IST). Each clause is one commit on the branch `annex-b-complete
 | B.6.3.3 | Bending about an axis that is not one of symmetry | 2026-11-29 20:10:23 | 2026-11-29 20:23:05 | 12.7 | c796d3c | |
 | Detection | Custom-section type and symmetry (for B.6.3.3, B.6.4, Table B.2, B.2 scope) | 2026-11-29 20:26:04 | 2026-11-29 20:38:51 | 12.8 | 025d103 | |
 | Login | Shared-password login for the hosted demo (not a clause) | 2026-11-29 20:26:05 | 2026-11-29 20:31:26 | 5.4 | (this commit) | Built in a separate worktree; merged with a fix for control characters in the redirect |
+| B.6.4.1 | Combined loading, rectangular hollow sections (B.21–B.24) | 2026-11-29 20:43:35 | 2026-11-29 20:53:51 | 10.3 | (this commit) | |

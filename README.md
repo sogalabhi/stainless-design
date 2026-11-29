@@ -22,7 +22,8 @@ Internal units are always **N, mm, N/mm²**. Conversion to kN happens only when 
 | B.6.3.1(1), B.6.3.2 | Bending about an axis of symmetry, Formulas B.19 and B.20, Table B.2 (resistance only; no moment check) | done (phase 2): I-section (major, minor), rectangular and circular hollow sections, channel (major), T-section (minor); λ_LT up to 0.2 |
 | B.6.3.1(2) | Interpolation, Formula B.18, for 0.2 < λ_LT ≤ 0.4 | done: M_c,Rd of 8.2.4 is an input (needed only in this range); if M_csm,c,Rd is not greater than M_c,Rd the tool says there is no CSM resistance (use 8.2.4). λ_LT above 0.4 is refused (B.6.3.1 does not apply; use 8.2.4) |
 | B.6.3.3 | Bending about an axis that is not one of symmetry (channel minor, T-section major, angles) | done 2026-11-29 (backend; website fields not yet): ε_csm,t from a linear strain distribution, ε_csm,max, then B.19 or B.20 with W_el for the fibre that yields first. Typed inputs: depth along the bending direction, elastic neutral axis, plastic neutral axis (midway method only) and the design-axis method (midway, or equilibrium after Gere and Timoshenko, 10.7; the equilibrium route is not built for angles). B.18 applies on top |
-| B.6.4 | Combined bending and axial force, B.21 to B.29 | planned |
+| B.6.4.1 | Combined bending and axial compression, rectangular hollow sections, Formulae B.21 to B.24 (B.21 or B.22 for one axis, B.23 for biaxial bending, B.24 for λ_p,cs above 0.60) | done 2026-11-29 (backend; website not yet): `POST /api/v1/combined` runs B.5 and B.6.2 in compression and B.5 and B.6.3 about each axis with a moment, then the criterion. N_Ed (compression only), M_y,Ed and M_z,Ed are typed; n_csm of 1 or more is "not satisfied" with the reason. b, h and t come from the template, the detected custom section, or typed values. **B.6.4 is the one place where a verdict (satisfied or not satisfied) is shown, and it is the Annex B criterion alone, not member buckling (8.3).** The response also carries the points of the interaction curves |
+| B.6.4.2, B.6.4.3 | Combined loading, I-sections (B.25 to B.27) and circular hollow sections (B.28, B.29) | planned: the tool says "arrives next". Channels, T-sections and angles are outside B.6.4 (EN 1993-1-1, 8.2.9) |
 
 ### Inputs from outside Annex B (never assumed)
 
@@ -46,7 +47,9 @@ argument). The working shows such a value as "input", never as a clause.
 | λ_LT | B.6.3.1 (the gate: up to 0.2 B.19 and B.20, 0.2 to 0.4 B.18, above 0.4 not applicable) |
 | M_c,Rd | 8.2.4 (outside Annex B; needed only for 0.2 < λ_LT ≤ 0.4, B.18) |
 | k_σ of each plate role for **bending** about the chosen axis (or a typed σ_cr,cs for bending), separate from the compression ones | B.9 for the section in bending |
-| Area A | B.12, B.15, B.16 |
+| Area A | B.12, B.15, B.16, B.21, B.22 (a_w, a_f) |
+| N_Ed (compression), M_y,Ed, M_z,Ed | B.21 to B.24 (outside Annex B: the design actions) |
+| b, h, t of a rectangular hollow section, when neither a template nor a drawing gives them | B.21, B.22 |
 | "Section has holes" (tension only; B.6.2 has no holes clause) | B.12 |
 | f_y, f_u and the family (or f_ya, f_ua when cold-formed, B.3(3)) | B.4 |
 
@@ -55,8 +58,10 @@ classes from Table A.3). It exists because grade, f_y and f_u are linked fields:
 fills f_y, f_u and the family, f_y and f_u stay editable, and a combination that matches no grade is
 simply "Custom".
 
-There are no section presets (no RHS or I-section shortcuts) and no pass/fail verdict, force check
-or "classic" comparison, because those need rules from outside Annex B.
+There are no section presets (no RHS or I-section shortcuts) and no force check or "classic"
+comparison, because those need rules from outside Annex B. The one exception to "numbers only" is
+B.6.4: its criterion is defined inside Annex B, so the tool shows its value and "satisfied / not
+satisfied", labelled as the Annex B criterion alone.
 
 Also added, none of it affecting results:
 
@@ -221,6 +226,27 @@ generated from it (`python -m stainless_csm.symbols`) and a test keeps the two i
 | d_c | Distance of F_c from the neutral axis: Where the compression force acts: ∫σ y dA over the compression side divided by F_c. | mm | Gere eq. (10-8) |
 | d_t | Distance of F_t from the neutral axis: Where the tension force acts, measured from the neutral axis as a distance. | mm | Gere eq. (10-8) |
 | M_block | Moment of the drawn stress block: ∫σ y dA over the section: the moment the drawn stress block carries, equal to F_c times the lever arm z_c + z_t. | N mm | Gere eq. (10-4) |
+
+**Combined loading (B.6.4)**
+
+| Symbol | Meaning | Unit | Clause |
+|---|---|---|---|
+| N_Ed | Design axial compression force: The design compression force on the section; an input, a positive number. | N | B.6.4.1, input |
+| M_y,Ed | Design bending moment about y-y: The design bending moment about the y-y axis; an input, the magnitude (zero or more). | N mm | B.6.4.1, input |
+| M_z,Ed | Design bending moment about z-z: The design bending moment about the z-z axis; an input, the magnitude (zero or more). | N mm | B.6.4.1, input |
+| n_csm | Axial force ratio: The design axial force over the CSM compression resistance, N_Ed / N_csm,Rd. | - | B.6.4.1(1) |
+| a_w | Web area share: The share of the area not in the two flanges, (A − 2 b t) / A, capped at 0.5; for bending about y-y. | - | B.6.4.1(1) |
+| a_f | Flange area share: The share of the area not in the two sides, (A − 2 h t) / A, capped at 0.5; for bending about z-z. | - | B.6.4.1(1) |
+| M_N,csm,y,Rd | Moment resistance about y-y with axial force: The CSM bending resistance about y-y reduced for the axial force (Formula B.21), never above M_csm,y,Rd. | N mm | B.6.4.1(1), Formula B.21 |
+| M_N,csm,z,Rd | Moment resistance about z-z with axial force: The CSM bending resistance about z-z reduced for the axial force (Formula B.22), never above M_csm,z,Rd. | N mm | B.6.4.1(1), Formula B.22 |
+| α_csm | Exponent of the biaxial criterion: The exponent of B.23 (the same for both axes): 1.66 / (1 − 1.13 n_csm²) up to n_csm = 0.8, then 6. | - | B.6.4.1(2), Formula B.23 |
+| λ_p,cs vs 0.60 | Which criterion applies: Compares λ_p,cs with 0.60: up to it B.21 to B.23 apply, above it B.24. | - | B.6.4.1(1) to (3) |
+| criterion (axial) | Axial check, no moment: With both moments zero only the axial force is compared with N_csm,Rd (n_csm up to 1). | - | B.6.2 |
+| criterion (n_csm ≥ 1) | Axial force reaches the resistance: n_csm is 1 or more, so B.21 to B.23 leave no moment capacity: not satisfied. | - | B.6.4.1(1) |
+| criterion (B.21) | Criterion B.21: M_y,Ed over M_N,csm,y,Rd; satisfied when it does not exceed 1. | - | B.6.4.1(1), Formula B.21 |
+| criterion (B.22) | Criterion B.22: M_z,Ed over M_N,csm,z,Rd; satisfied when it does not exceed 1. | - | B.6.4.1(1), Formula B.22 |
+| criterion (B.23) | Criterion B.23: The sum of the two moment ratios, each to the power α_csm; satisfied when it does not exceed 1. | - | B.6.4.1(2), Formula B.23 |
+| criterion (B.24) | Criterion B.24: The linear sum of the axial and moment ratios for λ_p,cs above 0.60; satisfied when it does not exceed 1. | - | B.6.4.1(3), Formula B.24 |
 
 <!-- symbols:end -->
 
