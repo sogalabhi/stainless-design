@@ -13,10 +13,11 @@ from dataclasses import dataclass
 from enum import Enum
 
 from stainless_csm.core import units
+from stainless_csm.core.decision import DecisionStep
 from stainless_csm.core.errors import InvalidMaterialError
 from stainless_csm.core.latex import tex
 from stainless_csm.core.trace import CalcStep, CalcTrace, Source, code
-from stainless_csm.csm.deformation_capacity import DeformationResult
+from stainless_csm.csm.deformation_capacity import DeformationResult, decision_step
 from stainless_csm.csm.stage import StageFrames, compression_frames
 from stainless_csm.material_models.csm_bilinear import CSMBilinearModel
 
@@ -63,6 +64,7 @@ class CompressionResult:
     frames: StageFrames  # the section loaded from zero strain to ε_csm (the Section Stage slider)
     notes: tuple[str, ...]
     trace: CalcTrace
+    decision_path: tuple[DecisionStep, ...] = ()
 
 
 def formula_for(strain_ratio: float) -> CompressionFormula:
@@ -234,6 +236,21 @@ class CSMCompression:
                 "not used: it is defined only from ε_csm/ε_y = 1.0.",
             )
         yield_resistance = data.area * fy / data.gamma_m0
+        decision_path = (
+            decision_step(data.deformation),
+            DecisionStep(
+                f"Does the section yield before it buckles? ε_csm/ε_y = {ratio:.3g}",
+                (
+                    "No (below 1): it buckles first, so the resistance is the strain ratio times "
+                    "the yield resistance and there is no gain from strain hardening"
+                    if b15
+                    else "Yes (1 or more): it reaches yield, so strain hardening counts and the "
+                    "resistance is above the yield resistance"
+                ),
+                f"B.6.2(1), {formula.value}",
+                code("B.6.2(1), Formulae (B.15) and (B.16)"),
+            ),
+        )
         return CompressionResult(
             strain_ratio=ratio,
             formula=formula,
@@ -244,4 +261,5 @@ class CSMCompression:
             frames=compression_frames(model, ratio),
             notes=tuple(notes),
             trace=trace,
+            decision_path=decision_path,
         )

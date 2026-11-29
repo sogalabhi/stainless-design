@@ -2,13 +2,20 @@
 engine. No UI framework is imported here."""
 
 import math
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from enum import Enum
 
 from stainless_csm.core import units
+from stainless_csm.core.decision import DecisionStep, prefixed
 from stainless_csm.core.enums import SectionType, StainlessFamily
-from stainless_csm.core.errors import InvalidSectionError
+from stainless_csm.core.errors import (
+    CSMError,
+    InvalidSectionError,
+    MissingInputError,
+    NotApplicableError,
+    NotBuiltYetError,
+)
 from stainless_csm.core.trace import CalcStep, CalcTrace, Source, SourceKind, user_input
 from stainless_csm.csm.bending import CLAUSES as BENDING_CLAUSES
 from stainless_csm.csm.bending import (
@@ -36,6 +43,17 @@ from stainless_csm.csm.deformation_capacity import (
     DeformationResult,
     SectionFamily,
     raw_ratio,
+)
+from stainless_csm.csm.scope import (
+    ENHANCED_NOTE,
+    MemberType,
+    ScopeCheck,
+    ScopeReport,
+    ScopeStatus,
+    check_cross_section,
+    check_lateral_torsional,
+    check_member,
+    check_section_type,
 )
 from stainless_csm.csm.slenderness import (
     PlateElement,
@@ -230,7 +248,7 @@ class DeformationOutcome:
 def _require(kind: GeometryKind, **values: float | None) -> dict[str, float]:
     missing = [name for name, value in values.items() if value is None]
     if missing:
-        raise InvalidSectionError(f"{kind.value}: please give {', '.join(missing)}.")
+        raise MissingInputError(f"{kind.value}: please give {', '.join(missing)}.", tuple(missing))
     return {name: float(value) for name, value in values.items() if value is not None}
 
 
@@ -243,7 +261,7 @@ def build_template(geometry: GeometryForm, for_plates: bool = True) -> Template:
     kind = GeometryKind.TEMPLATE
     shape = geometry.shape
     if shape is None:
-        raise InvalidSectionError(f"{kind.value}: please give the section type.")
+        raise MissingInputError(f"{kind.value}: please give the section type.", ("section type",))
     if shape is SectionType.CHS:
         v = _require(kind, d=geometry.d, t=geometry.t)
         return CHS(v["d"], v["t"])
@@ -255,7 +273,9 @@ def build_template(geometry: GeometryForm, for_plates: bool = True) -> Template:
         return RHS(v["h"], v["b"], v["t"], geometry.r_o)
     fabrication = geometry.fabrication
     if fabrication is None:
-        raise InvalidSectionError(f"{kind.value}: please give the fabrication (rolled or welded).")
+        raise MissingInputError(
+            f"{kind.value}: please give the fabrication (rolled or welded).", ("fabrication",)
+        )
     corner = {"r": geometry.r} if fabrication is Fabrication.ROLLED else {"s": geometry.s}
     v = _require(kind, h=geometry.h, b=geometry.b, tw=geometry.tw, tf=geometry.tf, **corner)
     r, s = v.get("r"), v.get("s")
@@ -315,7 +335,9 @@ def build_slenderness(
         return SectionFamily.FLAT_PLATES, plates_slenderness(elements, material, nu)
     v = _require(kind, sigma_cr_cs=geometry.sigma_cr_cs)
     if geometry.family is None:
-        raise InvalidSectionError(f"{kind.value}: please give the section family.")
+        raise MissingInputError(
+            f"{kind.value}: please give the section family.", ("section family",)
+        )
     return geometry.family, direct_slenderness(v["sigma_cr_cs"], material)
 
 
@@ -801,11 +823,12 @@ def _require_neutral_axis(
         if custom is None or custom.symmetry_source != _DETECTED:
             raise
         assert custom.detected is not None
-        raise InvalidSectionError(
+        raise MissingInputError(
             f"Your nodes and links draw {_article(custom.detected.description)} that is not "
             f"symmetric about the {form.axis.value if form.axis else ''} axis, so B.6.3.3 "
             f"applies. {error} If the drawing is wrong or you want B.6.3.2, set the section as "
-            "symmetric about the axis."
+            "symmetric about the axis.",
+            getattr(error, "missing", ()),
         ) from error
 
 
@@ -875,6 +898,19 @@ class CombinedOutcome:
     custom: CustomSectionCheck | None = None
     bending: BendingOutcome | None = None  # circular hollow section: the one bending run
 
+    @property
+    def decision_path(self) -> tuple[DecisionStep, ...]:
+        """The questions of the compression run, of each bending run, then of B.6.4 itself."""
+        path = prefixed(self.compression.result.decision_path, "In compression")
+        for tag, run in (
+            ("About y-y", self.bending_y),
+            ("About z-z", self.bending_z),
+            ("In bending", self.bending),
+        ):
+            if run is not None:
+                path += prefixed(run.result.decision_path, tag)
+        return path + self.result.decision_path
+
 
 def _rhs_dimensions(
     form: CombinedForm,
@@ -912,9 +948,10 @@ def _rhs_dimensions(
             used[name] = float(value)
     missing = [name for name in ("b", "h", "t") if name not in used]
     if missing:
-        raise InvalidSectionError(
+        raise MissingInputError(
             "B.6.4.1 needs the outer width b, outer depth h and wall thickness t of the "
-            f"rectangular hollow section: please give {', '.join(missing)}."
+            f"rectangular hollow section: please give {', '.join(missing)}.",
+            tuple(missing),
         )
     if any(value is not None for value in typed.values()):
         source = "typed by you" if not found else f"{source}, with typed values where given"
@@ -973,9 +1010,10 @@ def _i_dimensions(
     missing = [name for name in ("b", "t_f") if name not in used]
     if missing:
         hint = " ".join(n for n in notes if "type the b" in n)
-        raise InvalidSectionError(
+        raise MissingInputError(
             "B.6.4.2 needs the flange width b and the flange thickness t_f of the I-section: "
-            f"please give {', '.join(missing)}." + (f" {hint}" if hint else "")
+            f"please give {', '.join(missing)}." + (f" {hint}" if hint else ""),
+            tuple(missing),
         )
     if any(value is not None for value in typed.values()):
         source = "typed by you" if not found else f"{source}, with typed values where given"
@@ -999,9 +1037,10 @@ def run_combined(model: CSMBilinearModel, form: CombinedForm) -> CombinedOutcome
     if form.section_type is SectionType.CHS:
         return _run_combined_chs(model, form)
     if form.m_y_ed is None or form.m_z_ed is None or form.m_ed is not None:
-        raise InvalidSectionError(
+        raise MissingInputError(
             "Please give the design moments m_y_ed and m_z_ed (zero for none); the single moment "
-            "m_ed is for a circular hollow section only."
+            "m_ed is for a circular hollow section only.",
+            ("M_y,Ed", "M_z,Ed"),
         )
     check_actions(form.n_ed, form.m_y_ed, form.m_z_ed)
     is_i = form.section_type is SectionType.I_SECTION
@@ -1028,9 +1067,10 @@ def run_combined(model: CSMBilinearModel, form: CombinedForm) -> CombinedOutcome
         if moment <= 0:
             continue
         if axis_form is None:
-            raise InvalidSectionError(
+            raise MissingInputError(
                 f"M_{name},Ed is not zero: please give the bending inputs about {name}-{name} "
-                "(k_σ for that bending pattern, W_el, W_pl, λ_LT)."
+                "(k_σ for that bending pattern, W_el, W_pl, λ_LT).",
+                (f"bending inputs about {name}-{name}",),
             )
         runs[name] = run_bending(
             model,
@@ -1091,9 +1131,10 @@ def _run_combined_chs(model: CSMBilinearModel, form: CombinedForm) -> CombinedOu
     """B.6.4.3: B.5 and B.6.2 in compression, B.5 and B.6.3 for the tube in bending (any axis),
     then B.28 or B.29."""
     if form.m_ed is None and (form.m_y_ed is None or form.m_z_ed is None):
-        raise InvalidSectionError(
+        raise MissingInputError(
             "A circular hollow section needs the design moment: give m_ed, or both m_y_ed and "
-            "m_z_ed (their resultant is used)."
+            "m_z_ed (their resultant is used).",
+            ("M_Ed",),
         )
     if form.m_ed is not None and (form.m_y_ed is not None or form.m_z_ed is not None):
         raise InvalidSectionError(
@@ -1117,8 +1158,9 @@ def _run_combined_chs(model: CSMBilinearModel, form: CombinedForm) -> CombinedOu
     run = None
     if m_ed > 0:
         if form.bending is None:
-            raise InvalidSectionError(
-                "M_Ed is not zero: please give the bending inputs (W_el, W_pl, λ_LT) of the tube."
+            raise MissingInputError(
+                "M_Ed is not zero: please give the bending inputs (W_el, W_pl, λ_LT) of the tube.",
+                ("bending inputs of the tube",),
             )
         run = run_bending(
             model,
@@ -1359,4 +1401,358 @@ def run_comparison(
     points = tuple(_point(model, form, factor) for factor in grid)
     return Comparison(
         family, limits.switch, limits.upper, points, tuple(references), yours.capacity
+    )
+
+
+# --- B.1 to B.3: the summary of every CSM resistance, with the scope checks --------------------
+
+
+class CaseStatus(Enum):
+    COMPUTED = "computed"
+    NOT_APPLICABLE = "not applicable"
+    WAITING = "waiting for inputs"
+    INVALID = "invalid inputs"
+
+
+@dataclass(frozen=True)
+class NamedResistance:
+    """A CSM resistance under the name B.3(1) gives it: `replaces` (the 8.2 resistance) is
+    taken as `equals` (the Annex B resistance)."""
+
+    replaces: str  # "N_t,Rd", "N_c,Rd" or "M_c,Rd"
+    equals: str  # "N_csm,t,Rd", "N_csm,c,Rd", "M_csm,c,Rd" or "M_csm,int,Rd"
+    formula: str  # the B.3 formula, e.g. "B.1"
+    clause: str  # where Annex B gives it, e.g. "B.6.1"
+    value: float  # N or N mm
+    unit: str  # "N" or "N mm"
+
+
+@dataclass(frozen=True)
+class CombinedVerdict:
+    """B.3(2): the B.6.4 criterion used in place of EN 1993-1-1:2022, 8.2.9."""
+
+    formula: str  # e.g. "B.21"
+    criterion: float | None
+    satisfied: bool
+    reason: str | None
+    clause: str  # "B.6.4.1", "B.6.4.2" or "B.6.4.3"
+
+
+@dataclass(frozen=True)
+class SummaryCase:
+    key: str  # "tension", "compression", "bending-major", "bending-minor", "bending", "combined"
+    label: str
+    status: CaseStatus
+    reason: str | None = None  # not applicable or invalid: why
+    missing: tuple[str, ...] = ()  # waiting: what to give
+    resistances: tuple[NamedResistance, ...] = ()
+    verdict: CombinedVerdict | None = None
+    decision_path: tuple[DecisionStep, ...] = ()
+    notes: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class SummaryForm:
+    """Everything the user has entered. A load case left out (or with a gap) is reported as
+    waiting for inputs; nothing is defaulted. `bending` holds one form per axis."""
+
+    material: MaterialForm
+    tension: TensionForm | None = None
+    compression: CompressionForm | None = None
+    bending: tuple[BendingForm, ...] = ()
+    combined: CombinedForm | None = (
+        None  # the design actions N_Ed, M_y,Ed, M_z,Ed are in it (B.6.4)
+    )
+    # λ̄ of each buckling axis from member design (outside Annex B), and the Table 8.3 member type
+    member_type: MemberType | None = None
+    member_lambda_major: float | None = None
+    member_lambda_minor: float | None = None
+
+
+@dataclass(frozen=True)
+class SummaryOutcome:
+    cases: tuple[SummaryCase, ...]
+    scope: ScopeReport
+    trace: CalcTrace  # the working of the scope checks that compare two numbers
+    notes: tuple[str, ...]
+
+
+_WAITING: dict[str, tuple[str, tuple[str, ...]]] = {
+    "tension": ("Tension", ("area A", "γM0")),
+    "compression": (
+        "Compression",
+        ("section geometry for B.5 (k_σ of compression)", "Ω", "ν", "area A", "γM0"),
+    ),
+    "bending": (
+        "Bending",
+        (
+            "section type",
+            "axis of bending",
+            "section geometry for B.5 (k_σ of bending)",
+            "Ω",
+            "W_el",
+            "W_pl",
+            "γM0",
+            "λ_LT",
+        ),
+    ),
+    "combined": (
+        "Combined bending and compression",
+        ("section type", "N_Ed and the design moments", "the compression and bending inputs"),
+    ),
+}
+
+
+def _waiting(key: str) -> SummaryCase:
+    label, missing = _WAITING[key.split("-")[0]]
+    return SummaryCase(key, label, CaseStatus.WAITING, missing=missing)
+
+
+def _attempt(key: str, label: str, run: Callable[[], SummaryCase]) -> SummaryCase:
+    """One load case: its result, or why it has none (waiting, not applicable, invalid)."""
+    try:
+        return run()
+    except MissingInputError as error:
+        missing = error.missing or (str(error),)
+        return SummaryCase(key, label, CaseStatus.WAITING, str(error), missing=missing)
+    except (NotApplicableError, NotBuiltYetError) as error:
+        return SummaryCase(key, label, CaseStatus.NOT_APPLICABLE, str(error))
+    except CSMError as error:
+        return SummaryCase(key, label, CaseStatus.INVALID, str(error))
+
+
+def _section_scope(
+    case: str,
+    section_type: SectionType | None,
+    geometry: GeometryForm,
+    nodes: tuple[CustomNode, ...],
+    links: tuple[CustomLink, ...],
+) -> ScopeCheck:
+    chosen = section_type
+    if chosen is None and geometry.kind is GeometryKind.TEMPLATE:
+        chosen = geometry.shape
+    drawn = bool(links) and geometry.kind is not GeometryKind.TEMPLATE
+    detected = _detect_for_check(nodes, links)[0] if drawn else None
+    return check_section_type(chosen, detected, drawn, case)
+
+
+def _slenderness_scope(model: CSMBilinearModel, form: DeformationForm, case: str) -> ScopeCheck:
+    """The B.5 limit, from a B.5 run of its own, so it is reported even where the resistance
+    itself is refused for the slenderness."""
+    try:
+        deformation = run_deformation_capacity(model, form).capacity
+    except CSMError as error:
+        return check_cross_section(None, case, f"Not checked: {error}")
+    return check_cross_section(deformation, case)
+
+
+def _bending_label(form: BendingForm) -> tuple[str, str]:
+    if form.axis is None:
+        return "bending", "Bending"
+    return f"bending-{form.axis.value}", f"Bending, {form.axis.value} axis"
+
+
+def _b3_resistances(
+    outcome_result: TensionResult | CompressionResult | BendingResult,
+) -> tuple[NamedResistance, ...]:
+    if isinstance(outcome_result, TensionResult):
+        return (
+            NamedResistance("N_t,Rd", "N_csm,t,Rd", "B.1", "B.6.1", outcome_result.resistance, "N"),
+        )
+    if isinstance(outcome_result, CompressionResult):
+        return (
+            NamedResistance("N_c,Rd", "N_csm,c,Rd", "B.2", "B.6.2", outcome_result.resistance, "N"),
+        )
+    rows = [
+        NamedResistance("M_c,Rd", "M_csm,c,Rd", "B.3", "B.6.3.2", outcome_result.resistance, "N mm")
+    ]
+    if outcome_result.interpolated_resistance is not None:
+        rows.append(
+            NamedResistance(
+                "M_c,Rd for 0.2 < λ_LT ≤ 0.4",
+                "M_csm,int,Rd",
+                "B.3",
+                "B.6.3.1(2), B.18",
+                outcome_result.interpolated_resistance,
+                "N mm",
+            )
+        )
+    return tuple(rows)
+
+
+def run_summary(model: CSMBilinearModel, form: SummaryForm) -> SummaryOutcome:
+    """B.1 to B.3: run every load case whose inputs are complete, name each CSM resistance as
+    B.3(1) replaces it, give the B.6.4 criterion as B.3(2) allows, and check the scope of B.2.
+
+    A load case is computed, not applicable (with the reason), waiting for inputs (which ones) or
+    invalid (with the message); none of these stops the others. Member slenderness is checked only
+    from the λ̄ you give (member design is outside Annex B), and nothing is defaulted.
+    """
+    cases: list[SummaryCase] = []
+    checks: list[ScopeCheck] = []
+
+    if form.tension is None:
+        cases.append(_waiting("tension"))
+    else:
+        tension = form.tension
+
+        def run_tension_case() -> SummaryCase:
+            result = run_tension(model, tension)
+            return SummaryCase(
+                "tension",
+                "Tension",
+                CaseStatus.COMPUTED,
+                resistances=_b3_resistances(result),
+                decision_path=result.decision_path,
+                notes=result.notes,
+            )
+
+        cases.append(_attempt("tension", "Tension", run_tension_case))
+        if tension.section_type is not None:
+            checks.append(check_section_type(tension.section_type, None, False, "tension"))
+        checks.append(
+            ScopeCheck(
+                "Cross-section slenderness is within the B.5 limit",
+                ScopeStatus.NOT_CHECKED,
+                "Tension needs only the area, so the section slenderness was not calculated. "
+                "Give the compression inputs for it.",
+                "B.2(1), B.5.1",
+                "tension",
+            )
+        )
+
+    if form.compression is None:
+        cases.append(_waiting("compression"))
+    else:
+        compression = form.compression
+
+        def run_compression_case() -> SummaryCase:
+            outcome = run_compression(model, compression)
+            return SummaryCase(
+                "compression",
+                "Compression",
+                CaseStatus.COMPUTED,
+                resistances=_b3_resistances(outcome.result),
+                decision_path=outcome.result.decision_path,
+                notes=outcome.result.notes,
+            )
+
+        cases.append(_attempt("compression", "Compression", run_compression_case))
+        checks.append(
+            _section_scope(
+                "compression",
+                None,
+                compression.deformation.geometry,
+                compression.custom_nodes,
+                compression.custom_links,
+            )
+        )
+        checks.append(_slenderness_scope(model, compression.deformation, "compression"))
+
+    if not form.bending:
+        cases.append(_waiting("bending"))
+    for bending in form.bending:
+        key, label = _bending_label(bending)
+
+        def run_bending_case(
+            bending: BendingForm = bending, key: str = key, label: str = label
+        ) -> SummaryCase:
+            outcome = run_bending(model, bending)
+            result = outcome.result
+            path = result.decision_path
+            if outcome.custom is not None and outcome.custom.symmetry_source is not None:
+                path = _with_symmetry_source(path, outcome.custom.symmetry_source)
+            return SummaryCase(
+                key,
+                label,
+                CaseStatus.COMPUTED,
+                resistances=_b3_resistances(result),
+                decision_path=path,
+                notes=result.notes,
+            )
+
+        cases.append(_attempt(key, label, run_bending_case))
+        checks.append(
+            _section_scope(
+                key, bending.section_type, bending.deformation.geometry,
+                bending.custom_nodes, bending.custom_links,
+            )
+        )  # fmt: skip
+        checks.append(_slenderness_scope(model, bending.deformation, key))
+        checks.append(check_lateral_torsional(bending.lambda_lt, key))
+
+    if form.combined is None:
+        cases.append(_waiting("combined"))
+    else:
+        combined = form.combined
+
+        def run_combined_case() -> SummaryCase:
+            outcome = run_combined(model, combined)
+            result = outcome.result
+            return SummaryCase(
+                "combined",
+                "Combined bending and compression",
+                CaseStatus.COMPUTED,
+                verdict=CombinedVerdict(
+                    result.formula.value,
+                    result.criterion,
+                    result.satisfied,
+                    result.reason,
+                    _combined_clause(combined.section_type),
+                ),
+                decision_path=outcome.decision_path,
+                notes=result.notes,
+            )
+
+        cases.append(_attempt("combined", "Combined bending and compression", run_combined_case))
+        checks.append(
+            _section_scope(
+                "combined", combined.section_type, combined.compression.geometry,
+                combined.custom_nodes, combined.custom_links,
+            )
+        )  # fmt: skip
+        checks.append(_slenderness_scope(model, combined.compression, "combined"))
+        axes = (
+            (combined.bending_y, combined.m_y_ed),
+            (combined.bending_z, combined.m_z_ed),
+            (combined.bending, 1.0 if combined.m_ed is None else combined.m_ed),
+        )
+        for axis_form, moment in axes:
+            if axis_form is not None and (moment or 0) > 0:
+                checks.append(check_lateral_torsional(axis_form.lambda_lt, "combined"))
+
+    checks += check_member(
+        form.member_type,
+        model.material.family,
+        form.member_lambda_major,
+        form.member_lambda_minor,
+    )
+    notes = [ENHANCED_NOTE] if form.material.enhanced else []
+    trace = CalcTrace()
+    seen: dict[str, int] = {}
+    for check in checks:
+        if check.step is not None:  # one symbol per step: the case (and a count) tells them apart
+            tag = check.case or "member"
+            seen[check.step.symbol + tag] = seen.get(check.step.symbol + tag, 0) + 1
+            count = seen[check.step.symbol + tag]
+            suffix = f" [{tag}]" if count == 1 else f" [{tag} {count}]"
+            trace.add(replace(check.step, symbol=check.step.symbol + suffix))
+    return SummaryOutcome(tuple(cases), ScopeReport(tuple(checks), tuple(notes)), trace, ())
+
+
+def _combined_clause(section_type: SectionType) -> str:
+    return {
+        SectionType.RHS: "B.6.4.1",
+        SectionType.I_SECTION: "B.6.4.2",
+        SectionType.CHS: "B.6.4.3",
+    }[section_type]
+
+
+def _with_symmetry_source(path: tuple[DecisionStep, ...], source: str) -> tuple[DecisionStep, ...]:
+    """Say where the symmetry answer came from (the drawing, or the user), on the symmetry step."""
+    return tuple(
+        replace(step, answer=f"{step.answer} [{source}]")
+        if step.question.startswith("Is the bending axis")
+        else step
+        for step in path
     )

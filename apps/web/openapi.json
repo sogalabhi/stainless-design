@@ -382,6 +382,68 @@
         }
       }
     },
+    "/api/v1/member-types": {
+      "get": {
+        "summary": "Member Types",
+        "description": "Table 8.3: the member types and their limit slenderness lambda_0 (B.2 member limits).",
+        "operationId": "member_types_api_v1_member_types_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MemberTypeOut"
+                  },
+                  "type": "array",
+                  "title": "Response Member Types Api V1 Member Types Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/summary": {
+      "post": {
+        "summary": "Summary",
+        "description": "B.1 to B.3: every load case whose inputs are complete, each CSM resistance under the name\nB.3(1) gives it, the B.6.4 criterion as B.3(2) allows, the scope checks of B.2 and the decision\npath of each case. A case with gaps is \"waiting for inputs\"; a refused case is \"not\napplicable\" with the reason; neither stops the others.",
+        "operationId": "summary_api_v1_summary_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SummaryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SummaryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/section-properties": {
       "post": {
         "summary": "Section Properties",
@@ -511,61 +573,8 @@
         "title": "BendingAxisKey",
         "description": "The axis of bending (Table B.2): y-y is the major axis, z-z the minor axis."
       },
-      "BendingFormulaKey": {
-        "type": "string",
-        "enum": [
-          "b19",
-          "b20"
-        ],
-        "title": "BendingFormulaKey",
-        "description": "Which formula of B.6.3.2 gave the resistance (stable machine key)."
-      },
-      "BendingParameterRowOut": {
+      "BendingCase": {
         "properties": {
-          "section": {
-            "type": "string",
-            "title": "Section"
-          },
-          "section_type": {
-            "$ref": "#/components/schemas/SectionType"
-          },
-          "axis": {
-            "type": "string",
-            "title": "Axis",
-            "description": "major, minor or any"
-          },
-          "aspect_ratio": {
-            "type": "string",
-            "title": "Aspect Ratio",
-            "description": "As printed: Any, h/b < 2, -"
-          },
-          "alpha": {
-            "type": "number",
-            "title": "Alpha"
-          },
-          "selected": {
-            "type": "boolean",
-            "title": "Selected",
-            "description": "The row that gave alpha for this section and axis"
-          }
-        },
-        "type": "object",
-        "required": [
-          "section",
-          "section_type",
-          "axis",
-          "aspect_ratio",
-          "alpha",
-          "selected"
-        ],
-        "title": "BendingParameterRowOut",
-        "description": "One printed row of Table B.2."
-      },
-      "BendingRequest": {
-        "properties": {
-          "material": {
-            "$ref": "#/components/schemas/MaterialInput"
-          },
           "section_type": {
             "$ref": "#/components/schemas/SectionType"
           },
@@ -675,7 +684,6 @@
         },
         "type": "object",
         "required": [
-          "material",
           "section_type",
           "geometry",
           "omega",
@@ -684,8 +692,183 @@
           "gamma_m0",
           "lambda_lt"
         ],
-        "title": "BendingRequest",
+        "title": "BendingCase",
         "description": "The section in bending (B.6.3.1(1), B.6.3.2): every value outside Annex B is an input.\n\nIn `geometry`, `k_sigma`, `plates[].k_sigma` and `sigma_cr_cs` are the values for the\n*bending* stress pattern about the chosen axis, not those of compression (EN 1993-1-5, 6.4.1)."
+      },
+      "BendingFormulaKey": {
+        "type": "string",
+        "enum": [
+          "b19",
+          "b20"
+        ],
+        "title": "BendingFormulaKey",
+        "description": "Which formula of B.6.3.2 gave the resistance (stable machine key)."
+      },
+      "BendingParameterRowOut": {
+        "properties": {
+          "section": {
+            "type": "string",
+            "title": "Section"
+          },
+          "section_type": {
+            "$ref": "#/components/schemas/SectionType"
+          },
+          "axis": {
+            "type": "string",
+            "title": "Axis",
+            "description": "major, minor or any"
+          },
+          "aspect_ratio": {
+            "type": "string",
+            "title": "Aspect Ratio",
+            "description": "As printed: Any, h/b < 2, -"
+          },
+          "alpha": {
+            "type": "number",
+            "title": "Alpha"
+          },
+          "selected": {
+            "type": "boolean",
+            "title": "Selected",
+            "description": "The row that gave alpha for this section and axis"
+          }
+        },
+        "type": "object",
+        "required": [
+          "section",
+          "section_type",
+          "axis",
+          "aspect_ratio",
+          "alpha",
+          "selected"
+        ],
+        "title": "BendingParameterRowOut",
+        "description": "One printed row of Table B.2."
+      },
+      "BendingRequest": {
+        "properties": {
+          "section_type": {
+            "$ref": "#/components/schemas/SectionType"
+          },
+          "axis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BendingAxisKey"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Axis of bending; may be left out for a circular hollow section only"
+          },
+          "geometry": {
+            "$ref": "#/components/schemas/GeometryInput"
+          },
+          "omega": {
+            "type": "number",
+            "title": "Omega",
+            "description": "Parameter Omega, an input"
+          },
+          "poisson_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poisson Ratio",
+            "description": "Poisson ratio nu, an input; not needed with sigma_cr"
+          },
+          "w_el": {
+            "type": "number",
+            "title": "W El",
+            "description": "Elastic section modulus W_el about the axis [mm3], an input"
+          },
+          "w_pl": {
+            "type": "number",
+            "title": "W Pl",
+            "description": "Plastic section modulus W_pl about the axis [mm3], an input"
+          },
+          "gamma_m0": {
+            "type": "number",
+            "title": "Gamma M0",
+            "description": "Partial factor gamma_M0, an input"
+          },
+          "lambda_lt": {
+            "type": "number",
+            "title": "Lambda Lt",
+            "description": "Relative slenderness for lateral-torsional buckling"
+          },
+          "m_c_rd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "M C Rd",
+            "description": "M_c,Rd from 8.2.4 [N mm], an input, needed only for 0.2 < lambda_LT <= 0.4 (Formula B.18)"
+          },
+          "neutral_axis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NeutralAxisRequest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "B.6.3.3: required for a shape about an axis that is not one of symmetry (channel minor axis, T-section major axis, angles); w_el is then the modulus relative to the fibre that yields first. Ignored for bending about an axis of symmetry"
+          },
+          "symmetric_about_axis": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symmetric About Axis",
+            "description": "Overrides the section-type rule: omitted keeps it; false sends the section through B.6.3.3 (e.g. an I-section with unequal flanges); true through B.6.3.2"
+          },
+          "custom_section": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomPropertiesRequest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The nodes and links of a custom section. Only draws the stress through the depth and the forces of the stress block (the neutral axis from equilibrium); the resistance does not use it, except for the equilibrium method of B.6.3.3(3)"
+          },
+          "hogging": {
+            "type": "boolean",
+            "title": "Hogging",
+            "description": "Compression at the bottom edge of the drawing (hogging): the section is turned over, which matters for a section that is not symmetric about the axis",
+            "default": false
+          },
+          "material": {
+            "$ref": "#/components/schemas/MaterialInput"
+          }
+        },
+        "type": "object",
+        "required": [
+          "section_type",
+          "geometry",
+          "omega",
+          "w_el",
+          "w_pl",
+          "gamma_m0",
+          "lambda_lt",
+          "material"
+        ],
+        "title": "BendingRequest"
       },
       "BendingResponse": {
         "properties": {
@@ -815,6 +998,14 @@
             "type": "array",
             "title": "Trace"
           },
+          "decision_path": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionStepOut"
+            },
+            "type": "array",
+            "title": "Decision Path",
+            "description": "Which rule applies and why: the questions the engine asked, in order"
+          },
           "detected_section": {
             "anyOf": [
               {
@@ -899,6 +1090,7 @@
           "frames",
           "notes",
           "trace",
+          "decision_path",
           "moment_figure",
           "blocks_figure"
         ],
@@ -911,6 +1103,16 @@
           "material_ductility"
         ],
         "title": "CapSourceKey"
+      },
+      "CaseStatusKey": {
+        "type": "string",
+        "enum": [
+          "computed",
+          "not_applicable",
+          "waiting",
+          "invalid"
+        ],
+        "title": "CaseStatusKey"
       },
       "CoefficientsOut": {
         "properties": {
@@ -987,63 +1189,8 @@
         "title": "CombinedAxisRequest",
         "description": "The bending resistance about one axis, needed where that axis has a moment. `geometry` has\nthe k_sigma (or sigma_cr_cs) of the *bending* pattern about this axis (EN 1993-1-5, 6.4.1)."
       },
-      "CombinedComponentOut": {
+      "CombinedCase": {
         "properties": {
-          "slenderness": {
-            "$ref": "#/components/schemas/SlendernessOut"
-          },
-          "strain_limit": {
-            "$ref": "#/components/schemas/StrainLimitOut"
-          },
-          "strain_ratio": {
-            "type": "number",
-            "title": "Strain Ratio",
-            "description": "eps_csm / eps_y, from B.5.1"
-          },
-          "formula_label": {
-            "type": "string",
-            "title": "Formula Label",
-            "description": "B.15 or B.16 (compression); B.19 or B.20 (bending)"
-          },
-          "resistance": {
-            "type": "number",
-            "title": "Resistance",
-            "description": "N_csm,Rd [N] (compression), or the design bending resistance M_csm,Rd [N mm]: M_csm,int,Rd where B.18 applies, else M_csm,c,Rd"
-          }
-        },
-        "type": "object",
-        "required": [
-          "slenderness",
-          "strain_limit",
-          "strain_ratio",
-          "formula_label",
-          "resistance"
-        ],
-        "title": "CombinedComponentOut",
-        "description": "What B.5 and B.6.2 or B.6.3 gave for one component (compression, or one bending axis)."
-      },
-      "CombinedFormulaKey": {
-        "type": "string",
-        "enum": [
-          "axial",
-          "b21",
-          "b22",
-          "b23",
-          "b24",
-          "b25",
-          "b26",
-          "b27",
-          "b28",
-          "b29"
-        ],
-        "title": "CombinedFormulaKey",
-        "description": "Which criterion of B.6.4.1 was checked (stable machine key)."
-      },
-      "CombinedRequest": {
-        "properties": {
-          "material": {
-            "$ref": "#/components/schemas/MaterialInput"
-          },
           "section_type": {
             "$ref": "#/components/schemas/SectionType",
             "description": "The rectangular hollow section (B.6.4.1), the I-section (B.6.4.2) and the circular hollow section (B.6.4.3) are built; the others are outside B.6.4"
@@ -1224,7 +1371,6 @@
         },
         "type": "object",
         "required": [
-          "material",
           "section_type",
           "geometry",
           "omega",
@@ -1232,8 +1378,255 @@
           "gamma_m0",
           "n_ed"
         ],
-        "title": "CombinedRequest",
+        "title": "CombinedCase",
         "description": "B.6.4.1 (rectangular hollow section), B.6.4.2 (I-section) or B.6.4.3 (circular hollow\nsection) under N_Ed (compression) and bending.\n\n`geometry` carries the k_sigma (or sigma_cr_cs) of the section in compression. Give\n`bending_y` where m_y_ed is not zero and `bending_z` where m_z_ed is not zero. For a\nrectangular hollow section y-y is parallel to the outer width b and z-z to the outer depth h;\nfor an I-section y-y is the major axis and z-z the minor axis. Every value outside Annex B is\nan input.\n\nA circular hollow section has no preferred axis: give `m_ed` (the single moment of B.6.4.3) or\nthe pair `m_y_ed` and `m_z_ed` (combined as their resultant, which follows from the rotational\nsymmetry of the tube and is not printed in Annex B), never both, and the one `bending` input\n(not bending_y or bending_z). For every other section `m_y_ed` and `m_z_ed` are required."
+      },
+      "CombinedComponentOut": {
+        "properties": {
+          "slenderness": {
+            "$ref": "#/components/schemas/SlendernessOut"
+          },
+          "strain_limit": {
+            "$ref": "#/components/schemas/StrainLimitOut"
+          },
+          "strain_ratio": {
+            "type": "number",
+            "title": "Strain Ratio",
+            "description": "eps_csm / eps_y, from B.5.1"
+          },
+          "formula_label": {
+            "type": "string",
+            "title": "Formula Label",
+            "description": "B.15 or B.16 (compression); B.19 or B.20 (bending)"
+          },
+          "resistance": {
+            "type": "number",
+            "title": "Resistance",
+            "description": "N_csm,Rd [N] (compression), or the design bending resistance M_csm,Rd [N mm]: M_csm,int,Rd where B.18 applies, else M_csm,c,Rd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slenderness",
+          "strain_limit",
+          "strain_ratio",
+          "formula_label",
+          "resistance"
+        ],
+        "title": "CombinedComponentOut",
+        "description": "What B.5 and B.6.2 or B.6.3 gave for one component (compression, or one bending axis)."
+      },
+      "CombinedFormulaKey": {
+        "type": "string",
+        "enum": [
+          "axial",
+          "b21",
+          "b22",
+          "b23",
+          "b24",
+          "b25",
+          "b26",
+          "b27",
+          "b28",
+          "b29"
+        ],
+        "title": "CombinedFormulaKey",
+        "description": "Which criterion of B.6.4.1 was checked (stable machine key)."
+      },
+      "CombinedRequest": {
+        "properties": {
+          "section_type": {
+            "$ref": "#/components/schemas/SectionType",
+            "description": "The rectangular hollow section (B.6.4.1), the I-section (B.6.4.2) and the circular hollow section (B.6.4.3) are built; the others are outside B.6.4"
+          },
+          "geometry": {
+            "$ref": "#/components/schemas/GeometryInput"
+          },
+          "omega": {
+            "type": "number",
+            "title": "Omega",
+            "description": "Parameter Omega, an input"
+          },
+          "poisson_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poisson Ratio",
+            "description": "Poisson ratio nu, an input; not needed with sigma_cr"
+          },
+          "area": {
+            "type": "number",
+            "title": "Area",
+            "description": "Cross-section area A [mm2], an input"
+          },
+          "gamma_m0": {
+            "type": "number",
+            "title": "Gamma M0",
+            "description": "Partial factor gamma_M0, an input"
+          },
+          "n_ed": {
+            "type": "number",
+            "title": "N Ed",
+            "description": "N_Ed [N], compression positive; a tension is refused"
+          },
+          "m_y_ed": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "M Y Ed",
+            "description": "M_y,Ed [N mm], the magnitude; 0 for none. Required except for a circular hollow section that gives m_ed"
+          },
+          "m_z_ed": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "M Z Ed",
+            "description": "M_z,Ed [N mm], the magnitude; 0 for none, as for m_y_ed"
+          },
+          "m_ed": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "M Ed",
+            "description": "Circular hollow section only: the design moment M_Ed [N mm] of B.6.4.3, the magnitude; not together with m_y_ed or m_z_ed"
+          },
+          "bending_y": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CombinedAxisRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bending_z": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CombinedAxisRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bending": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CombinedAxisRequest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Circular hollow section only: the bending resistance inputs of the tube (the same about every axis), needed where M_Ed is not zero"
+          },
+          "rhs_b": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rhs B",
+            "description": "Outer width b [mm]; taken from a template or a detected custom section when left out, and a typed value wins"
+          },
+          "rhs_h": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rhs H",
+            "description": "Outer depth h [mm], as for rhs_b"
+          },
+          "rhs_t": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rhs T",
+            "description": "Wall thickness t [mm], as for rhs_b"
+          },
+          "i_b": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "I B",
+            "description": "I-section flange width b [mm] of B.6.4.2 (a = (A - 2 b t_f) / A); taken from a template or a detected custom section with equal flanges when left out, and a typed value wins. Required for unequal flanges: the standard does not say which flange"
+          },
+          "i_t_f": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "I T F",
+            "description": "I-section flange thickness t_f [mm], as for i_b"
+          },
+          "custom_section": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomPropertiesRequest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The nodes and links of a custom section: only the detection of its type and of b, h and t (geometry, not a rule); the resistance does not use it"
+          },
+          "material": {
+            "$ref": "#/components/schemas/MaterialInput"
+          }
+        },
+        "type": "object",
+        "required": [
+          "section_type",
+          "geometry",
+          "omega",
+          "area",
+          "gamma_m0",
+          "n_ed",
+          "material"
+        ],
+        "title": "CombinedRequest"
       },
       "CombinedResponse": {
         "properties": {
@@ -1521,6 +1914,14 @@
             "type": "array",
             "title": "Trace"
           },
+          "decision_path": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionStepOut"
+            },
+            "type": "array",
+            "title": "Decision Path",
+            "description": "Which rule applies and why: the questions the engine asked, in order"
+          },
           "detected_section": {
             "anyOf": [
               {
@@ -1563,9 +1964,63 @@
           "dimensions_source",
           "curves",
           "notes",
-          "trace"
+          "trace",
+          "decision_path"
         ],
         "title": "CombinedResponse"
+      },
+      "CombinedVerdictOut": {
+        "properties": {
+          "formula": {
+            "type": "string",
+            "title": "Formula"
+          },
+          "criterion": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criterion"
+          },
+          "satisfied": {
+            "type": "boolean",
+            "title": "Satisfied"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "clause": {
+            "type": "string",
+            "title": "Clause"
+          },
+          "verdict_label": {
+            "type": "string",
+            "title": "Verdict Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "formula",
+          "criterion",
+          "satisfied",
+          "reason",
+          "clause",
+          "verdict_label"
+        ],
+        "title": "CombinedVerdictOut",
+        "description": "B.3(2): the criterion of B.6.4 used instead of EN 1993-1-1:2022, 8.2.9."
       },
       "ComparisonPointOut": {
         "properties": {
@@ -1739,20 +2194,8 @@
         ],
         "title": "ComparisonResponse"
       },
-      "CompressionFormulaKey": {
-        "type": "string",
-        "enum": [
-          "b15",
-          "b16"
-        ],
-        "title": "CompressionFormulaKey",
-        "description": "Which formula of B.6.2 gave the resistance (stable machine key)."
-      },
-      "CompressionRequest": {
+      "CompressionCase": {
         "properties": {
-          "material": {
-            "$ref": "#/components/schemas/MaterialInput"
-          },
           "geometry": {
             "$ref": "#/components/schemas/GeometryInput"
           },
@@ -1783,10 +2226,6 @@
             "title": "Gamma M0",
             "description": "Partial factor gamma_M0, an input"
           },
-          "graph_view": {
-            "$ref": "#/components/schemas/GraphView",
-            "default": "schematic"
-          },
           "custom_section": {
             "anyOf": [
               {
@@ -1801,14 +2240,83 @@
         },
         "type": "object",
         "required": [
-          "material",
           "geometry",
           "omega",
           "area",
           "gamma_m0"
         ],
-        "title": "CompressionRequest",
+        "title": "CompressionCase",
         "description": "The B.5 inputs of the section, plus the area and gamma_M0 (inputs, never assumed)."
+      },
+      "CompressionFormulaKey": {
+        "type": "string",
+        "enum": [
+          "b15",
+          "b16"
+        ],
+        "title": "CompressionFormulaKey",
+        "description": "Which formula of B.6.2 gave the resistance (stable machine key)."
+      },
+      "CompressionRequest": {
+        "properties": {
+          "geometry": {
+            "$ref": "#/components/schemas/GeometryInput"
+          },
+          "omega": {
+            "type": "number",
+            "title": "Omega",
+            "description": "Parameter Omega, an input"
+          },
+          "poisson_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poisson Ratio",
+            "description": "Poisson ratio nu, an input; not needed with sigma_cr"
+          },
+          "area": {
+            "type": "number",
+            "title": "Area",
+            "description": "Cross-section area A [mm2]"
+          },
+          "gamma_m0": {
+            "type": "number",
+            "title": "Gamma M0",
+            "description": "Partial factor gamma_M0, an input"
+          },
+          "custom_section": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomPropertiesRequest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The nodes and links of a custom section. Used only to detect its type (B.2); the resistance does not use it"
+          },
+          "material": {
+            "$ref": "#/components/schemas/MaterialInput"
+          },
+          "graph_view": {
+            "$ref": "#/components/schemas/GraphView",
+            "default": "schematic"
+          }
+        },
+        "type": "object",
+        "required": [
+          "geometry",
+          "omega",
+          "area",
+          "gamma_m0",
+          "material"
+        ],
+        "title": "CompressionRequest"
       },
       "CompressionResponse": {
         "properties": {
@@ -1882,6 +2390,14 @@
             "type": "array",
             "title": "Trace"
           },
+          "decision_path": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionStepOut"
+            },
+            "type": "array",
+            "title": "Decision Path",
+            "description": "Which rule applies and why: the questions the engine asked, in order"
+          },
           "detected_section": {
             "anyOf": [
               {
@@ -1922,6 +2438,7 @@
           "frames",
           "notes",
           "trace",
+          "decision_path",
           "capacity_figure",
           "point_figure"
         ],
@@ -2021,6 +2538,37 @@
         ],
         "title": "CustomPropertiesRequest",
         "description": "A custom section: the nodes (x, y) and the flat plates between them."
+      },
+      "DecisionStepOut": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "title": "Question",
+            "description": "Plain language, with the value that decides it"
+          },
+          "answer": {
+            "type": "string",
+            "title": "Answer",
+            "description": "What applies for this section, in plain language"
+          },
+          "clause": {
+            "type": "string",
+            "title": "Clause",
+            "description": "The clause or formula the answer leads to, e.g. 'B.6.3.3'"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question",
+          "answer",
+          "clause",
+          "source"
+        ],
+        "title": "DecisionStepOut",
+        "description": "One question of the \"which rule applies?\" map, built from the branch the engine took."
       },
       "DeformationRequest": {
         "properties": {
@@ -3211,6 +3759,81 @@
         "title": "MaxStrainOut",
         "description": "What B.6.3.3 produced: ratios eps / eps_y, and positions in mm from the tension fibre."
       },
+      "MemberLimitOut": {
+        "properties": {
+          "axis": {
+            "type": "string",
+            "enum": [
+              "major",
+              "minor",
+              "any"
+            ],
+            "title": "Axis"
+          },
+          "austenitic": {
+            "type": "number",
+            "title": "Austenitic"
+          },
+          "duplex": {
+            "type": "number",
+            "title": "Duplex"
+          },
+          "ferritic": {
+            "type": "number",
+            "title": "Ferritic"
+          }
+        },
+        "type": "object",
+        "required": [
+          "axis",
+          "austenitic",
+          "duplex",
+          "ferritic"
+        ],
+        "title": "MemberLimitOut",
+        "description": "One printed row of Table 8.3: lambda_0 by steel family."
+      },
+      "MemberTypeKey": {
+        "type": "string",
+        "enum": [
+          "hot_rolled_welded_i",
+          "cold_formed_rhs",
+          "cold_formed_chs",
+          "hot_finished_rhs",
+          "hot_finished_chs",
+          "welded_box",
+          "cold_formed_lipped_channel_hat",
+          "other_open"
+        ],
+        "title": "MemberTypeKey",
+        "description": "The member types of Table 8.3 (machine keys)."
+      },
+      "MemberTypeOut": {
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/MemberTypeKey"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "As printed in Table 8.3"
+          },
+          "limits": {
+            "items": {
+              "$ref": "#/components/schemas/MemberLimitOut"
+            },
+            "type": "array",
+            "title": "Limits"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "limits"
+        ],
+        "title": "MemberTypeOut"
+      },
       "ModelValuesOut": {
         "properties": {
           "yield_strain": {
@@ -3258,6 +3881,53 @@
           "strain_limit_ratio_c1"
         ],
         "title": "ModelValuesOut"
+      },
+      "NamedResistanceOut": {
+        "properties": {
+          "replaces": {
+            "type": "string",
+            "title": "Replaces",
+            "description": "The resistance of 8.2 that B.3(1) replaces, e.g. N_t,Rd"
+          },
+          "equals": {
+            "type": "string",
+            "title": "Equals",
+            "description": "The CSM resistance it is taken as, e.g. N_csm,t,Rd"
+          },
+          "formula": {
+            "type": "string",
+            "title": "Formula",
+            "description": "The formula of B.3: B.1, B.2 or B.3"
+          },
+          "clause": {
+            "type": "string",
+            "title": "Clause",
+            "description": "Where Annex B gives the CSM resistance, e.g. B.6.1"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value",
+            "description": "N, or N mm for a moment"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "N",
+              "N mm"
+            ],
+            "title": "Unit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "replaces",
+          "equals",
+          "formula",
+          "clause",
+          "value",
+          "unit"
+        ],
+        "title": "NamedResistanceOut"
       },
       "NeutralAxisRequest": {
         "properties": {
@@ -3625,6 +4295,95 @@
         ],
         "title": "ResultantsOut",
         "description": "The forces of a frame's stress block over the section outline. Textbook (Gere eqs. 10-3,\n10-4), a picture and a readout: never the resistance."
+      },
+      "ScopeCheckOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ScopeStatusKey"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "Why, with the numbers; for not checked, what to give"
+          },
+          "clause": {
+            "type": "string",
+            "title": "Clause"
+          },
+          "case": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Case",
+            "description": "The load case it belongs to (a SummaryCaseOut key); null for the whole check"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "status",
+          "reason",
+          "clause",
+          "case"
+        ],
+        "title": "ScopeCheckOut"
+      },
+      "ScopeReportOut": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/ScopeStatusKey",
+            "description": "Not satisfied if any check is; else not checked if any is; else satisfied"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/ScopeCheckOut"
+            },
+            "type": "array",
+            "title": "Checks"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes",
+            "description": "B.3(3) when the enhanced strengths f_ya, f_ua are used"
+          },
+          "trace": {
+            "items": {
+              "$ref": "#/components/schemas/TraceStepOut"
+            },
+            "type": "array",
+            "title": "Trace",
+            "description": "The working of the checks that compare numbers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "checks",
+          "notes",
+          "trace"
+        ],
+        "title": "ScopeReportOut"
+      },
+      "ScopeStatusKey": {
+        "type": "string",
+        "enum": [
+          "satisfied",
+          "not_satisfied",
+          "not_checked"
+        ],
+        "title": "ScopeStatusKey"
       },
       "SectionPropertiesRequest": {
         "properties": {
@@ -4338,6 +5097,205 @@
         ],
         "title": "StrainLimitOut"
       },
+      "SummaryCaseOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "tension, compression, bending-major, bending-minor, bending (a tube) or combined"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CaseStatusKey"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Not applicable or invalid: why, in plain English"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing",
+            "description": "Waiting: what to give"
+          },
+          "resistances": {
+            "items": {
+              "$ref": "#/components/schemas/NamedResistanceOut"
+            },
+            "type": "array",
+            "title": "Resistances"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CombinedVerdictOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decision_path": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionStepOut"
+            },
+            "type": "array",
+            "title": "Decision Path"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "status",
+          "reason",
+          "missing",
+          "resistances",
+          "verdict",
+          "decision_path",
+          "notes"
+        ],
+        "title": "SummaryCaseOut"
+      },
+      "SummaryRequest": {
+        "properties": {
+          "material": {
+            "$ref": "#/components/schemas/MaterialInput"
+          },
+          "tension": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TensionInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "compression": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompressionCase"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bending": {
+            "items": {
+              "$ref": "#/components/schemas/BendingCase"
+            },
+            "type": "array",
+            "title": "Bending",
+            "description": "One per axis (the axis is in each case)"
+          },
+          "combined": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CombinedCase"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With the design actions N_Ed, M_y,Ed, M_z,Ed (B.6.4)"
+          },
+          "member_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemberTypeKey"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Table 8.3 member type; sets lambda_0. No default"
+          },
+          "member_lambda_major": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member Lambda Major",
+            "description": "Relative member slenderness about the major axis, from member design (8.3.2.1, outside Annex B)"
+          },
+          "member_lambda_minor": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member Lambda Minor",
+            "description": "As member_lambda_major, about the minor axis"
+          }
+        },
+        "type": "object",
+        "required": [
+          "material"
+        ],
+        "title": "SummaryRequest",
+        "description": "Everything entered so far. A load case left out, or with a gap, is reported as waiting for\ninputs; nothing is defaulted. The inputs of each case are those of its own endpoint, without\nthe material (given once)."
+      },
+      "SummaryResponse": {
+        "properties": {
+          "material": {
+            "$ref": "#/components/schemas/MaterialOut"
+          },
+          "cases": {
+            "items": {
+              "$ref": "#/components/schemas/SummaryCaseOut"
+            },
+            "type": "array",
+            "title": "Cases"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/ScopeReportOut"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "material",
+          "cases",
+          "scope",
+          "notes"
+        ],
+        "title": "SummaryResponse"
+      },
       "SymbolOut": {
         "properties": {
           "symbol": {
@@ -4521,6 +5479,14 @@
             "type": "array",
             "title": "Trace"
           },
+          "decision_path": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionStepOut"
+            },
+            "type": "array",
+            "title": "Decision Path",
+            "description": "Which rule applies and why: the questions the engine asked, in order"
+          },
           "figure": {
             "additionalProperties": true,
             "type": "object",
@@ -4542,6 +5508,7 @@
           "frames",
           "notes",
           "trace",
+          "decision_path",
           "figure"
         ],
         "title": "TensionResponse"

@@ -8,6 +8,7 @@ from stainless_csm import services
 from stainless_csm.core.enums import SectionType
 from stainless_csm.csm.bending import BendingAxis, DesignAxisMethod, NeutralAxisInput
 from stainless_csm.csm.deformation_capacity import SectionFamily
+from stainless_csm.csm.scope import MemberType
 from stainless_csm.csm.tension import CSMTension, TensionInput
 from stainless_csm.material_models.csm_bilinear import CSMBilinearModel
 from stainless_csm.sections.properties import CustomLink, CustomNode
@@ -52,6 +53,7 @@ def test_topics_are_the_pages() -> None:
         "compression",
         "bending",
         "combined",
+        "summary",
     }
     assert 0 < len(symbols_for("tension")) < len(load_symbols())
     assert 0 < len(symbols_for("compression")) < len(load_symbols())
@@ -278,7 +280,43 @@ def trace_symbols() -> set[str]:
             bending=services.CombinedAxisForm(tube, 30e3, 40e3, 0.1),
         )
         found |= {s.symbol for s in services.run_combined(model, chs_combined).trace}
+    # B.1 to B.3: the working of the scope checks (cross-section, lateral-torsional, member limits)
+    summary = services.SummaryForm(
+        services.MaterialForm("1.4307", 200_000.0),
+        compression=services.CompressionForm(
+            services.DeformationForm(plates_geometry(), OMEGA, NU), 1000.0, GAMMA_M0
+        ),
+        bending=(
+            services.BendingForm(
+                services.DeformationForm(plates_geometry(), OMEGA, NU),
+                SectionType.I_SECTION,
+                BendingAxis.MAJOR,
+                194_318.0,
+                220_640.0,
+                GAMMA_M0,
+                0.1,
+            ),
+        ),
+        member_type=MemberType.OTHER_OPEN,
+        member_lambda_major=0.1,
+        member_lambda_minor=0.1,
+    )
+    found |= {s.symbol for s in services.run_summary(model, summary).trace}
+    tube = services.GeometryForm(services.GeometryKind.CHS, d=100, t=3)
+    summary = services.SummaryForm(
+        services.MaterialForm("1.4307", 200_000.0),
+        compression=services.CompressionForm(
+            services.DeformationForm(tube, OMEGA, NU), 1000.0, GAMMA_M0
+        ),
+    )
+    found |= {s.symbol for s in services.run_summary(model, summary).trace}
     return {normalised(s) for s in found}
+
+
+def plates_geometry() -> services.GeometryForm:
+    return services.GeometryForm(
+        services.GeometryKind.PLATES, plates=(services.PlateForm("web", 100, 5, 4.0),)
+    )
 
 
 @pytest.mark.parametrize("symbol", sorted(trace_symbols()))

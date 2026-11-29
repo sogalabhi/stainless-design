@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from stainless_csm import __version__
 from stainless_csm.api import auth
 from stainless_csm.api.routes import router
-from stainless_csm.core.errors import CSMError
+from stainless_csm.core.errors import CSMError, MissingInputError
 
 
 def web_dist_dir() -> Path:
@@ -24,11 +24,10 @@ def web_dist_dir() -> Path:
 
 
 async def csm_error_handler(_: Request, error: Exception) -> JSONResponse:
-    """Every domain error becomes a clear 422 message, never a traceback."""
-    return JSONResponse(
-        status_code=422,
-        content={"detail": str(error), "error_type": type(error).__name__},
-    )
+    """Every domain error becomes a clear 422 message, never a traceback. A missing input keeps
+    the error type InvalidSectionError it had before the summary told the two apart."""
+    name = "InvalidSectionError" if isinstance(error, MissingInputError) else type(error).__name__
+    return JSONResponse(status_code=422, content={"detail": str(error), "error_type": name})
 
 
 def create_app() -> FastAPI:

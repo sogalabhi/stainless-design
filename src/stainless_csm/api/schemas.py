@@ -129,6 +129,15 @@ class TraceStepOut(BaseModel):
     source: SourceOut = Field(description="The kind of source and its citation")
 
 
+class DecisionStepOut(BaseModel):
+    """One question of the "which rule applies?" map, built from the branch the engine took."""
+
+    question: str = Field(description="Plain language, with the value that decides it")
+    answer: str = Field(description="What applies for this section, in plain language")
+    clause: str = Field(description="The clause or formula the answer leads to, e.g. 'B.6.3.3'")
+    source: SourceOut
+
+
 class MaterialModelResponse(BaseModel):
     material: MaterialOut
     values: ModelValuesOut
@@ -261,6 +270,9 @@ class TensionResponse(BaseModel):
     frames: StageFramesOut = Field(description="Strain and stress from zero to eps_csm,t")
     notes: list[str]
     trace: list[TraceStepOut]
+    decision_path: list[DecisionStepOut] = Field(
+        description="Which rule applies and why: the questions the engine asked, in order"
+    )
     figure: dict[str, Any] = Field(description="Plotly figure (data and layout)")
 
 
@@ -593,10 +605,9 @@ class DetectedSectionOut(BaseModel):
     tolerance: float = Field(description="Position tolerance of the detection [mm]")
 
 
-class CompressionRequest(BaseModel):
+class CompressionCase(BaseModel):
     """The B.5 inputs of the section, plus the area and gamma_M0 (inputs, never assumed)."""
 
-    material: MaterialInput
     geometry: GeometryInput
     omega: float = Field(description="Parameter Omega, an input")
     poisson_ratio: float | None = Field(
@@ -604,12 +615,16 @@ class CompressionRequest(BaseModel):
     )
     area: float = Field(description="Cross-section area A [mm2]")
     gamma_m0: float = Field(description="Partial factor gamma_M0, an input")
-    graph_view: GraphView = GraphView.SCHEMATIC
     custom_section: CustomPropertiesRequest | None = Field(
         default=None,
         description="The nodes and links of a custom section. Used only to detect its type "
         "(B.2); the resistance does not use it",
     )
+
+
+class CompressionRequest(CompressionCase):
+    material: MaterialInput
+    graph_view: GraphView = GraphView.SCHEMATIC
 
 
 class CompressionResponse(BaseModel):
@@ -631,6 +646,9 @@ class CompressionResponse(BaseModel):
     frames: StageFramesOut = Field(description="Strain and stress from zero to eps_csm")
     notes: list[str]
     trace: list[TraceStepOut]
+    decision_path: list[DecisionStepOut] = Field(
+        description="Which rule applies and why: the questions the engine asked, in order"
+    )
     detected_section: DetectedSectionOut | None = Field(
         default=None, description="A custom section: its detected type (geometry, not a rule)"
     )
@@ -714,14 +732,13 @@ class BendingFormulaKey(StrEnum):
     B20 = "b20"
 
 
-class BendingRequest(BaseModel):
+class BendingCase(BaseModel):
     """The section in bending (B.6.3.1(1), B.6.3.2): every value outside Annex B is an input.
 
     In `geometry`, `k_sigma`, `plates[].k_sigma` and `sigma_cr_cs` are the values for the
     *bending* stress pattern about the chosen axis, not those of compression (EN 1993-1-5, 6.4.1).
     """
 
-    material: MaterialInput
     section_type: SectionType
     axis: BendingAxisKey | None = Field(
         default=None,
@@ -763,6 +780,10 @@ class BendingRequest(BaseModel):
         description="Compression at the bottom edge of the drawing (hogging): the section is "
         "turned over, which matters for a section that is not symmetric about the axis",
     )
+
+
+class BendingRequest(BendingCase):
+    material: MaterialInput
 
 
 class BendingParameterRowOut(BaseModel):
@@ -815,6 +836,9 @@ class BendingResponse(BaseModel):
     )
     notes: list[str]
     trace: list[TraceStepOut]
+    decision_path: list[DecisionStepOut] = Field(
+        description="Which rule applies and why: the questions the engine asked, in order"
+    )
     detected_section: DetectedSectionOut | None = Field(
         default=None,
         description="A custom section (custom_section given): its detected type and symmetry, "
@@ -875,7 +899,7 @@ class CombinedAxisRequest(BaseModel):
     )
 
 
-class CombinedRequest(BaseModel):
+class CombinedCase(BaseModel):
     """B.6.4.1 (rectangular hollow section), B.6.4.2 (I-section) or B.6.4.3 (circular hollow
     section) under N_Ed (compression) and bending.
 
@@ -891,7 +915,6 @@ class CombinedRequest(BaseModel):
     (not bending_y or bending_z). For every other section `m_y_ed` and `m_z_ed` are required.
     """
 
-    material: MaterialInput
     section_type: SectionType = Field(
         description="The rectangular hollow section (B.6.4.1), the I-section (B.6.4.2) and the "
         "circular hollow section (B.6.4.3) are built; the others are outside B.6.4"
@@ -945,6 +968,10 @@ class CombinedRequest(BaseModel):
         description="The nodes and links of a custom section: only the detection of its type and "
         "of b, h and t (geometry, not a rule); the resistance does not use it",
     )
+
+
+class CombinedRequest(CombinedCase):
+    material: MaterialInput
 
 
 class CombinedComponentOut(BaseModel):
@@ -1058,6 +1085,9 @@ class CombinedResponse(BaseModel):
     curves: InteractionCurvesOut
     notes: list[str]
     trace: list[TraceStepOut]
+    decision_path: list[DecisionStepOut] = Field(
+        description="Which rule applies and why: the questions the engine asked, in order"
+    )
     detected_section: DetectedSectionOut | None = None
 
 
@@ -1166,3 +1196,135 @@ class SectionPropertiesResponse(BaseModel):
     detected: DetectedSectionOut | None = Field(
         default=None, description="A custom section: the detected type and symmetry"
     )
+
+
+# --- B.1 to B.3: scope checks, the summary of resistances, the decision path -------------------
+
+
+class MemberTypeKey(StrEnum):
+    """The member types of Table 8.3 (machine keys)."""
+
+    HOT_ROLLED_WELDED_I = "hot_rolled_welded_i"
+    COLD_FORMED_RHS = "cold_formed_rhs"
+    COLD_FORMED_CHS = "cold_formed_chs"
+    HOT_FINISHED_RHS = "hot_finished_rhs"
+    HOT_FINISHED_CHS = "hot_finished_chs"
+    WELDED_BOX = "welded_box"
+    COLD_FORMED_LIPPED_CHANNEL_HAT = "cold_formed_lipped_channel_hat"
+    OTHER_OPEN = "other_open"
+
+
+class MemberLimitOut(BaseModel):
+    """One printed row of Table 8.3: lambda_0 by steel family."""
+
+    axis: Literal["major", "minor", "any"]
+    austenitic: float
+    duplex: float
+    ferritic: float
+
+
+class MemberTypeOut(BaseModel):
+    key: MemberTypeKey
+    label: str = Field(description="As printed in Table 8.3")
+    limits: list[MemberLimitOut]
+
+
+class ScopeStatusKey(StrEnum):
+    SATISFIED = "satisfied"
+    NOT_SATISFIED = "not_satisfied"
+    NOT_CHECKED = "not_checked"
+
+
+class ScopeCheckOut(BaseModel):
+    name: str
+    status: ScopeStatusKey
+    reason: str = Field(description="Why, with the numbers; for not checked, what to give")
+    clause: str
+    case: str | None = Field(
+        description="The load case it belongs to (a SummaryCaseOut key); null for the whole check"
+    )
+
+
+class ScopeReportOut(BaseModel):
+    status: ScopeStatusKey = Field(
+        description="Not satisfied if any check is; else not checked if any is; else satisfied"
+    )
+    checks: list[ScopeCheckOut]
+    notes: list[str] = Field(description="B.3(3) when the enhanced strengths f_ya, f_ua are used")
+    trace: list[TraceStepOut] = Field(description="The working of the checks that compare numbers")
+
+
+class CaseStatusKey(StrEnum):
+    COMPUTED = "computed"
+    NOT_APPLICABLE = "not_applicable"
+    WAITING = "waiting"
+    INVALID = "invalid"
+
+
+class NamedResistanceOut(BaseModel):
+    replaces: str = Field(description="The resistance of 8.2 that B.3(1) replaces, e.g. N_t,Rd")
+    equals: str = Field(description="The CSM resistance it is taken as, e.g. N_csm,t,Rd")
+    formula: str = Field(description="The formula of B.3: B.1, B.2 or B.3")
+    clause: str = Field(description="Where Annex B gives the CSM resistance, e.g. B.6.1")
+    value: float = Field(description="N, or N mm for a moment")
+    unit: Literal["N", "N mm"]
+
+
+class CombinedVerdictOut(BaseModel):
+    """B.3(2): the criterion of B.6.4 used instead of EN 1993-1-1:2022, 8.2.9."""
+
+    formula: str
+    criterion: float | None
+    satisfied: bool
+    reason: str | None
+    clause: str
+    verdict_label: str
+
+
+class SummaryCaseOut(BaseModel):
+    key: str = Field(
+        description="tension, compression, bending-major, bending-minor, bending (a tube) or "
+        "combined"
+    )
+    label: str
+    status: CaseStatusKey
+    reason: str | None = Field(description="Not applicable or invalid: why, in plain English")
+    missing: list[str] = Field(description="Waiting: what to give")
+    resistances: list[NamedResistanceOut]
+    verdict: CombinedVerdictOut | None
+    decision_path: list[DecisionStepOut]
+    notes: list[str]
+
+
+class SummaryRequest(BaseModel):
+    """Everything entered so far. A load case left out, or with a gap, is reported as waiting for
+    inputs; nothing is defaulted. The inputs of each case are those of its own endpoint, without
+    the material (given once)."""
+
+    material: MaterialInput
+    tension: TensionInput | None = None
+    compression: CompressionCase | None = None
+    bending: list[BendingCase] = Field(
+        default_factory=list, description="One per axis (the axis is in each case)"
+    )
+    combined: CombinedCase | None = Field(
+        default=None, description="With the design actions N_Ed, M_y,Ed, M_z,Ed (B.6.4)"
+    )
+    member_type: MemberTypeKey | None = Field(
+        default=None, description="Table 8.3 member type; sets lambda_0. No default"
+    )
+    member_lambda_major: float | None = Field(
+        default=None,
+        description="Relative member slenderness about the major axis, from member design "
+        "(8.3.2.1, outside Annex B)",
+    )
+    member_lambda_minor: float | None = Field(
+        default=None, description="As member_lambda_major, about the minor axis"
+    )
+
+
+class SummaryResponse(BaseModel):
+    material: MaterialOut
+    cases: list[SummaryCaseOut]
+    scope: ScopeReportOut
+    notes: list[str]

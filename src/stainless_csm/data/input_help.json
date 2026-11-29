@@ -329,6 +329,20 @@
       "why": "With the flange width it fixes the share of the area outside the flanges in B.25 to B.27. For flanges of different thickness the tool asks which value to use.",
       "where": "Your section drawing or the product tables. B.6.4.2 does not define t_f beyond the formula.",
       "source": "Outside EN 1993-1-4: you provide it"
+    },
+    "memberType": {
+      "name": "Member type (Table 8.3)",
+      "what": "How the member is made: hot rolled or welded I-section, cold-formed or hot finished hollow section, welded box, lipped channel or hat, or another open section.",
+      "why": "It picks the row of Table 8.3 that gives λ̄0, the member slenderness up to which flexural buckling may be ignored (B.2 and 8.3.2.1(3)).",
+      "where": "Table 8.3, by how the section is made; the steel family comes from the material. You choose it: there is no default.",
+      "source": "In EN 1993-1-4 (Table 8.3)"
+    },
+    "lambdaMember": {
+      "name": "Member slenderness λ̄",
+      "what": "The relative slenderness of the member for flexural buckling, one value for the major axis and one for the minor axis.",
+      "why": "B.2 applies Annex B where λ̄ does not exceed λ̄0 of Table 8.3, so that buckling can be ignored. Without it that check is reported as not checked.",
+      "where": "Member design (8.3.2.1), from the elastic critical force N_cr. It is outside Annex B, so you work it out and give it here.",
+      "source": "Outside EN 1993-1-4: you provide it"
     }
   }
 }

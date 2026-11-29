@@ -108,6 +108,7 @@ def tension(request: s.TensionRequest) -> s.TensionResponse:
         frames=mappers.stage_frames_out(result.frames),
         notes=list(result.notes),
         trace=mappers.trace_steps(result.trace),
+        decision_path=mappers.decision_path_out(result.decision_path),
         figure=plotly_figures.stress_strain_figure(model, schematic, result),
     )
 
@@ -154,6 +155,7 @@ def compression(request: s.CompressionRequest) -> s.CompressionResponse:
         frames=mappers.stage_frames_out(result.frames),
         notes=list(deformation.notes) + list(result.notes) + custom_notes,
         trace=mappers.trace_steps(outcome.trace),
+        decision_path=mappers.decision_path_out(result.decision_path),
         detected_section=mappers.detected_section_out(
             None if outcome.custom is None else outcome.custom.detected
         ),
@@ -200,6 +202,7 @@ def bending(request: s.BendingRequest) -> s.BendingResponse:
         frames=mappers.stage_frames_out(result.frames),
         notes=custom_notes + list(deformation.notes) + list(result.notes),
         trace=mappers.trace_steps(outcome.trace),
+        decision_path=mappers.decision_path_out(result.decision_path),
         detected_section=mappers.detected_section_out(None if custom is None else custom.detected),
         symmetry_used=None if custom is None else custom.symmetric,
         symmetry_source=None if custom is None else custom.symmetry_source,
@@ -275,7 +278,31 @@ def combined(request: s.CombinedRequest) -> s.CombinedResponse:
         + ([] if custom is None else [n for n in custom.notes if n not in outcome.notes])
         + list(result.notes),
         trace=mappers.trace_steps(outcome.trace),
+        decision_path=mappers.decision_path_out(outcome.decision_path),
         detected_section=mappers.detected_section_out(None if custom is None else custom.detected),
+    )
+
+
+@router.get("/member-types", response_model=list[s.MemberTypeOut])
+def member_types() -> list[s.MemberTypeOut]:
+    """Table 8.3: the member types and their limit slenderness lambda_0 (B.2 member limits)."""
+    return mappers.member_types_out()
+
+
+@router.post("/summary", response_model=s.SummaryResponse, responses=ERRORS)
+def summary(request: s.SummaryRequest) -> s.SummaryResponse:
+    """B.1 to B.3: every load case whose inputs are complete, each CSM resistance under the name
+    B.3(1) gives it, the B.6.4 criterion as B.3(2) allows, the scope checks of B.2 and the decision
+    path of each case. A case with gaps is "waiting for inputs"; a refused case is "not
+    applicable" with the reason; neither stops the others."""
+    material = services.build_material(mappers.material_form(request.material))
+    model = CSMBilinearModel(material)
+    outcome = services.run_summary(model, mappers.summary_form(request))
+    return s.SummaryResponse(
+        material=mappers.material_out(material, request.material.designation),
+        cases=[mappers.summary_case_out(case) for case in outcome.cases],
+        scope=mappers.scope_report_out(outcome.scope, outcome.trace),
+        notes=list(outcome.notes),
     )
 
 

@@ -191,6 +191,8 @@ def test_openapi_spec_documents_every_endpoint() -> None:
         f"{V1}/section-properties/custom",
         f"{V1}/symbols",
         f"{V1}/input-help",
+        f"{V1}/member-types",
+        f"{V1}/summary",
     }
     json.dumps(client.get("/openapi.json").json())
 
@@ -1952,3 +1954,237 @@ def test_combined_chs_contract_equals_service() -> None:
     assert [step["symbol"] for step in api["trace"]] == [s.symbol for s in outcome.trace]
     assert [step["value"] for step in api["trace"]] == [s.value for s in outcome.trace]
     assert not any(ord(ch) > 0x1F000 for ch in json.dumps(api, ensure_ascii=False))
+
+
+# --- B.1 to B.3: the decision path on every result, the summary, Table 8.3 --------------------
+
+
+def without_material(body: dict[str, object]) -> dict[str, object]:
+    return {k: v for k, v in body.items() if k not in ("material", "graph_view")}
+
+
+def test_every_result_endpoint_carries_the_decision_path() -> None:
+    cases = {
+        "tension": tension_body(),
+        "compression": compression_body(),
+        "bending": bending_body(),
+        "combined": combined_body(),
+    }
+    for name, body in cases.items():
+        out = client.post(f"{V1}/{name}", json=body).json()
+        path = out["decision_path"]
+        assert len(path) >= 2, name
+        for step in path:
+            assert set(step) == {"question", "answer", "clause", "source"}
+            assert step["question"] and step["answer"] and step["clause"]
+            assert step["source"]["kind"] == "code"
+            assert step["source"]["citation"].startswith("EN 1993-1-4:2025")
+
+
+def test_the_decision_path_names_the_branch_the_engine_took() -> None:
+    tension = client.post(f"{V1}/tension", json=tension_body()).json()
+    assert tension["decision_path"][1]["clause"] == "B.6.1(1), B.14"
+    assert tension["decision_path"][1]["answer"].startswith("The fixed limit 15")
+    comp = client.post(f"{V1}/compression", json=compression_body()).json()
+    assert comp["formula_label"] == "B.16"
+    assert comp["decision_path"][-1]["clause"] == "B.6.2(1), B.16"
+    slender = client.post(
+        f"{V1}/compression",
+        json=compression_body(geometry={"kind": "plates", "plates": [plate_input("web", 250, 3)]}),
+    ).json()
+    assert slender["decision_path"][-1]["clause"] == "B.6.2(1), B.15"
+    b18 = client.post(f"{V1}/bending", json=bending_body(lambda_lt=0.3, m_c_rd=30e6)).json()
+    clauses = [step["clause"] for step in b18["decision_path"]]
+    assert "B.6.3.1(2), B.18" in clauses
+    combined = client.post(f"{V1}/combined", json=combined_body()).json()
+    assert combined["formula_label"] == "B.23"
+    assert combined["decision_path"][0]["question"].startswith("In compression: ")
+    assert combined["decision_path"][-1]["clause"] == "B.23"
+
+
+def summary_body(**changes: object) -> dict[str, object]:
+    body: dict[str, object] = {
+        "material": material(),
+        "tension": tension_body()["tension"],
+        "compression": without_material(compression_body()),
+        "bending": [without_material(bending_body())],
+        "combined": without_material(combined_body()),
+        "member_type": "cold_formed_rhs",
+        "member_lambda_major": 0.25,
+        "member_lambda_minor": 0.25,
+    }
+    return {**body, **changes}
+
+
+def test_summary_every_case_computed_and_named_per_b3() -> None:
+    r = client.post(f"{V1}/summary", json=summary_body())
+    assert r.status_code == 200
+    out = r.json()
+    assert set(out) == {"material", "cases", "scope", "notes"}
+    cases = {c["key"]: c for c in out["cases"]}
+    assert list(cases) == ["tension", "compression", "bending-major", "combined"]
+    assert {c["status"] for c in cases.values()} == {"computed"}
+    names = {
+        key: [(x["replaces"], x["equals"], x["formula"]) for x in c["resistances"]]
+        for key, c in cases.items()
+    }
+    assert names["tension"] == [("N_t,Rd", "N_csm,t,Rd", "B.1")]
+    assert names["compression"] == [("N_c,Rd", "N_csm,c,Rd", "B.2")]
+    assert names["bending-major"] == [("M_c,Rd", "M_csm,c,Rd", "B.3")]
+    assert names["combined"] == []
+    # the numbers are the endpoints' own
+    assert cases["tension"]["resistances"][0]["value"] == pytest.approx(
+        client.post(f"{V1}/tension", json=tension_body()).json()["resistance"]
+    )
+    assert cases["compression"]["resistances"][0]["value"] == pytest.approx(
+        client.post(f"{V1}/compression", json=compression_body()).json()["resistance"]
+    )
+    assert cases["bending-major"]["resistances"][0]["unit"] == "N mm"
+    verdict = cases["combined"]["verdict"]
+    direct = client.post(f"{V1}/combined", json=combined_body()).json()
+    assert verdict["formula"] == direct["formula_label"] == "B.23"
+    assert verdict["satisfied"] is direct["satisfied"]
+    assert verdict["clause"] == "B.6.4.1" and "Annex B criterion alone" in verdict["verdict_label"]
+    assert all(c["decision_path"] for c in cases.values())
+
+
+def test_summary_contract_shape_of_a_case_and_of_the_scope() -> None:
+    out = client.post(f"{V1}/summary", json=summary_body()).json()
+    case = out["cases"][0]
+    assert set(case) == {
+        "key",
+        "label",
+        "status",
+        "reason",
+        "missing",
+        "resistances",
+        "verdict",
+        "decision_path",
+        "notes",
+    }
+    assert set(case["resistances"][0]) == {
+        "replaces",
+        "equals",
+        "formula",
+        "clause",
+        "value",
+        "unit",
+    }
+    scope = out["scope"]
+    assert set(scope) == {"status", "checks", "notes", "trace"}
+    assert set(scope["checks"][0]) == {"name", "status", "reason", "clause", "case"}
+    assert scope["status"] == "not_checked"  # tension slenderness is never checked
+    assert {c["status"] for c in scope["checks"]} <= {"satisfied", "not_satisfied", "not_checked"}
+    assert scope["trace"] and scope["trace"][0]["source"]["kind"] == "code"
+
+
+def test_summary_with_partial_inputs_waits_and_says_what_for() -> None:
+    r = client.post(
+        f"{V1}/summary", json={"material": material(), "tension": tension_body()["tension"]}
+    )
+    assert r.status_code == 200
+    cases = {c["key"]: c for c in r.json()["cases"]}
+    assert cases["tension"]["status"] == "computed"
+    for key in ("compression", "bending", "combined"):
+        assert cases[key]["status"] == "waiting", key
+        assert cases[key]["missing"] and cases[key]["resistances"] == []
+    assert "W_el" in cases["bending"]["missing"]
+    assert r.json()["scope"]["status"] == "not_checked"
+
+
+def test_summary_a_gap_inside_a_case_is_waiting_not_an_error() -> None:
+    body = summary_body(bending=[without_material(bending_body(lambda_lt=0.3))])
+    out = client.post(f"{V1}/summary", json=body).json()
+    case = next(c for c in out["cases"] if c["key"] == "bending-major")
+    assert case["status"] == "waiting" and case["missing"] == ["M_c,Rd"]
+
+
+def test_summary_refusals_are_cases_not_errors() -> None:
+    body = summary_body(
+        tension={**tension_body()["tension"], "has_holes": True},  # type: ignore[dict-item]
+        bending=[without_material(bending_body(lambda_lt=0.5))],
+    )
+    r = client.post(f"{V1}/summary", json=body)
+    assert r.status_code == 200
+    out = r.json()
+    cases = {c["key"]: c for c in out["cases"]}
+    assert (
+        cases["tension"]["status"] == "not_applicable" and "B.6.1(1)" in cases["tension"]["reason"]
+    )
+    assert cases["bending-major"]["status"] == "not_applicable"
+    assert cases["compression"]["status"] == "computed"
+    assert out["scope"]["status"] == "not_satisfied"
+    ltb = next(c for c in out["scope"]["checks"] if c["name"].startswith("Lateral-torsional"))
+    assert ltb["status"] == "not_satisfied" and ltb["case"] == "bending-major"
+    assert "8.3.3.1(3)" in ltb["clause"]
+
+
+def test_summary_member_limits_follow_table_8_3_and_the_steel_family() -> None:
+    # cold-formed RHS: λ̄0 = 0.3 austenitic (1.4307), 0.3 duplex, 0.2 ferritic
+    body = summary_body(member_lambda_major=0.25, member_lambda_minor=0.35)
+    out = client.post(f"{V1}/summary", json=body).json()
+    member = [c for c in out["scope"]["checks"] if c["clause"] == "8.3.2.1(3), Table 8.3"]
+    assert [c["status"] for c in member] == ["satisfied", "not_satisfied"]
+    ferritic = client.post(
+        f"{V1}/summary",
+        json=summary_body(
+            material={
+                "family": "ferritic",
+                "fy": 280,
+                "fu": 450,
+                "elastic_modulus": E,
+            },
+            member_lambda_minor=0.25,
+        ),
+    ).json()
+    member = [c for c in ferritic["scope"]["checks"] if c["clause"] == "8.3.2.1(3), Table 8.3"]
+    assert [c["status"] for c in member] == ["not_satisfied", "not_satisfied"]  # 0.25 > 0.2
+
+
+def test_summary_without_the_member_inputs_is_not_checked() -> None:
+    out = client.post(
+        f"{V1}/summary",
+        json=summary_body(member_type=None, member_lambda_major=None, member_lambda_minor=None),
+    ).json()
+    member = [c for c in out["scope"]["checks"] if c["clause"] == "8.3.2.1(3), Table 8.3"]
+    assert [c["status"] for c in member] == ["not_checked", "not_checked"]
+    assert "member type" in member[0]["reason"]
+
+
+def test_summary_notes_the_enhanced_strengths() -> None:
+    body = summary_body(
+        material={
+            "family": "austenitic",
+            "fy": 260,
+            "fu": 540,
+            "elastic_modulus": E,
+            "enhanced": True,
+        }
+    )
+    out = client.post(f"{V1}/summary", json=body).json()
+    assert out["scope"]["notes"][0].startswith("B.3(3)")
+
+
+def test_summary_rejects_an_unknown_member_type_and_a_missing_material() -> None:
+    assert client.post(f"{V1}/summary", json=summary_body(member_type="plastic")).status_code == 422
+    assert client.post(f"{V1}/summary", json={"tension": None}).status_code == 422
+
+
+def test_member_types_are_table_8_3() -> None:
+    rows = {r["key"]: r for r in client.get(f"{V1}/member-types").json()}
+    assert len(rows) == 8
+    i = rows["hot_rolled_welded_i"]
+    assert [(x["axis"], x["austenitic"], x["duplex"], x["ferritic"]) for x in i["limits"]] == [
+        ("major", 0.2, 0.3, 0.2),
+        ("minor", 0.2, 0.3, 0.2),
+    ]
+    rhs = rows["cold_formed_rhs"]
+    assert rhs["label"] == "Cold-formed rectangular hollow sections"
+    assert [(x["axis"], x["austenitic"], x["duplex"], x["ferritic"]) for x in rhs["limits"]] == [
+        ("any", 0.3, 0.3, 0.2)
+    ]
+
+
+def test_a_missing_input_is_still_the_invalid_section_error_type_of_the_api() -> None:
+    r = client.post(f"{V1}/deformation-capacity", json=deformation_body(kind="chs", d=100))
+    assert r.status_code == 422 and r.json()["error_type"] == "InvalidSectionError"

@@ -46,6 +46,7 @@ from dataclasses import dataclass, replace
 from enum import Enum
 
 from stainless_csm.core import units
+from stainless_csm.core.decision import DecisionStep
 from stainless_csm.core.enums import SectionType
 from stainless_csm.core.errors import InvalidSectionError, NotApplicableError
 from stainless_csm.core.latex import tex
@@ -277,6 +278,7 @@ class CombinedResult:
     trace: CalcTrace
     m_ed: float | None = None  # circular hollow section: the M_Ed used (typed or the resultant)
     m_n_rd: float | None = None  # circular hollow section: M_N,csm,Rd of B.28, N mm
+    decision_path: tuple[DecisionStep, ...] = ()
 
 
 def alpha_csm(n_csm: float) -> float:
@@ -372,10 +374,149 @@ def check_combined(data: CombinedInput) -> CombinedResult:
     """
     require_supported(data.section_type)
     if data.section_type is SectionType.CHS:
-        return _circular(data)
-    if data.section_type is SectionType.I_SECTION:
-        return _i_section(data)
-    return _rectangular(data)
+        result = _circular(data)
+    elif data.section_type is SectionType.I_SECTION:
+        result = _i_section(data)
+    else:
+        result = _rectangular(data)
+    return replace(result, decision_path=_decision_path(data, result))
+
+
+_CLAUSE_OF = {
+    SectionType.RHS: _CLAUSE,
+    SectionType.I_SECTION: _CLAUSE_I,
+    SectionType.CHS: _CLAUSE_C,
+}
+_ONE_AXIS = {
+    CombinedFormula.B21: "One axis (y-y), B.21",
+    CombinedFormula.B22: "One axis (z-z), B.22",
+    CombinedFormula.B25: "One axis (y-y, the major axis), B.25",
+    CombinedFormula.B26: "One axis (z-z, the minor axis), B.26",
+    CombinedFormula.B27: "One axis (z-z, the minor axis), B.27",
+}
+
+
+def _decision_path(data: CombinedInput, result: CombinedResult) -> tuple[DecisionStep, ...]:
+    """The questions behind a combined-loading result, from the branch the engine took."""
+    chs = data.section_type is SectionType.CHS
+    clause = _CLAUSE_OF[data.section_type]
+    n_csm, lam = result.n_csm, result.lambda_p_cs
+    symbol = "λ_c,cs" if chs else "λ_p,cs"
+    steps = [
+        DecisionStep(
+            "Which combined-loading rule fits the shape?",
+            f"The {data.section_type.value}: {clause}",
+            clause,
+            code(f"B.3(2), {clause}"),
+        )
+    ]
+    moment = data.moment_ed > 0 if chs else (data.m_y_ed > 0 or data.m_z_ed > 0)
+    if not moment:
+        steps.append(
+            DecisionStep(
+                "Is there a bending moment as well as the axial force?",
+                "No: only the axial force is compared with N_csm,Rd (pure compression is B.6.2)",
+                "B.6.2, B.15 and B.16",
+                code("B.6.2, Formulae (B.15) and (B.16)"),
+            )
+        )
+        return tuple(steps)
+    steps.append(
+        DecisionStep(
+            "Is there a bending moment as well as the axial force?",
+            f"Yes: the interaction rule of {clause} applies",
+            clause,
+            code(f"{clause}(1)"),
+        )
+    )
+    limit = LAMBDA_LIMIT_CHS if chs else LAMBDA_LIMIT
+    stocky = lam <= limit
+    if chs:
+        steps.append(
+            DecisionStep(
+                f"Is the tube stocky? {symbol} = {lam:.3g} against {limit:g}",
+                "Yes: B.28, the moment capacity falls as the axial force rises, as 1 − n_csm^1.7"
+                if stocky
+                else "No: B.29, the plain linear sum of the axial and moment ratios",
+                "B.28" if stocky else "B.29",
+                code(f"{clause}, Formulae (B.28) and (B.29)"),
+            )
+        )
+    else:
+        steps.append(
+            DecisionStep(
+                f"Is the section stocky enough for the interaction curves? {symbol} = {lam:.3g} "
+                f"against {limit:g}",
+                "Yes: the curves of "
+                + (
+                    "B.21 to B.23"
+                    if data.section_type is SectionType.RHS
+                    else "B.23 and B.25 to B.27"
+                )
+                if stocky
+                else "No: the linear sum of B.24, each ratio added with no gain",
+                "B.21 to B.23"
+                if stocky and data.section_type is SectionType.RHS
+                else ("B.23, B.25 to B.27" if stocky else "B.24"),
+                code(
+                    f"{clause}, Formulae (B.21) to (B.27)"
+                    if stocky
+                    else f"{clause}(3), Formula (B.24)"
+                ),
+            )
+        )
+    if not stocky and not chs:
+        return tuple(steps)
+    if chs and not stocky:
+        return tuple(steps)
+    reaches = n_csm >= 1
+    steps.append(
+        DecisionStep(
+            f"Does the axial force alone reach N_csm,Rd? n_csm = {n_csm:.3g}",
+            "Yes: no moment can be carried, so the criterion is not satisfied"
+            if reaches
+            else "No: some capacity is left for the moment",
+            result.formula.value,
+            code(f"{clause}(1)"),
+        )
+    )
+    if reaches or chs:
+        return tuple(steps)
+    if result.formula is CombinedFormula.B23:
+        steps.append(
+            DecisionStep(
+                "Bending about one axis or two?",
+                "Two axes at once: the biaxial criterion B.23, with α_csm from n_csm",
+                "B.23",
+                code(f"{clause}, Formula (B.23)"),
+            )
+        )
+        return tuple(steps)
+    steps.append(
+        DecisionStep(
+            "Bending about one axis or two?",
+            _ONE_AXIS[result.formula],
+            result.formula.value,
+            code(f"{clause}, Formula ({result.formula.value})"),
+        )
+    )
+    if (
+        data.section_type is SectionType.I_SECTION
+        and result.a is not None
+        and (result.formula in (CombinedFormula.B26, CombinedFormula.B27))
+    ):
+        low = result.formula is CombinedFormula.B26
+        steps.append(
+            DecisionStep(
+                f"Is n_csm ≤ a? n_csm = {n_csm:.3g}, a = {result.a:.3g}",
+                "Yes: B.26, the flange moment capacity is untouched by the axial force"
+                if low
+                else "No: B.27, the capacity falls as the axial force rises above a",
+                result.formula.value,
+                code(f"{clause}, Formulae (B.26) and (B.27)"),
+            )
+        )
+    return tuple(steps)
 
 
 def require_supported(section_type: SectionType) -> None:

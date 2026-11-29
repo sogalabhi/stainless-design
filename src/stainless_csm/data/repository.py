@@ -97,3 +97,28 @@ def bending_parameter_rows() -> tuple[BendingParameterRow, ...]:
     """Table B.2, in the order it is printed."""
     records = _read_json("bending_parameters.json")["rows"]
     return tuple(BendingParameterRow(**record) for record in records)
+
+
+@dataclass(frozen=True, slots=True)
+class MemberLimitRow:
+    """One printed row of Table 8.3: the limit slenderness λ̄0 below which buckling is ignored."""
+
+    member_type: str  # machine key, e.g. "cold_formed_rhs"
+    label: str  # as printed
+    axis: str  # "major", "minor" or "any"
+    lambda_0: dict[str, float]  # by StainlessFamily value
+
+
+@cache
+def member_limit_rows() -> tuple[MemberLimitRow, ...]:
+    """Table 8.3 (λ̄0 only), in the order it is printed."""
+    records = _read_json("member_slenderness.json")["rows"]
+    return tuple(
+        MemberLimitRow(
+            member_type=r["member_type"],
+            label=r["label"],
+            axis=r["axis"],
+            lambda_0={family.value: float(r[family.value]) for family in StainlessFamily},
+        )
+        for r in records
+    )

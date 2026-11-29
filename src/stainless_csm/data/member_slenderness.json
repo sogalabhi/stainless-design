@@ -1,0 +1,14 @@
+{
+  "_comment": "Table 8.3 of EN 1993-1-4:2025, the limit slenderness lambda_0 for flexural buckling (only lambda_0 is held; alpha is not needed here). B.2 and 8.3.2.1(3) say buckling may be ignored for a relative slenderness up to lambda_0. One record per printed row; axis is major, minor or any (the printed row holds for every axis); the three numbers are for austenitic, duplex and ferritic steels. member_type is the machine key of the member types of the table.",
+  "rows": [
+    {"member_type": "hot_rolled_welded_i", "label": "Hot rolled and welded I-sections", "axis": "major", "austenitic": 0.2, "duplex": 0.3, "ferritic": 0.2},
+    {"member_type": "hot_rolled_welded_i", "label": "Hot rolled and welded I-sections", "axis": "minor", "austenitic": 0.2, "duplex": 0.3, "ferritic": 0.2},
+    {"member_type": "cold_formed_rhs", "label": "Cold-formed rectangular hollow sections", "axis": "any", "austenitic": 0.3, "duplex": 0.3, "ferritic": 0.2},
+    {"member_type": "cold_formed_chs", "label": "Cold-formed circular and elliptical hollow sections", "axis": "any", "austenitic": 0.2, "duplex": 0.3, "ferritic": 0.2},
+    {"member_type": "hot_finished_rhs", "label": "Hot finished rectangular hollow sections", "axis": "any", "austenitic": 0.2, "duplex": 0.2, "ferritic": 0.2},
+    {"member_type": "hot_finished_chs", "label": "Hot finished circular and elliptical hollow sections", "axis": "any", "austenitic": 0.2, "duplex": 0.2, "ferritic": 0.2},
+    {"member_type": "welded_box", "label": "Welded (including laser welded) box sections", "axis": "any", "austenitic": 0.2, "duplex": 0.2, "ferritic": 0.2},
+    {"member_type": "cold_formed_lipped_channel_hat", "label": "Cold-formed lipped channels and hat sections", "axis": "any", "austenitic": 0.2, "duplex": 0.2, "ferritic": 0.2},
+    {"member_type": "other_open", "label": "Other open sections", "axis": "any", "austenitic": 0.2, "duplex": 0.2, "ferritic": 0.2}
+  ]
+}

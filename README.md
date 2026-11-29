@@ -11,7 +11,9 @@ Internal units are always **N, mm, N/mm²**. Conversion to kN happens only when 
 
 | Clause | Content | Status |
 |---|---|---|
-| B.3 | General: CSM resistances replace 8.2 resistances; cold-formed f_ya, f_ua may be used | f_ya and f_ua are typed in as custom values (not computed) |
+| B.1, B.2 | Use of the annex, scope: I-sections, channels, T-sections, angles, RHS and CHS that satisfy the B.5 slenderness limits and the member limits of 8.3.2.1(3) and 8.3.3.1(3) | done 2026-11-29 (backend; website not yet): `POST /api/v1/summary` returns one check each for the section type (the six shapes; a custom drawing that is none of them, or disagrees with the chosen type, is "outside B.2" with the reason), the cross-section slenderness of each load case against the B.5 limit (1.60 plates, 0.60 tubes), lateral-torsional buckling (λ_LT ≤ 0.4) and flexural buckling per axis (λ̄ ≤ λ̄0 of **Table 8.3**, from `data/member_slenderness.json`, by member type, axis and steel family). Each check is *satisfied*, *not satisfied* or *not checked* (a status, not a refusal) with the reason and clause. The member type (Table 8.3) and λ̄ for each axis (member design, N_cr) are typed, no default; without them the check says "not checked: give λ̄ (member design, 8.3.2.1)". **B.2 cites "8.3.3.1(3)" but the printed clause is 8.3.3(3)**; the checks name the printed clause and say so |
+| B.3 | General: CSM resistances replace 8.2 resistances; cold-formed f_ya, f_ua may be used | done 2026-11-29 (backend; website not yet): `POST /api/v1/summary` runs every load case whose inputs are complete (tension, compression, bending about each axis, combined) and names each result as B.3(1) does: N_t,Rd = N_csm,t,Rd (B.1), N_c,Rd = N_csm,c,Rd (B.2), M_c,Rd = M_csm,c,Rd (B.3), and the B.6.4 criterion in place of EN 1993-1-1:2022, 8.2.9 (B.3(2)). A case is *computed*, *not applicable* (with the reason), *waiting for inputs* (which ones) or *invalid* (the message); none stops the others. f_ya and f_ua are still typed as custom enhanced values; the summary notes B.3(3) when they are used |
+| decision path | not a clause: the "which rule applies?" map (docs/ui-redesign-plan.md, 2a) | done 2026-11-29 (backend): every result of tension, compression, bending and combined carries `decision_path`, a list of plain questions with the answer, clause and source (for example "Is the beam braced against twisting? λ_LT = 0.3" → "Partly: 0.2 < λ_LT ≤ 0.4, so the gain is reduced" → B.6.3.1(2), B.18), built by the engine from the branch it took and never re-derived by a front end. The summary carries them per case |
 | B.4 | Material model: Formulas B.4, B.5, Table B.1, Figure B.1 | done |
 | B.5.1 | Base curves, Formulas B.6 (flat plates) and B.7 (circular hollow sections), with the Ω cap | done |
 | B.5.2 | Slenderness, Formulas B.8 to B.11 | done, conservative route (most slender plate); plates, circular hollow sections, or a numerical σ_cr,cs |
@@ -47,6 +49,7 @@ argument). The working shows such a value as "input", never as a clause.
 | W_el and W_pl about the axis of bending (the Use buttons may copy them from the geometry window, only on a click) | B.19, B.20 |
 | λ_LT | B.6.3.1 (the gate: up to 0.2 B.19 and B.20, 0.2 to 0.4 B.18, above 0.4 not applicable) |
 | M_c,Rd | 8.2.4 (outside Annex B; needed only for 0.2 < λ_LT ≤ 0.4, B.18) |
+| Member type (Table 8.3), and λ̄ about each axis from member design | B.2: λ̄ ≤ λ̄0 (8.3.2.1(3)); optional, "not checked" without them |
 | k_σ of each plate role for **bending** about the chosen axis (or a typed σ_cr,cs for bending), separate from the compression ones | B.9 for the section in bending |
 | Area A | B.12, B.15, B.16, B.21, B.22 (a_w, a_f) |
 | N_Ed (compression), M_y,Ed, M_z,Ed | B.21 to B.24 (outside Annex B: the design actions) |
@@ -55,7 +58,8 @@ argument). The working shows such a value as "input", never as a clause.
 | "Section has holes" (tension only; B.6.2 has no holes clause) | B.12 |
 | f_y, f_u and the family (or f_ya, f_ua when cold-formed, B.3(3)) | B.4 |
 
-The only lookup that is not an Annex B formula is the grade library (Table 5.1, with corrosion
+Table 8.3 (λ̄0, the member limits that B.2 refers to) is a second lookup from the same standard, in
+`data/member_slenderness.json`. Apart from it, the only lookup that is not an Annex B formula is the grade library (Table 5.1, with corrosion
 classes from Table A.3). It exists because grade, f_y and f_u are linked fields: picking a grade
 fills f_y, f_u and the family, f_y and f_u stay editable, and a combination that matches no grade is
 simply "Custom".
@@ -202,7 +206,7 @@ generated from it (`python -m stainless_csm.symbols`) and a test keeps the two i
 | M_el | Elastic moment: W_el f_y / γ_M0, the moment at first yield; a reference line, equal to Formula B.19 at ε_csm/ε_y = 1.0. | N mm | B.6.3.2 |
 | M_pl | Plastic moment: W_pl f_y / γ_M0, the factor in front of the bracket of Formula B.20; a reference line. | N mm | B.6.3.2 |
 | M_csm,c,Rd | CSM bending resistance: Design value of the CSM bending moment resistance of the cross-section about an axis of symmetry. | N mm | B.6.3.2 |
-| M_c,Rd | Bending resistance of the cross-section (8.2.4): The ordinary design bending resistance of 8.2.4, which B.18 interpolates towards; an input. | N mm | input |
+| M_c,Rd | Bending resistance of the cross-section (8.2.4): The ordinary design bending resistance of 8.2.4; B.3(1) allows M_csm,c,Rd in its place; an input for B.18. | N mm | input; B.3(1), Formula B.3 |
 | M_csm,int,Rd | Interpolated CSM bending resistance: Design CSM bending resistance for 0.2 < λ_LT ≤ 0.4, between M_csm,c,Rd and M_c,Rd. | N mm | B.6.3.1(2), Formula B.18 |
 | h_b | Depth along the bending direction: Distance between the extreme tension fibre and the extreme compression fibre; an input. | mm | B.6.3.3(3), input |
 | z_el | Elastic neutral axis position: Distance from the extreme tension fibre to the elastic neutral axis (through the centroid); an input. | mm | B.6.3.3(3), input |
@@ -259,6 +263,20 @@ generated from it (`python -m stainless_csm.symbols`) and a test keeps the two i
 | M_N,csm,Rd | Moment resistance of a tube with axial force: The CSM bending resistance of a circular hollow section reduced by the axial force, M_csm,c,Rd (1 − n_csm^1.7). | N mm | B.6.4.3(1), Formula B.28 |
 | criterion (B.28) | Criterion B.28: M_Ed over M_N,csm,Rd for a circular hollow section with λ_c,cs up to 0.27; satisfied when it does not exceed 1. | - | B.6.4.3(1), Formula B.28 |
 | criterion (B.29) | Criterion B.29: The linear sum of the axial and moment ratios of a circular hollow section with λ_c,cs above 0.27; satisfied when it does not exceed 1. | - | B.6.4.3(2), Formula B.29 |
+
+**Scope and summary (B.1 to B.3)**
+
+| Symbol | Meaning | Unit | Clause |
+|---|---|---|---|
+| N_t,Rd | Design tension resistance (8.2): The tension resistance of the cross-section in 8.2; B.3(1) allows N_csm,t,Rd in its place. | N | B.3(1), Formula B.1 |
+| N_c,Rd | Design compression resistance (8.2): The compression resistance of the cross-section in 8.2; B.3(1) allows N_csm,c,Rd in its place. | N | B.3(1), Formula B.2 |
+| λ̄ | Relative member slenderness: How slender the member is against flexural buckling about one axis; from member design (N_cr), an input. | - | 8.3.2.1(3), input |
+| λ̄0 | Limit slenderness (Table 8.3): The member slenderness up to which flexural buckling may be ignored; Table 8.3, by member type, axis and steel family. | - | 8.3.2.1(3), Table 8.3 |
+| member type | Member type (Table 8.3): The kind of member (hot rolled I-section, cold-formed RHS, ...) that sets λ̄0 in Table 8.3; an input. | - | 8.3.2.1(3), Table 8.3, input |
+| λ_p,cs vs 1.60 | Plate slenderness against the B.5 limit: The check that a section of flat plates is slender enough for B.5.1 to apply (B.2); working step. | - | B.2(1), B.5.1 |
+| λ_c,cs vs 0.60 | Tube slenderness against the B.5 limit: The check that a circular hollow section is slender enough for B.5.1 to apply (B.2); working step. | - | B.2(1), B.5.1 |
+| λ_LT vs 0.4 | Lateral-torsional slenderness against 0.4: The check that lateral-torsional buckling may be ignored (B.2); working step. | - | 8.3.3(3), cited in B.2 as 8.3.3.1(3) |
+| λ̄ vs λ̄0 | Member slenderness against Table 8.3: The check that flexural buckling may be ignored about one axis (B.2); working step. | - | 8.3.2.1(3), Table 8.3 |
 <!-- symbols:end -->
 
 ## Layout
@@ -456,6 +474,8 @@ The API port is 8100 (8000 is often taken by other dev servers); change it with
 | POST | `/api/v1/deformation-capacity` | B.5, with 8.2.2(5) for a section template (`geometry.kind = "template"`) |
 | POST | `/api/v1/section-properties` | not a clause: reference geometry (A, centroid, I, W_el, W_pl, plastic axes, shear centre) from the template dimensions; needs r_o (RHS) or r (angle) |
 | POST | `/api/v1/section-properties/custom` | not a clause: the same for nodes and links, plus `detected`: the shape (I-section, channel, T-section, angle, RHS or none, with the reason), symmetry about y-y and z-z, legs, dimensions and plate roles; geometry, not a rule of EN 1993-1-4 |
+| POST | `/api/v1/summary` | B.1 to B.3: one material and the inputs of each load case (as their own endpoints take them, without the material), optional `member_type` and `member_lambda_major` / `member_lambda_minor`. Returns `cases` (each *computed* with its resistances named as B.3(1), or *not_applicable* / *waiting* / *invalid*, with `reason`, `missing` and `decision_path`), the combined `verdict` as B.3(2), and `scope` (checks with status, reason and clause, the B.3(3) notes, and their working). Missing inputs never become defaults |
+| GET | `/api/v1/member-types` | Table 8.3: the member types and λ̄0 by axis and steel family |
 | POST | `/api/v1/section-comparison` | B.5 and B.4 for the section made thicker and thinner (t_w, t_f and t are multiplied; c is derived again at each point) |
 
 Domain errors come back as HTTP 422 with a plain message and an `error_type`. Interactive docs are

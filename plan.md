@@ -23,8 +23,8 @@ Rules that stay in force (from the README and the project notes):
 
 | Clause | Formulas | What it gives | Status |
 |---|---|---|---|
-| B.1, B.2 | none | Scope: I-sections, channels, T-sections, angles, RHS, CHS that meet the B.5 slenderness limits and the member limits of 8.3.2.1(3) and 8.3.3.1(3) | partly: slenderness limits enforced, member limits not checked (outside Annex B) |
-| B.3 | B.1, B.2, B.3 | CSM resistances replace N_t,Rd, N_c,Rd, M_c,Rd of 8.2; f_ya and f_ua may replace f_y and f_u | f_ya and f_ua typed in; the replacement is only stated, not wired into a summary |
+| B.1, B.2 | none | Scope: I-sections, channels, T-sections, angles, RHS, CHS that meet the B.5 slenderness limits and the member limits of 8.3.2.1(3) and 8.3.3.1(3) | DONE 2026-11-29 (backend: `csm/scope.py`, `POST /api/v1/summary`; no UI yet; section 9, "Decided 2026-11-29 (B.1 to B.3)"). Every check is satisfied / not satisfied / not checked with reason and clause; the member limits use Table 8.3 (`data/member_slenderness.json`) and typed λ̄ and member type |
+| B.3 | B.1, B.2, B.3 | CSM resistances replace N_t,Rd, N_c,Rd, M_c,Rd of 8.2; f_ya and f_ua may replace f_y and f_u | DONE 2026-11-29 (backend: `services.run_summary`, `POST /api/v1/summary`): each result named as B.3(1) replaces it; B.6.4 criterion as B.3(2); f_ya and f_ua typed (B.3(3) noted when the enhanced option is ticked). Every result also carries a `decision_path` (the "which rule applies?" map of docs/ui-redesign-plan.md, 2a) |
 | B.4 | B.4, B.5, Table B.1, Figure B.1 | Bilinear material model | done |
 | B.5.1 | B.6, B.7 | Base curve ε_csm/ε_y for plates and CHS, with the Ω cap | done |
 | B.5.2 | B.8 to B.11 | λ_p,cs, λ_c,cs, σ_cr,p, σ_cr,c | done (conservative most-slender-plate route, or a typed σ_cr,cs); a numerical σ_cr,cs by finite strip (B.5.2(2)) is phase 2b, section 4g |
@@ -109,6 +109,7 @@ The user picks the section type and axis; the aspect ratio comes from their h an
 | λ_LT | B.6.3.1 gate, B.18 | Typed input for every bending check. It selects the route: λ_LT ≤ 0.2 gives B.19 or B.20; 0.2 < λ_LT ≤ 0.4 gives B.18; above 0.4 CSM does not apply (section 8, item 6). From member design, outside Annex B |
 | M_c,Rd | B.18 | Needed only for 0.2 < λ_LT ≤ 0.4, from 8.2.4: outside Annex B |
 | N_Ed, M_Ed, M_y,Ed, M_z,Ed | B.21 to B.29 | design actions, typed by the user |
+| Member type (Table 8.3), λ̄ about each buckling axis | B.2 (8.3.2.1(3)) | the member type is the user's choice among the rows of Table 8.3 (in the standard, so a lookup, no default); λ̄ is member design (N_cr), outside Annex B, typed. Both optional: without them the member check is "not checked" |
 | Elastic and plastic neutral axis positions, distances to the extreme fibres, first-yield fibre | B.6.3.3 | section properties, typed by the user. The design axis is then the midway position printed in B.6.3.3(3), or a cross-section equilibrium solve (B.6.3.3(3) allows it; the method is cited, section 9); the user chooses |
 | γ_M0, Ω, ν, k_σ, E | as today | already inputs |
 
@@ -143,7 +144,7 @@ README row marked done. A contract test (service against API) covers every new e
 | 3b | detection of the type and symmetry of a custom section (for B.6.3.3, B.6.4, Table B.2, B.2 scope), DONE 2026-11-29 (backend) | `sections/detect.py`: `detect_custom_section(nodes, links)` merges straight chains, reads the pattern of the plates (RHS, I-section, T-section, channel, angle, else none with the reason), mirrors every plate in y-y and z-z for the symmetry, gives h, b, thicknesses, equal legs and a role per link (internal, outstand, free); `services.run_bending` uses it when `symmetric_about_axis` is not typed (and for h/b and legs of Table B.2); typed choices win and are noted; `POST /api/v1/section-properties/custom` returns `detected`, bending and compression return `detected_section` | the UI shows "Detected: ..." with a "Wrong? Edit" dialog (not built) |
 | 4 | B.6.4.1 RHS, DONE 2026-11-29 (backend) | `csm/combined.py`: B.21 to B.24 for RHS. Refuses bending with tension, and channels, T-sections and angles (outside B.6.4, B.3(2)). I-sections and CHS show "not built yet (phase 5)", which is not a refusal | interaction curve; biaxial surface |
 | 5 | B.6.4.2 and B.6.4.3 DONE 2026-11-29 (backend) | B.25 to B.27, I-section values for B.23, B.28 and B.29. Refuses channels, T-sections and angles, which fall under EN 1993-1-1 8.2.9 (outside the Annex) | I-section and CHS interaction curves |
-| 6 | B.1 to B.3 wrapper | an applicability gate (section type, slenderness limits, a reminder of the member limits), and a summary that places N_csm,t,Rd, N_csm,Rd, M_csm,c,Rd where 8.2 uses N_t,Rd, N_c,Rd, M_c,Rd | "Summary" page: all resistances in one place, with the flow diagram |
+| 6 | B.1 to B.3 wrapper, DONE 2026-11-29 (backend) | an applicability gate (section type, slenderness limits, a reminder of the member limits), and a summary that places N_csm,t,Rd, N_csm,Rd, M_csm,c,Rd where 8.2 uses N_t,Rd, N_c,Rd, M_c,Rd | "Summary" page: all resistances in one place, with the flow diagram |
 | 7 | polish | generic input sweep, report export, remaining 3D surfaces | see section 5 |
 | 8 | tests | bring the out-of-date front-end tests up to date and fix `make_fixtures.py` (deferred on purpose until the site is feature-complete) | |
 
@@ -160,7 +161,7 @@ browser checks are.
 | B.6.3.3 unsymmetric sections (phase 3), DONE 2026-11-29 (backend) | 1 to 2 days | Sonnet, from a spec by Opus | Opus |
 | B.6.4.1 combined loading, rectangular hollow sections (phase 4), DONE 2026-11-29 (backend) | about 1 day | Sonnet | Opus |
 | B.6.4.2 and B.6.4.3, I-sections and circular hollow sections (phase 5); both DONE 2026-11-29 (backend) | about 1 day | Sonnet | Opus |
-| B.1 to B.3 checks and the summary page (phase 6) | half a day to 1 day | Sonnet | Opus |
+| B.1 to B.3 checks and the summary page (phase 6); backend DONE 2026-11-29, page to do | half a day to 1 day | Sonnet | Opus |
 | Finite strip, B.5.2(2) (phase 2b) | 2 to 3 days; the spike can fail | Sonnet | Opus |
 
 About one to two weeks of focused sessions without the finite strip, two to three with it. The charts of
@@ -1155,7 +1156,8 @@ the gain surface, the 3D stub column and the stocky-against-slender view with re
 4. B.6.3.3 gives a procedure, not a formula. The outer-fibre tensile strain follows from a linear strain distribution about the neutral axis (ε_csm,t = ε_csm times the distance to the tension fibre over the distance to the compression fibre). That relation is derived, not printed, so the working states it. B.6.3.3(3) lets the design neutral axis come from cross-section equilibrium or, as an approximation, from the midway position; the code gives no procedure for the equilibrium solve, so that route needs a cited source (section 9).
 5. B.6.3.1 (1) says "from B.6.3.1 or B.6.3.2" where B.6.3.2 and B.6.3.3 appear meant. Follow the intent: B.6.3.2 for an axis of symmetry, B.6.3.3 otherwise.
 6. B.18 is silent for λ_LT above 0.4 and when M_csm,c,Rd does not exceed M_c,Rd. Report "CSM does not apply" or "use the 8.2.4 value" instead of inventing a rule.
-7. B.2 requires the member slenderness limits of 8.3.2.1(3) and 8.3.3.1(3). Those are outside Annex B, so the tool states the requirement and does not check it.
+7. B.2 requires the member slenderness limits of 8.3.2.1(3) and 8.3.3.1(3). The limits are in the same standard (Table 8.3 gives λ̄0; 8.3.3(3) gives 0.4), so they are checked, but the member slenderness λ̄ itself comes from member design (N_cr), outside Annex B: it is a typed input, and without it the check is reported as "not checked", never assumed (superseded: the first version only stated the requirement).
+7a. B.2 cites "8.3.3.1(3)" for lateral-torsional buckling, but the printed clause is 8.3.3(3): "Lateral torsional buckling effects may be ignored and only cross sectional checks apply when the relative slenderness λ̄_LT ≤ 0,4". It is read as a cross-reference slip. The checks, the working and the README name the printed clause and say B.2 cites it as 8.3.3.1(3).
 8. B.5.2(2) and (3): σ_cr,cs from reference [9] and k_σ from EN 1993-1-5:2024, 6.4.1 are not in the PDF. They stay inputs.
 9. For n_csm ≥ 1, B.21, B.25 and B.27 give a moment capacity of zero or less, and B.28 does the same at n = 1 and above. The moment criterion cannot then be met. Recommended: show "not satisfied" with the reason, never a negative capacity. This is one of the section 9 decisions for you to confirm.
 10. B.6.3.3(1) says "as indicated in B.6.3.1", the same slip as item 5. It means B.6.3.2, which holds B.19, B.20 and Table B.2.
@@ -1230,6 +1232,15 @@ the gain surface, the 3D stub column and the stocky-against-slender view with re
 - The standard names one moment M_Ed. A tube has no preferred axis, so the request takes `m_ed`, or `m_y_ed` and `m_z_ed` whose resultant sqrt(M_y,Ed^2 + M_z,Ed^2) is used (a DERIVED trace step: not printed in Annex B, from the rotational symmetry of the tube; a note and the README say so). Both forms at once are an InvalidSectionError. For the other sections `m_y_ed` and `m_z_ed` stay required.
 - B.28 at n_csm >= 1 gives zero or negative capacity: "not satisfied" with the reason, no capacity shown (as B.6.4.1). B.29 is linear and just evaluated; if it fails with n_csm >= 1 the reason says the axial force alone reaches N_csm,Rd. M_Ed = 0 gives the axial-only check.
 - A CHS needs no b, h or t, so the response has them null (`b`, `t` now nullable) and adds `m_ed` (the one used), `m_n_rd` (M_N,csm,Rd of B.28) and `bending`. Interaction curves: `chs_b28` (1 - n^1.7) and `chs_b29` (1 - n) against n_csm, for the CHS chart.
+
+**Decided 2026-11-29 (B.1 to B.3 readings, built in the backend):**
+
+- The scope checks have three statuses: satisfied, not satisfied, not checked. "Not checked" is where a value has not been given (member type, λ̄, λ_LT, section type), a status and not a refusal. A custom drawing that is none of the six shapes, or whose detected shape differs from the chosen section type, is "not satisfied": outside B.2, with the reason. The resistance is still calculated from what was typed; the scope says it is outside Annex B.
+- Cross-section slenderness is checked against the B.5 limit for every load case that gives a geometry (1.60 plates, 0.60 tubes); a case beyond it is "not applicable" and its scope check "not satisfied". Tension needs only the area, so its slenderness is "not checked".
+- Member limits: λ̄0 is Table 8.3 by member type, axis (major or minor; "any" where the table prints one row) and the steel family of the material; λ̄ ≤ λ̄0 is satisfied (equality included, as 8.3.2.1(3) writes "≤"). One check per axis. Lateral-torsional buckling: λ̄_LT ≤ 0.4 (8.3.3(3), cited by B.2 as 8.3.3.1(3), section 8 item 7a), for each bending case and each axis with a moment in the combined case.
+- B.3(1): the summary names N_t,Rd = N_csm,t,Rd (B.1), N_c,Rd = N_csm,c,Rd (B.2), M_c,Rd = M_csm,c,Rd (B.3). Where B.18 applies (0.2 < λ_LT ≤ 0.4) a second row names M_csm,int,Rd, the design resistance of B.6.3.1(2). B.3(2): the combined case gives the B.6.4 criterion as the verdict (the Annex B criterion alone). B.3(3): a note when the enhanced strengths are used; Annex B does not say how to check they came from 5.1.2.3.
+- A load case is computed, not applicable, waiting for inputs, or invalid; none stops the others. "Waiting" comes from a `MissingInputError` (a kind of `InvalidSectionError`, so the other endpoints still answer 422 with the same `error_type`).
+- The decision path (`core/decision.py`, `DecisionStep(question, answer, clause, source)`) is built inside each engine module from the branch it took (tension strain limit, B.5.1 stocky or slender, B.15/B.16, B.19/B.20, B.6.3.2/B.6.3.3 with the fibre that governs, λ_LT ≤ 0.2 or B.18, B.21 to B.29). A combined result joins the compression, bending and B.6.4 paths with the stage in front of each question. For a custom section the symmetry step also says whether the drawing or the user decided.
 
 - B.6.4 may show "satisfied / not satisfied", labelled as the Annex B criterion alone. This is the
   one exception to "numbers only", and the README says so. N_Ed, M_y,Ed and M_z,Ed are typed inputs.

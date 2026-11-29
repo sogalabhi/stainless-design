@@ -9,6 +9,7 @@ from enum import Enum
 
 from stainless_csm.config.national_annex import TENSION_STRAIN_RATIO_CAP
 from stainless_csm.core import units
+from stainless_csm.core.decision import DecisionStep
 from stainless_csm.core.enums import SectionType
 from stainless_csm.core.errors import InvalidMaterialError, NotApplicableError
 from stainless_csm.core.latex import tex
@@ -58,6 +59,7 @@ class TensionResult:
     frames: StageFrames  # the section loaded from zero strain to ε_csm,t (the Section Stage slider)
     notes: tuple[str, ...]
     trace: CalcTrace
+    decision_path: tuple[DecisionStep, ...] = ()
 
 
 class CSMTension:
@@ -197,6 +199,27 @@ class CSMTension:
             code("B.6.1(1), Formula (B.12)"),
         )
         yield_resistance = data.area * fy / data.gamma_m0
+        decision_path = (
+            DecisionStep(
+                "Does the section have holes?",
+                "No: the CSM tension rule covers sections without holes",
+                "B.6.1(1)",
+                code("B.6.1(1)"),
+            ),
+            DecisionStep(
+                "Which strain limit governs: 15 or C₁ε_u/ε_y? "
+                f"(C₁ε_u/ε_y = {model.strain_limit_ratio_c1:.3g})",
+                (
+                    "The fixed limit 15, because C₁ε_u/ε_y is not below it: "
+                    f"ε_csm,t/ε_y = {ratio:g}"
+                    if governing is GoverningStrainLimit.FIXED_LIMIT_15
+                    else "The material ductility C₁ε_u/ε_y, because it is below the fixed limit "
+                    f"15: ε_csm,t/ε_y = {ratio:.4g}"
+                ),
+                "B.6.1(1), B.14",
+                code("B.6.1(1), Formula (B.14)"),
+            ),
+        )
         return TensionResult(
             strain_ratio=ratio,
             governing=governing,
@@ -208,4 +231,5 @@ class CSMTension:
             frames=tension_frames(model, ratio),
             notes=tuple(notes),
             trace=trace,
+            decision_path=decision_path,
         )

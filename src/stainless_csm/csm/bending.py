@@ -38,16 +38,18 @@ from dataclasses import dataclass
 from enum import Enum
 
 from stainless_csm.core import units
+from stainless_csm.core.decision import DecisionStep
 from stainless_csm.core.enums import SectionType
 from stainless_csm.core.errors import (
     InvalidMaterialError,
     InvalidSectionError,
+    MissingInputError,
     NotApplicableError,
     NotBuiltYetError,
 )
 from stainless_csm.core.latex import tex
 from stainless_csm.core.trace import CalcStep, CalcTrace, Source, SourceKind, code, user_input
-from stainless_csm.csm.deformation_capacity import DeformationResult
+from stainless_csm.csm.deformation_capacity import DeformationResult, decision_step
 from stainless_csm.csm.equilibrium import equilibrium_axis
 from stainless_csm.csm.stage import StageFrames, bending_frames
 from stainless_csm.data.repository import BendingParameterRow, bending_parameter_rows
@@ -109,9 +111,10 @@ def about_axis_of_symmetry(section_type: SectionType, axis: BendingAxis | None) 
 def require_axis(section_type: SectionType, axis: BendingAxis | None) -> None:
     """A circular hollow section bends alike about every axis; any other shape needs the choice."""
     if axis is None and section_type is not SectionType.CHS:
-        raise InvalidSectionError(
+        raise MissingInputError(
             "Please give the axis of bending (major y-y or minor z-z): Table B.2 and the "
-            "section moduli depend on it."
+            "section moduli depend on it.",
+            ("axis of bending",),
         )
 
 
@@ -211,12 +214,13 @@ def require_neutral_axis(
     """B.6.3.3 needs the typed neutral-axis inputs; nothing is assumed."""
     if requires_max_strain(section_type, axis, symmetric_about_axis) and neutral_axis is None:
         where = f"{section_type.value}, {axis.value} axis" if axis else section_type.value
-        raise InvalidSectionError(
+        raise MissingInputError(
             f"B.6.3.3: the {where} is not an axis of symmetry, so ε_csm,max and the fibre that "
             "yields first are needed. Please give the section depth along the bending direction, "
             "the position of the elastic neutral axis (from the extreme tension fibre), the "
             "design-axis method (midway or equilibrium) and, for the midway method, the position "
-            "of the plastic neutral axis."
+            "of the plastic neutral axis.",
+            ("section depth", "elastic neutral axis", "design-axis method"),
         )
 
 
@@ -228,10 +232,11 @@ def interpolates(lambda_lt: float) -> bool:
 def require_m_c_rd(lambda_lt: float, m_c_rd: float | None) -> None:
     """B.18 needs M_c,Rd of 8.2.4, which is outside Annex B and so an input."""
     if interpolates(lambda_lt) and m_c_rd is None:
-        raise InvalidSectionError(
+        raise MissingInputError(
             f"Please give M_c,Rd, the bending resistance of 8.2.4: λ_LT = {lambda_lt:g} lies "
             f"between {LAMBDA_LT_DIRECT:g} and {LAMBDA_LT_LIMIT:g}, so B.6.3.1(2) interpolates "
-            "between M_csm,c,Rd and M_c,Rd (Formula B.18)."
+            "between M_csm,c,Rd and M_c,Rd (Formula B.18).",
+            ("M_c,Rd",),
         )
 
 
@@ -427,6 +432,7 @@ class BendingResult:
     interpolated_resistance: float | None = None
     # B.6.3.3, for a shape about an axis that is not one of symmetry only
     max_strain: MaxStrainResult | None = None
+    decision_path: tuple[DecisionStep, ...] = ()
 
     @property
     def design_strain_ratio(self) -> float:
@@ -439,6 +445,128 @@ class BendingResult:
         if self.interpolated_resistance is not None:
             return self.interpolated_resistance
         return self.resistance
+
+
+def _decision_path(
+    data: BendingInput,
+    formula: BendingFormula,
+    ratio: float,
+    alpha: float,
+    max_strain: MaxStrainResult | None,
+    m_csm_c_rd: float,
+) -> tuple[DecisionStep, ...]:
+    """The questions behind a bending result, from the branches the engine took. B.6.3.3 ran
+    (`max_strain` is set) exactly where the bending axis is not an axis of symmetry."""
+    symmetric = max_strain is None
+    lam = data.lambda_lt
+    axis = "" if data.axis is None else f" ({data.axis.value} axis)"
+    steps = [decision_step(data.deformation)]
+    if data.section_type is SectionType.CHS:
+        steps.append(
+            DecisionStep(
+                "Is the bending axis an axis of symmetry of the section?",
+                "Yes: a tube is symmetric about every axis, so B.6.3.2 applies",
+                "B.6.3.2",
+                code("B.6.3.2(1)"),
+            )
+        )
+    else:
+        decided = (
+            "by the shape of the section"
+            if data.symmetric_about_axis is None
+            else "as you set it or as detected from the drawing"
+        )
+        steps.append(
+            DecisionStep(
+                f"Is the bending axis an axis of symmetry of the section?{axis}",
+                (
+                    f"Yes, {decided}: B.6.3.2"
+                    if symmetric
+                    else f"No, {decided}: one side reaches its limit first, so B.6.3.3 checks "
+                    "the more strained fibre"
+                ),
+                "B.6.3.2" if symmetric else "B.6.3.3",
+                code("B.6.3.2(1)" if symmetric else "B.6.3.3(1)"),
+            )
+        )
+    if interpolates(lam):
+        steps.append(
+            DecisionStep(
+                f"Is the beam braced against twisting? λ_LT = {lam:g}",
+                "Partly: 0.2 < λ_LT ≤ 0.4, so the gain is reduced by interpolating towards the "
+                "ordinary resistance M_c,Rd",
+                "B.6.3.1(2), B.18",
+                code("B.6.3.1(2), Formula (B.18)"),
+            )
+        )
+    else:
+        steps.append(
+            DecisionStep(
+                f"Is the beam braced against twisting? λ_LT = {lam:g}",
+                "Yes: λ_LT ≤ 0.2, so the full CSM resistance applies (B.19 or B.20)",
+                "B.6.3.1(1)",
+                code("B.6.3.1(1)"),
+            )
+        )
+    if max_strain is not None:
+        governs = (
+            "the tension fibre"
+            if max_strain.tension_ratio > max_strain.compression_ratio
+            else "the compression fibre"
+        )
+        steps.append(
+            DecisionStep(
+                "Which fibre reaches the larger strain? "
+                f"compression ε_csm/ε_y = {max_strain.compression_ratio:.3g}, tension "
+                f"ε_csm,t/ε_y = {max_strain.tension_ratio:.3g}",
+                f"{governs.capitalize()}: ε_csm,max/ε_y = {max_strain.max_ratio:.3g} replaces "
+                "ε_csm/ε_y in the formula",
+                "B.6.3.3(1)",
+                code("B.6.3.3(1)"),
+            )
+        )
+        steps.append(
+            DecisionStep(
+                "Does the section go beyond yield at the elastic neutral axis? "
+                f"ε_csm,max/ε_y = {max_strain.elastic_tension_ratio:.3g} "
+                f"(compression side {max_strain.compression_ratio:.3g})",
+                (
+                    f"Yes: the design neutral axis is found again ({max_strain.method.value} "
+                    "method) and ε_csm,t follows from it"
+                    if max_strain.recalculated
+                    else "No: the elastic neutral axis stands"
+                ),
+                "B.6.3.3(2), B.6.3.3(3)",
+                code("B.6.3.3(2) and (3)"),
+            )
+        )
+    stocky = formula is BendingFormula.B20
+    steps.append(
+        DecisionStep(
+            f"Slender or stocky? {'ε_csm,max' if max_strain is not None else 'ε_csm'}/ε_y = "
+            f"{ratio:.3g}",
+            (
+                "Stocky (1 or more): strain hardening and the plastic reserve count, with the "
+                f"parameter α = {alpha:g} of Table B.2"
+                if stocky
+                else "Slender (below 1): it buckles before it yields, so the resistance stays "
+                "below the elastic moment (W_pl and α are not used)"
+            ),
+            formula.value,
+            code("B.6.3.2(1), Formulae (B.19) and (B.20)"),
+        )
+    )
+    if interpolates(lam):
+        steps.append(
+            DecisionStep(
+                "Is the CSM moment above the ordinary resistance? "
+                f"M_csm,c,Rd = {m_csm_c_rd:.6g} N mm against M_c,Rd = {data.m_c_rd:.6g} N mm",
+                "Yes: B.18 interpolates between them",
+                "B.6.3.1(2), B.18",
+                code("B.6.3.1(2)"),
+            )
+        )
+    return tuple(steps)
 
 
 def _aspect_text(row: BendingParameterRow) -> str:
@@ -735,6 +863,7 @@ class CSMBending:
         )
         if frames.fallback:
             notes.append(frames.fallback)
+        decision_path = _decision_path(data, formula, ratio, row.alpha, max_strain, resistance)
         return BendingResult(
             strain_ratio=ratio_csm,
             formula=formula,
@@ -751,6 +880,7 @@ class CSMBending:
             m_c_rd=data.m_c_rd if b18 else None,
             interpolated_resistance=interpolated,
             max_strain=max_strain,
+            decision_path=decision_path,
         )
 
     @staticmethod

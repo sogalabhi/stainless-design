@@ -23,3 +23,15 @@ class InvalidSectionError(CSMError):
 
 class NotBuiltYetError(CSMError):
     """The case belongs to Annex B but this tool does not calculate it yet. Not a refusal."""
+
+
+class MissingInputError(InvalidSectionError):
+    """A value the check needs has not been given yet. `missing` names what to give.
+
+    A kind of InvalidSectionError, so every caller that catches that keeps working; the summary
+    reports it as "waiting for inputs" instead of a failure.
+    """
+
+    def __init__(self, message: str, missing: tuple[str, ...] = ()) -> None:
+        super().__init__(message)
+        self.missing = missing

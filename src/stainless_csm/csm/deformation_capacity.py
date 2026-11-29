@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 from stainless_csm.core import units
+from stainless_csm.core.decision import DecisionStep
 from stainless_csm.core.errors import InvalidSectionError, NotApplicableError
 from stainless_csm.core.latex import tex
 from stainless_csm.core.trace import CalcStep, CalcTrace, Source, code
@@ -281,3 +282,34 @@ class CSMDeformationCapacity:
         return DeformationResult(
             family, lam, zone, cap, cap_source, raw, capped, ratio, strain, None, trace
         )
+
+
+def decision_step(result: DeformationResult) -> DecisionStep:
+    """B.5.1 as a question: is the section stocky or slender, and what held the strain limit."""
+    plates = result.family is SectionFamily.FLAT_PLATES
+    limits = LIMITS[result.family]
+    symbol = "λ_p,cs" if plates else "λ_c,cs"
+    formula = "B.6" if plates else "B.7"
+    question = (
+        f"Is the section stocky or slender? {symbol} = {result.slenderness:.3g} "
+        f"(the base curve changes at {limits.switch:g})"
+    )
+    clause = f"B.5.1, {formula}"
+    if result.zone is Zone.NOT_ALLOWED:
+        answer = (
+            f"Too slender: {symbol} is above {limits.upper:g}, so the CSM does not apply "
+            "(use the classic cross-section resistance of 8.2)"
+        )
+    elif result.zone is Zone.STOCKY:
+        held = (
+            f"held to the cap {result.cap:.3g} ({result.cap_source.value})"
+            if result.capped
+            else f"the base curve value {result.raw_ratio:.3g}, below the cap {result.cap:.3g}"
+        )
+        answer = f"Stocky ({symbol} ≤ {limits.switch:g}): the strain limit is {held}"
+    else:
+        answer = (
+            f"Slender ({limits.switch:g} < {symbol} ≤ {limits.upper:g}): "
+            f"the strain limit is read from the falling base curve, {result.raw_ratio:.3g}"
+        )
+    return DecisionStep(question, answer, clause, code(f"B.5.1(1), Formula ({formula})"))

@@ -5,6 +5,7 @@ from typing import Literal
 from stainless_csm import formatting as fmt
 from stainless_csm import services
 from stainless_csm.api import schemas as s
+from stainless_csm.core.decision import DecisionStep
 from stainless_csm.core.enums import SectionType, StainlessFamily
 from stainless_csm.core.trace import CalcStep, CalcTrace, source_of
 from stainless_csm.csm.bending import (
@@ -16,10 +17,11 @@ from stainless_csm.csm.bending import (
 )
 from stainless_csm.csm.combined import InteractionCurves
 from stainless_csm.csm.deformation_capacity import LIMITS, DeformationResult, SectionFamily
+from stainless_csm.csm.scope import MemberType, ScopeReport, ScopeStatus
 from stainless_csm.csm.slenderness import SlendernessResult
 from stainless_csm.csm.stage import StageFrames
 from stainless_csm.csm.stress_resultants import Resultants
-from stainless_csm.data.repository import GradeRepository, csm_coefficients_for
+from stainless_csm.data.repository import GradeRepository, csm_coefficients_for, member_limit_rows
 from stainless_csm.material_models.csm_bilinear import CSMBilinearModel
 from stainless_csm.materials.material import Material
 from stainless_csm.sections import detect
@@ -117,6 +119,18 @@ def trace_steps(trace: CalcTrace) -> list[s.TraceStepOut]:
     ]
 
 
+def decision_path_out(path: tuple[DecisionStep, ...]) -> list[s.DecisionStepOut]:
+    return [
+        s.DecisionStepOut(
+            question=step.question,
+            answer=step.answer,
+            clause=step.clause,
+            source=s.SourceOut(kind=step.source.kind, citation=step.source.citation),
+        )
+        for step in path
+    ]
+
+
 def resultants_out(r: Resultants) -> s.ResultantsOut:
     return s.ResultantsOut(
         force_compression=r.force_compression,
@@ -184,6 +198,16 @@ _FAMILY_KEYS = {
 
 
 def deformation_form(request: s.DeformationRequest) -> services.DeformationForm:
+    return services.DeformationForm(
+        geometry=geometry_form(request.geometry),
+        omega=request.omega,
+        poisson_ratio=request.poisson_ratio,
+    )
+
+
+def _deformation(
+    request: s.CompressionCase | s.BendingCase | s.CombinedCase,
+) -> services.DeformationForm:
     return services.DeformationForm(
         geometry=geometry_form(request.geometry),
         omega=request.omega,
@@ -292,21 +316,14 @@ def family_key(family: SectionFamily) -> s.FamilyKey:
 # --- compression -----------------------------------------------------------------------
 
 
-def compression_form(request: s.CompressionRequest) -> services.CompressionForm:
+def compression_form(request: s.CompressionCase) -> services.CompressionForm:
     nodes, links = (
         ([], [])
         if request.custom_section is None
         else custom_nodes_and_links(request.custom_section)
     )
     return services.CompressionForm(
-        deformation=deformation_form(
-            s.DeformationRequest(
-                material=request.material,
-                geometry=request.geometry,
-                omega=request.omega,
-                poisson_ratio=request.poisson_ratio,
-            )
-        ),
+        deformation=_deformation(request),
         area=request.area,
         gamma_m0=request.gamma_m0,
         custom_nodes=tuple(nodes),
@@ -317,7 +334,7 @@ def compression_form(request: s.CompressionRequest) -> services.CompressionForm:
 # --- bending ---------------------------------------------------------------------------
 
 
-def bending_form(request: s.BendingRequest) -> services.BendingForm:
+def bending_form(request: s.BendingCase) -> services.BendingForm:
     """The bending request: its geometry carries the k_sigma (or sigma_cr,cs) of bending."""
     nodes, links = (
         ([], [])
@@ -325,14 +342,7 @@ def bending_form(request: s.BendingRequest) -> services.BendingForm:
         else custom_nodes_and_links(request.custom_section)
     )
     return services.BendingForm(
-        deformation=deformation_form(
-            s.DeformationRequest(
-                material=request.material,
-                geometry=request.geometry,
-                omega=request.omega,
-                poisson_ratio=request.poisson_ratio,
-            )
-        ),
+        deformation=_deformation(request),
         section_type=request.section_type,
         axis=None if request.axis is None else BendingAxis(request.axis.value),
         w_el=request.w_el,
@@ -415,7 +425,7 @@ def _axis_form(request: s.CombinedAxisRequest | None) -> services.CombinedAxisFo
     )
 
 
-def combined_form(request: s.CombinedRequest) -> services.CombinedForm:
+def combined_form(request: s.CombinedCase) -> services.CombinedForm:
     nodes, links = (
         ([], [])
         if request.custom_section is None
@@ -423,14 +433,7 @@ def combined_form(request: s.CombinedRequest) -> services.CombinedForm:
     )
     return services.CombinedForm(
         section_type=request.section_type,
-        compression=deformation_form(
-            s.DeformationRequest(
-                material=request.material,
-                geometry=request.geometry,
-                omega=request.omega,
-                poisson_ratio=request.poisson_ratio,
-            )
-        ),
+        compression=_deformation(request),
         area=request.area,
         gamma_m0=request.gamma_m0,
         n_ed=request.n_ed,
@@ -750,3 +753,106 @@ def section_properties_out(
         ],
         detected=detected_section_out(detected),
     )
+
+
+# --- B.1 to B.3: the summary ------------------------------------------------------------------
+
+_SCOPE_KEYS = {
+    ScopeStatus.SATISFIED: s.ScopeStatusKey.SATISFIED,
+    ScopeStatus.NOT_SATISFIED: s.ScopeStatusKey.NOT_SATISFIED,
+    ScopeStatus.NOT_CHECKED: s.ScopeStatusKey.NOT_CHECKED,
+}
+_CASE_KEYS = {
+    services.CaseStatus.COMPUTED: s.CaseStatusKey.COMPUTED,
+    services.CaseStatus.NOT_APPLICABLE: s.CaseStatusKey.NOT_APPLICABLE,
+    services.CaseStatus.WAITING: s.CaseStatusKey.WAITING,
+    services.CaseStatus.INVALID: s.CaseStatusKey.INVALID,
+}
+
+
+def summary_form(request: s.SummaryRequest) -> services.SummaryForm:
+    return services.SummaryForm(
+        material=material_form(request.material),
+        tension=None if request.tension is None else tension_form(request.tension),
+        compression=None if request.compression is None else compression_form(request.compression),
+        bending=tuple(bending_form(case) for case in request.bending),
+        combined=None if request.combined is None else combined_form(request.combined),
+        member_type=None if request.member_type is None else MemberType(request.member_type.value),
+        member_lambda_major=request.member_lambda_major,
+        member_lambda_minor=request.member_lambda_minor,
+    )
+
+
+def scope_report_out(report: ScopeReport, trace: CalcTrace) -> s.ScopeReportOut:
+    return s.ScopeReportOut(
+        status=_SCOPE_KEYS[report.status],
+        checks=[
+            s.ScopeCheckOut(
+                name=c.name,
+                status=_SCOPE_KEYS[c.status],
+                reason=c.reason,
+                clause=c.clause,
+                case=c.case,
+            )
+            for c in report.checks
+        ],
+        notes=list(report.notes),
+        trace=trace_steps(trace),
+    )
+
+
+def summary_case_out(case: services.SummaryCase) -> s.SummaryCaseOut:
+    verdict = case.verdict
+    return s.SummaryCaseOut(
+        key=case.key,
+        label=case.label,
+        status=_CASE_KEYS[case.status],
+        reason=case.reason,
+        missing=list(case.missing),
+        resistances=[
+            s.NamedResistanceOut(
+                replaces=r.replaces,
+                equals=r.equals,
+                formula=r.formula,
+                clause=r.clause,
+                value=r.value,
+                unit="N" if r.unit == "N" else "N mm",
+            )
+            for r in case.resistances
+        ],
+        verdict=None
+        if verdict is None
+        else s.CombinedVerdictOut(
+            formula=verdict.formula,
+            criterion=verdict.criterion,
+            satisfied=verdict.satisfied,
+            reason=verdict.reason,
+            clause=verdict.clause,
+            verdict_label=VERDICT_LABEL,
+        ),
+        decision_path=decision_path_out(case.decision_path),
+        notes=list(case.notes),
+    )
+
+
+def member_types_out() -> list[s.MemberTypeOut]:
+    """Table 8.3 (λ̄0 only), grouped by member type."""
+    out: list[s.MemberTypeOut] = []
+    for member in MemberType:
+        rows = [r for r in member_limit_rows() if r.member_type == member.value]
+        out.append(
+            s.MemberTypeOut(
+                key=s.MemberTypeKey(member.value),
+                label=member.label,
+                limits=[
+                    s.MemberLimitOut(
+                        axis=r.axis,  # type: ignore[arg-type]
+                        austenitic=r.lambda_0["austenitic"],
+                        duplex=r.lambda_0["duplex"],
+                        ferritic=r.lambda_0["ferritic"],
+                    )
+                    for r in rows
+                ],
+            )
+        )
+    return out

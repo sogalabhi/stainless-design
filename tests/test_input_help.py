@@ -17,6 +17,7 @@ DOCK_KEYS = {
     "axis", "wEl", "wPl", "lambdaLT", "mCRd", "kSigmaBending", "sigmaCrBending",
     "naDepth", "elasticAxis", "plasticAxis", "designAxisMethod", "symmetricAboutAxis",
     "nEd", "myEd", "mzEd", "mEd", "iB", "iTf",
+    "memberType", "lambdaMember",
 }  # fmt: skip
 
 PARTS = ("what", "why", "where", "source")
@@ -103,6 +104,16 @@ def test_what_the_facts_say_about_the_bending_inputs() -> None:
     assert "B.5.2(2)" in by_key["sigmaCrBending"].where
     # the compression k_sigma says it is for compression
     assert "compression" in by_key["kSigma"].why
+
+
+def test_what_the_facts_say_about_the_member_inputs() -> None:
+    by_key = {e.key: e for e in load_input_help()}
+    # the member type is the user's choice among the rows of Table 8.3 (inside the standard)
+    assert by_key["memberType"].source == "In EN 1993-1-4 (Table 8.3)"
+    assert "Table 8.3" in by_key["memberType"].why and "no default" in by_key["memberType"].where
+    # λ̄ is member design (8.3.2.1), outside Annex B; B.2 compares it with λ̄0
+    assert by_key["lambdaMember"].source == OUTSIDE_STANDARD
+    assert "8.3.2.1" in by_key["lambdaMember"].where and "B.2" in by_key["lambdaMember"].why
 
 
 def test_api_serves_the_help() -> None:

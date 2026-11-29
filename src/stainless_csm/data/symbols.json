@@ -1095,13 +1095,14 @@
       "symbol": "M_c,Rd",
       "latex": "M_{c,Rd}",
       "name": "Bending resistance of the cross-section (8.2.4)",
-      "meaning": "The ordinary design bending resistance of 8.2.4, which B.18 interpolates towards; an input.",
+      "meaning": "The ordinary design bending resistance of 8.2.4; B.3(1) allows M_csm,c,Rd in its place; an input for B.18.",
       "unit": "N mm",
-      "clause": "input",
+      "clause": "input; B.3(1), Formula B.3",
       "topics": [
-        "bending"
+        "bending",
+        "summary"
       ],
-      "detail": "M_c,Rd comes from 8.2.4, which is outside Annex B, so it is an input. Only B.18 uses it, for 0.2 < λ_LT ≤ 0.4. If M_csm,c,Rd is not greater than M_c,Rd, B.6.3.1(2) gives no CSM resistance and M_c,Rd of 8.2.4 applies.",
+      "detail": "M_c,Rd comes from 8.2.4, which is outside Annex B, so it is an input where B.18 needs it (0.2 < λ_LT ≤ 0.4). B.3(1) also says M_c,Rd may be replaced by the CSM resistance M_csm,c,Rd (Formula B.3), which is how the summary names the bending result. If M_csm,c,Rd is not greater than M_c,Rd, B.6.3.1(2) gives no CSM resistance and M_c,Rd of 8.2.4 applies.",
       "diagram": "bending"
     },
     {
@@ -1747,6 +1748,132 @@
       ],
       "detail": "N_csm,c,Rd is N_csm,Rd and M_csm,c,Rd is the design bending resistance of the tube; the two ratios are added with no exponent. A value of 1 or less is satisfied. B.6.4 is the one place the tool shows satisfied or not satisfied, and it is the Annex B criterion alone: member buckling (8.3) is outside Annex B and is not checked.",
       "diagram": "bending"
+    },
+    {
+      "group": "Scope and summary (B.1 to B.3)",
+      "symbol": "N_t,Rd",
+      "latex": "N_{t,Rd}",
+      "name": "Design tension resistance (8.2)",
+      "meaning": "The tension resistance of the cross-section in 8.2; B.3(1) allows N_csm,t,Rd in its place.",
+      "unit": "N",
+      "clause": "B.3(1), Formula B.1",
+      "topics": [
+        "summary"
+      ],
+      "detail": "N_t,Rd is the ordinary design resistance of a cross-section in tension (8.2). B.3(1) says it may be replaced by the CSM resistance N_csm,t,Rd of B.6.1, written N_t,Rd = N_csm,t,Rd (Formula B.1). The summary names the CSM value this way so you can see which 8.2 resistance it stands in for.",
+      "diagram": "tension"
+    },
+    {
+      "group": "Scope and summary (B.1 to B.3)",
+      "symbol": "N_c,Rd",
+      "latex": "N_{c,Rd}",
+      "name": "Design compression resistance (8.2)",
+      "meaning": "The compression resistance of the cross-section in 8.2; B.3(1) allows N_csm,c,Rd in its place.",
+      "unit": "N",
+      "clause": "B.3(1), Formula B.2",
+      "topics": [
+        "summary"
+      ],
+      "detail": "N_c,Rd is the ordinary design resistance of a cross-section in compression (8.2). B.3(1) says it may be replaced by the CSM resistance of B.6.2, written N_c,Rd = N_csm,c,Rd (Formula B.2). B.6.2 and the trace write the same value N_csm,Rd, and B.24 writes it N_csm,c,Rd.",
+      "diagram": "compression"
+    },
+    {
+      "group": "Scope and summary (B.1 to B.3)",
+      "symbol": "λ̄",
+      "latex": "\\bar{\\lambda}",
+      "name": "Relative member slenderness",
+      "meaning": "How slender the member is against flexural buckling about one axis; from member design (N_cr), an input.",
+      "unit": "-",
+      "clause": "8.3.2.1(3), input",
+      "topics": [
+        "summary"
+      ],
+      "detail": "λ̄ is the relative slenderness of the member for flexural buckling about one axis, from the elastic critical force N_cr. It is member design, outside Annex B, so you type it for each axis. B.2 asks for λ̄ not above λ̄0 of Table 8.3, so that buckling can be ignored and only the cross-section check applies. If you do not give it, the check is reported as not checked.",
+      "diagram": "section"
+    },
+    {
+      "group": "Scope and summary (B.1 to B.3)",
+      "symbol": "λ̄0",
+      "latex": "\\bar{\\lambda}_{0}",
+      "name": "Limit slenderness (Table 8.3)",
+      "meaning": "The member slenderness up to which flexural buckling may be ignored; Table 8.3, by member type, axis and steel family.",
+      "unit": "-",
+      "clause": "8.3.2.1(3), Table 8.3",
+      "topics": [
+        "summary"
+      ],
+      "detail": "λ̄0 is read from Table 8.3 of EN 1993-1-4:2025 for the member type you choose, the buckling axis and the steel family of the material (austenitic, duplex or ferritic). It is 0.2 for most rows; cold-formed rectangular hollow sections and hot rolled or welded I-sections of duplex steel are higher. B.2 applies Annex B only where λ̄ ≤ λ̄0.",
+      "diagram": "section"
+    },
+    {
+      "group": "Scope and summary (B.1 to B.3)",
+      "symbol": "member type",
+      "latex": "\\text{member type}",
+      "name": "Member type (Table 8.3)",
+      "meaning": "The kind of member (hot rolled I-section, cold-formed RHS, ...) that sets λ̄0 in Table 8.3; an input.",
+      "unit": "-",
+      "clause": "8.3.2.1(3), Table 8.3, input",
+      "topics": [
+        "summary"
+      ],
+      "detail": "Table 8.3 gives different limits for different members: hot rolled and welded I-sections, cold-formed or hot finished hollow sections, welded box sections, lipped channels and hats, and other open sections. Which one your member is depends on how it was made, so you choose it; there is no default.",
+      "diagram": "section"
+    },
+    {
+      "group": "Scope and summary (B.1 to B.3)",
+      "symbol": "λ_p,cs vs 1.60",
+      "latex": "\\bar{\\lambda}_{p,cs} \\le 1.60",
+      "name": "Plate slenderness against the B.5 limit",
+      "meaning": "The check that a section of flat plates is slender enough for B.5.1 to apply (B.2); working step.",
+      "unit": "-",
+      "clause": "B.2(1), B.5.1",
+      "topics": [
+        "summary"
+      ],
+      "detail": "B.2 applies Annex B to sections that satisfy the relative cross-section slenderness limits of B.5. For sections of flat plates the limit is 1.60: above it the CSM does not apply and the classic cross-section resistance of 8.2 (Class 4 effective widths) is used.",
+      "diagram": "base_curve"
+    },
+    {
+      "group": "Scope and summary (B.1 to B.3)",
+      "symbol": "λ_c,cs vs 0.60",
+      "latex": "\\bar{\\lambda}_{c,cs} \\le 0.60",
+      "name": "Tube slenderness against the B.5 limit",
+      "meaning": "The check that a circular hollow section is slender enough for B.5.1 to apply (B.2); working step.",
+      "unit": "-",
+      "clause": "B.2(1), B.5.1",
+      "topics": [
+        "summary"
+      ],
+      "detail": "B.2 applies Annex B to sections that satisfy the relative cross-section slenderness limits of B.5. For circular hollow sections the limit is 0.60: above it the CSM does not apply and the classic cross-section resistance of 8.2 is used.",
+      "diagram": "base_curve"
+    },
+    {
+      "group": "Scope and summary (B.1 to B.3)",
+      "symbol": "λ_LT vs 0.4",
+      "latex": "\\bar{\\lambda}_{LT} \\le 0.4",
+      "name": "Lateral-torsional slenderness against 0.4",
+      "meaning": "The check that lateral-torsional buckling may be ignored (B.2); working step.",
+      "unit": "-",
+      "clause": "8.3.3(3), cited in B.2 as 8.3.3.1(3)",
+      "topics": [
+        "summary"
+      ],
+      "detail": "B.2 cites 8.3.3.1(3) for the lateral-torsional limit, but the printed clause is 8.3.3(3): lateral-torsional buckling may be ignored, and only cross-section checks apply, when the relative slenderness is not above 0.4. The tool names the printed clause and records the slip in the working.",
+      "diagram": "section"
+    },
+    {
+      "group": "Scope and summary (B.1 to B.3)",
+      "symbol": "λ̄ vs λ̄0",
+      "latex": "\\bar{\\lambda} \\le \\bar{\\lambda}_{0}",
+      "name": "Member slenderness against Table 8.3",
+      "meaning": "The check that flexural buckling may be ignored about one axis (B.2); working step.",
+      "unit": "-",
+      "clause": "8.3.2.1(3), Table 8.3",
+      "topics": [
+        "summary"
+      ],
+      "detail": "The λ̄ you give for the axis is compared with λ̄0 of Table 8.3 for your member type and steel family. Not above the limit: buckling may be ignored and Annex B covers the member. Above it: buckling governs and Annex B alone does not cover the member (use 8.3.2).",
+      "diagram": "section"
     }
   ]
 }
