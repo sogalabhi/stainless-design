@@ -1,7 +1,21 @@
 # Plan: mild steel (IS 800) against stainless steel (EN 1993-1-4), for the same requirements
 
-Status: plan only, 2026-11-29. Built after the CSM clauses, before the website redesign. Needs documents
-from the user first (section 5).
+Status: decided 2026-11-29, building. Built after the CSM clauses, before the website redesign.
+
+## 0. Decisions (user, 2026-11-29)
+
+- **Output is for the ISSC paper and the talk deck, not the website.** A Python study (`src/stainless_csm/comparison/`,
+  run as a script) writes tables and figures to `docs/comparison/`. No API routes, no UI.
+- **Cross-section level first.** Member buckling (IS 800 and EN 1993-1-4, 8.3) is phase 2; every result is
+  labelled "cross-section level: short or fully restrained members".
+- **Stainless sections are the same SP 6(1) shapes** (I, channel, equal angle) made of stainless steel, so the
+  comparison is like for like. A thickness-scaled variant answers "same load, less steel".
+- **Cost data is gathered, not typed.** Indian rates (material, fabrication, protection, maintenance, discount
+  rate) are collected from cited sources with date and retrieval link in `docs/comparison/cost-data.md`.
+  The study uses low / base / high values and reports sensitivity; nothing is hidden in code.
+- **Class 4 of the normal method waits for EN 1993-1-5:2024** (k_σ, ψ, 6.4.1). Classes 1 to 3 do not need it.
+- Standing rule kept: every number cites its source; values the standards do not give are inputs of the study
+  file, never silent defaults.
 
 ## 1. Why
 
