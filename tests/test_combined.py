@@ -1,4 +1,5 @@
-"""B.6.4.1: combined bending and axial compression, rectangular hollow sections (B.21 to B.24).
+"""B.6.4.1 and B.6.4.2: combined bending and axial compression, rectangular hollow sections
+(B.21 to B.24) and I-sections (B.25 to B.27, with B.23 and B.24).
 
 Common hand values (an RHS, outer width b = 100 mm, outer depth h = 150 mm, wall t = 6 mm,
 A = 2800 mm², typed):
@@ -32,11 +33,15 @@ from stainless_csm.csm.combined import (
 )
 from stainless_csm.material_models.csm_bilinear import CSMBilinearModel
 from stainless_csm.sections.properties import CustomLink, CustomNode
-from stainless_csm.sections.templates import PlateRole
+from stainless_csm.sections.templates import Fabrication, PlateRole
 
 N_RD, M_Y_RD, M_Z_RD = 600_000.0, 40e6, 25e6
 AREA, B, H, T = 2800.0, 100.0, 150.0, 6.0
 A_F = 1000 / 2800
+# I-section (B.6.4.2): flange width b = 100 mm, flange thickness t_f = 10 mm, A = 2800 mm² (typed):
+#     A − 2 b t_f = 2800 − 2 × 100 × 10 = 800   a = 800 / 2800 = 0.285714   1 − 0.5 a = 0.857143
+AREA_I, B_I, T_F_I = 2800.0, 100.0, 10.0
+A_I = 800 / 2800
 
 
 def combine(
@@ -51,6 +56,35 @@ def combine(
 ):  # type: ignore[no-untyped-def]
     return check_combined(
         CombinedInput(section_type, n_ed, m_y_ed, m_z_ed, N_RD, lam, m_y_rd, m_z_rd, area, B, H, T)
+    )
+
+
+def combine_i(
+    n_ed: float = 0.0,
+    m_y_ed: float = 0.0,
+    m_z_ed: float = 0.0,
+    lam: float = 0.4,
+    m_y_rd: float | None = M_Y_RD,
+    m_z_rd: float | None = M_Z_RD,
+    area: float = AREA_I,
+    b: float = B_I,
+    t_f: float = T_F_I,
+):  # type: ignore[no-untyped-def]
+    return check_combined(
+        CombinedInput(
+            SectionType.I_SECTION,
+            n_ed,
+            m_y_ed,
+            m_z_ed,
+            N_RD,
+            lam,
+            m_y_rd,
+            m_z_rd,
+            area,
+            b,
+            None,
+            t_f,
+        )
     )
 
 
@@ -271,12 +305,10 @@ def test_bad_actions_and_resistances_are_invalid_input() -> None:
         )
 
 
-@pytest.mark.parametrize(
-    ("shape", "number"), [(SectionType.I_SECTION, "2"), (SectionType.CHS, "3")]
-)
-def test_i_section_and_chs_arrive_next(shape: SectionType, number: str) -> None:
-    with pytest.raises(NotBuiltYetError, match=rf"B\.6\.4\.{number}: arrives next"):
-        combine(100_000, 1e6, section_type=shape)
+def test_chs_arrives_next_and_the_i_section_is_built() -> None:
+    with pytest.raises(NotBuiltYetError, match=r"B\.6\.4\.3: arrives next"):
+        combine(100_000, 1e6, section_type=SectionType.CHS)
+    assert combine_i(100_000, 1e6).formula is CombinedFormula.B25
 
 
 @pytest.mark.parametrize("shape", [SectionType.CHANNEL, SectionType.T_SECTION, SectionType.ANGLE])
@@ -284,6 +316,200 @@ def test_channel_t_section_and_angle_are_outside_b64(shape: SectionType) -> None
     with pytest.raises(NotApplicableError, match=r"EN 1993-1-1, 8\.2\.9") as error:
         combine(100_000, 1e6, section_type=shape)
     assert not isinstance(error.value, NotBuiltYetError)
+
+
+# --- B.6.4.2: I-sections --------------------------------------------------------------------
+
+
+def test_b25_reduces_the_major_axis_resistance() -> None:
+    # n = 240 000 / 600 000 = 0.4;  M_N,y = 40e6 × (1 − 0.4) / 0.857143 = 24e6 / 0.857143 = 28e6
+    #     (below M_csm,y,Rd, no cap);  M_y,Ed = 26e6: 26e6 / 28e6 = 0.928571 <= 1;
+    #     M_y,Ed = 30e6: 1.071429 > 1
+    r = combine_i(240_000, 26e6)
+    assert r.formula is CombinedFormula.B25
+    assert r.a == pytest.approx(A_I) and r.a_w is None and r.a_f is None
+    assert r.m_n_y_rd == pytest.approx(28e6)
+    assert r.criterion == pytest.approx(0.928571, abs=1e-6) and r.satisfied and r.reason is None
+    assert r.alpha is None and r.alpha_z is None and r.m_n_z_rd is None
+    worse = combine_i(240_000, 30e6)
+    assert worse.criterion == pytest.approx(1.071429, abs=1e-6) and not worse.satisfied
+
+
+def test_b25_is_capped_at_the_bending_resistance() -> None:
+    # n = 60 000 / 600 000 = 0.1: uncapped 40e6 × 0.9 / 0.857143 = 42e6 > 40e6, so M_N,y = 40e6;
+    #     M_y,Ed = 38e6: 0.95.  n = 0 (pure bending): 40e6 / 0.857143 = 46.67e6, capped: 40e6
+    r = combine_i(60_000, 38e6)
+    assert r.m_n_y_rd == pytest.approx(40e6) and r.criterion == pytest.approx(0.95)
+    assert combine_i(0.0, 30e6).m_n_y_rd == pytest.approx(40e6)
+    # just past the kink n = 0.5 a = 0.142857: n = 0.15: 40e6 × 0.85 / 0.857143 = 39.6667e6 < 40e6
+    assert combine_i(90_000, 1e6).m_n_y_rd == pytest.approx(39_666_666.67, rel=1e-8)
+    step = next(s for s in combine_i(60_000, 1e6).trace if s.symbol == "M_N,csm,y,Rd")
+    assert "capped at M_csm,y,Rd" in step.substituted and "prints <" in step.description
+
+
+def test_b26_does_not_reduce_the_minor_axis_resistance_up_to_n_equal_a() -> None:
+    # n = 120 000 / 600 000 = 0.2 <= a = 0.285714: M_N,z = M_csm,z = 25e6;  M_z,Ed = 20e6: 0.8
+    r = combine_i(120_000, 0.0, 20e6)
+    assert r.formula is CombinedFormula.B26
+    assert r.m_n_z_rd == pytest.approx(25e6) and r.m_n_y_rd is None
+    assert r.criterion == pytest.approx(0.8) and r.satisfied
+    # the boundary n = a belongs to B.26: A = 2000, b = 100, t_f = 5: a = 1000 / 2000 = 0.5,
+    # n = 300 000 / 600 000 = 0.5
+    edge = combine_i(300_000, 0.0, 20e6, area=2000.0, t_f=5.0)
+    assert edge.formula is CombinedFormula.B26 and edge.m_n_z_rd == pytest.approx(25e6)
+    just_over = combine_i(300_001, 0.0, 20e6, area=2000.0, t_f=5.0)
+    assert just_over.formula is CombinedFormula.B27
+
+
+def test_b27_is_the_parabola_above_a() -> None:
+    # n = 300 000 / 600 000 = 0.5 > a = 0.285714: (n − a) / (1 − a) = 0.214286 / 0.714286 = 0.3,
+    #     squared 0.09;  M_N,z = 25e6 × (1 − 0.09) = 22.75e6;
+    #     M_z,Ed = 20e6: 20e6 / 22.75e6 = 0.879121
+    r = combine_i(300_000, 0.0, 20e6)
+    assert r.formula is CombinedFormula.B27
+    assert r.m_n_z_rd == pytest.approx(22.75e6)
+    assert r.criterion == pytest.approx(0.879121, abs=1e-6) and r.satisfied
+    # n = 0.9: (0.9 − 0.285714) / 0.714286 = 0.86; squared 0.7396; M_N,z = 25e6 × 0.2604 = 6.51e6
+    r = combine_i(540_000, 0.0, 7e6)
+    assert r.m_n_z_rd == pytest.approx(6.51e6)
+    assert r.criterion == pytest.approx(7 / 6.51, rel=1e-9) and not r.satisfied
+    assert r.reason is None  # above 1 by the criterion itself, not by the n_csm rule
+
+
+def test_a_of_an_i_section_is_capped_at_one_half() -> None:
+    # A = 2800, b = 100, t_f = 2.5: 2 b t_f = 500, a = 2300 / 2800 = 0.821429, capped: a = 0.5,
+    #     1 − 0.5 a = 0.75;  n = 0.4: M_N,y = 40e6 × 0.6 / 0.75 = 32e6
+    r = combine_i(240_000, 30e6, t_f=2.5)
+    assert r.a == 0.5 and r.m_n_y_rd == pytest.approx(32e6)
+    step = next(s for s in r.trace if s.symbol == "a")
+    assert "capped at 0.5" in step.substituted
+    # a below the cap is used as it is
+    assert combine_i(240_000, 30e6).a == pytest.approx(A_I)
+
+
+def test_b23_for_an_i_section_uses_alpha_y_2_and_alpha_z_5n() -> None:
+    # n = 0.4: M_N,y = 28e6 (B.25); a = 0.285714: (0.4 − a)/(1 − a) = 0.114286 / 0.714286 = 0.16,
+    #     squared 0.0256, M_N,z = 25e6 × 0.9744 = 24.36e6;  α_y = 2, α_z = 5 × 0.4 = 2
+    #     M_y,Ed = 14e6: 0.5² = 0.25;  M_z,Ed = 12e6: (12 / 24.36)² = 0.492611² = 0.242665
+    #     sum 0.492665 <= 1
+    r = combine_i(240_000, 14e6, 12e6)
+    assert r.formula is CombinedFormula.B23
+    assert (r.alpha, r.alpha_z) == (2.0, pytest.approx(2.0))
+    assert r.m_n_y_rd == pytest.approx(28e6) and r.m_n_z_rd == pytest.approx(24.36e6)
+    assert r.criterion == pytest.approx(0.492665, abs=1e-6) and r.satisfied
+    # M_y,Ed = 24e6: (24 / 28)² = 0.734694;  M_z,Ed = 15e6: (15 / 24.36)² = 0.379164;  sum 1.113858
+    r = combine_i(240_000, 24e6, 15e6)
+    assert r.criterion == pytest.approx(1.113858, abs=1e-6) and not r.satisfied
+    # n = 0.5: α_z = 2.5;  M_N,y = 40e6 × 0.5 / 0.857143 = 23.3333e6, M_N,z = 22.75e6;
+    #     M_y,Ed = 10e6: (10 / 23.3333)² = 0.428571² = 0.183673;  M_z,Ed = 10e6:
+    #     (10 / 22.75)^2.5 = 0.43956^2.5 = 0.12813 (0.43956² = 0.193214 times √0.43956 = 0.66299)
+    r = combine_i(300_000, 10e6, 10e6)
+    assert r.alpha_z == pytest.approx(2.5)
+    assert r.criterion == pytest.approx(0.183673 + (10 / 22.75) ** 2.5, abs=1e-6)
+    assert r.criterion == pytest.approx(0.3118, abs=1e-4)
+
+
+def test_b23_alpha_z_is_never_below_one_for_an_i_section() -> None:
+    # n = 60 000 / 600 000 = 0.1: 5 n = 0.5 < 1, so α_z = 1;  M_N,y = 40e6 (cap), M_N,z = 25e6
+    #     (n <= a);  M_y,Ed = 20e6: 0.5² = 0.25;  M_z,Ed = 10e6: (10 / 25)¹ = 0.4;  sum 0.65
+    r = combine_i(60_000, 20e6, 10e6)
+    assert r.alpha_z == 1.0 and r.alpha == 2.0
+    assert r.criterion == pytest.approx(0.65) and r.satisfied
+    # n = 0.2: 5 n = 1 exactly: α_z = 1;  n = 0.2 + a bit: 5 n > 1
+    assert combine_i(120_000, 1e6, 1e6).alpha_z == pytest.approx(1.0)
+    assert combine_i(126_000, 1e6, 1e6).alpha_z == pytest.approx(1.05)  # n = 0.21
+
+
+def test_i_section_slender_goes_to_b24_with_its_own_resistances() -> None:
+    # λ_p,cs = 0.7 > 0.60: n = 180 000 / 600 000 = 0.3;  M_y,Ed / M_csm,y,Rd = 10e6 / 40e6 = 0.25;
+    #     M_z,Ed / M_csm,z,Rd = 5e6 / 25e6 = 0.2;  sum 0.75 (no a, no M_N)
+    r = combine_i(180_000, 10e6, 5e6, lam=0.7)
+    assert r.formula is CombinedFormula.B24
+    assert r.criterion == pytest.approx(0.75) and r.satisfied
+    assert r.a is None and r.m_n_y_rd is None and r.curves.contour is None
+    # the limit itself, 0.60, is still B.25 to B.27 and B.23
+    assert combine_i(180_000, 10e6, 5e6, lam=0.60).formula is CombinedFormula.B23
+    assert [s.clause for s in r.trace][-1] == "B.6.4.2"
+
+
+def test_i_section_n_csm_of_one_or_more_is_not_satisfied_with_a_reason() -> None:
+    # n = 660 000 / 600 000 = 1.1 (and n = 1): no moment capacity; B.25 would be (1 − n) <= 0 and
+    # B.27 gives 25e6 × [1 − ((1 − a) / (1 − a))²] = 0 at n = 1
+    for n_ed, my, mz, formula in (
+        (660_000, 1e6, 0.0, CombinedFormula.B25),
+        (600_000, 1e6, 0.0, CombinedFormula.B25),
+        (660_000, 0.0, 1e6, CombinedFormula.B27),
+        (600_000, 0.0, 1e6, CombinedFormula.B27),
+        (600_000, 1e6, 1e6, CombinedFormula.B23),
+    ):
+        r = combine_i(n_ed, my, mz)
+        assert r.formula is formula
+        assert not r.satisfied and r.criterion is None
+        assert r.m_n_y_rd is None and r.m_n_z_rd is None
+        assert r.reason is not None and "alone reaches N_csm,Rd" in r.reason
+        assert "B.25 and B.27" in r.reason
+        assert r.curves.contour is None
+    # just below 1: a small positive capacity, n = 0.99: M_N,z = 25e6 [1 − (0.704286 / 0.714286)²]
+    #     = 25e6 × (1 − 0.972196) = 0.695e6
+    r = combine_i(594_000, 0.0, 0.5e6)
+    assert r.m_n_z_rd == pytest.approx(25e6 * (1 - (0.704286 / 0.714286) ** 2), rel=1e-4)
+    assert r.m_n_z_rd == pytest.approx(0.695e6, rel=1e-2) and r.satisfied
+
+
+def test_i_section_axial_force_only() -> None:
+    r = combine_i(300_000)
+    assert r.formula is CombinedFormula.AXIAL and r.satisfied and r.criterion == 0.5
+
+
+def test_i_section_flanges_larger_than_the_area_are_invalid() -> None:
+    # 2 × 200 × 8 = 3200 > A = 2800
+    with pytest.raises(InvalidSectionError, match="flanges"):
+        combine_i(100_000, 1e6, b=200.0, t_f=8.0)
+    with pytest.raises(InvalidSectionError, match="t_f"):
+        combine_i(100_000, 1e6, t_f=0.0)
+
+
+def test_i_section_curves() -> None:
+    r = combine_i(240_000, 14e6, 12e6)
+    curves = r.curves
+    assert curves.y_curve is not None and curves.z_curve is not None
+    # B.25: flat at 1 to n = a / 2, B.27: flat at 1 to n = a, then (1 − ((n − a)/(1 − a))²)
+    y = dict(curves.y_curve)
+    z = dict(curves.z_curve)
+    assert y[0.0] == 1.0 and y[1.0] == 0.0 and y[0.5 * A_I] == pytest.approx(1.0)
+    assert y[0.5] == pytest.approx(0.5 / 0.857143, rel=1e-5)
+    assert z[0.0] == 1.0 and z[A_I] == 1.0 and z[1.0] == 0.0
+    assert z[0.5] == pytest.approx(0.91)  # 1 − 0.3² (hand value above)
+    # α_csm,z: 1 up to n = 0.2, then 5 n
+    alpha = dict(curves.alpha_curve)
+    assert alpha[0.0] == 1.0 and alpha[0.2] == 1.0 and alpha[0.5] == pytest.approx(2.5)
+    assert alpha[1.0] == 5.0
+    # contour at n = 0.4 (α_y = 2, α_z = 2): x² + z² = 1, i.e. a quarter circle
+    assert curves.contour is not None
+    x, zz = curves.contour[20]
+    assert x == 0.5 and zz == pytest.approx(math.sqrt(0.75))
+    # n = 0.1: α_y = 2, α_z = 1: z = 1 − x²
+    low = dict(combine_i(60_000, 1e6, 1e6).curves.contour or ())
+    assert low[0.5] == pytest.approx(0.75)
+
+
+def test_i_section_trace_symbols_and_sources() -> None:
+    r = combine_i(240_000, 14e6, 12e6)
+    assert [s.symbol for s in r.trace] == [
+        "N_Ed", "M_y,Ed", "M_z,Ed", "λ_p,cs vs 0.60", "n_csm", "a", "M_N,csm,y,Rd",
+        "M_N,csm,z,Rd", "α_csm,y", "α_csm,z", "criterion (B.23)",
+    ]  # fmt: skip
+    for step in r.trace:
+        assert step.source is not None and step.latex
+        assert step.clause in (*CLAUSES, "input")
+    assert any(
+        s.clause == "B.6.4.2" and "Annex B criterion alone" in n for s in r.trace for n in r.notes
+    )
+
+
+def test_the_rhs_results_still_carry_alpha_z_equal_to_alpha() -> None:
+    r = combine(240_000, 20e6, 10e6)
+    assert r.alpha == r.alpha_z and r.a is None
 
 
 # --- the trace -----------------------------------------------------------------------------
@@ -577,3 +803,159 @@ def test_service_without_any_source_of_b_h_t_asks_for_them() -> None:
         replace(form, rhs_b=B, rhs_h=H, rhs_t=T),
     )
     assert typed.dimensions_source == "typed by you"
+
+
+# --- B.6.4.2 through the service: rolled I 200 x 100 x 5.6 x 8.5, r = 12, 1.4301 -------------
+
+I_A, I_B, I_TF = 2848.0, 100.0, 8.5  # A typed (about 2848 mm² with the root fillets)
+I_WEL_Y, I_WPL_Y = 194_300.0, 220_600.0
+I_WEL_Z, I_WPL_Z = 28_387.0, 43_935.0  # typed (flanges 2 × 8.5 × 100³/12 + web, no fillets)
+
+
+def i_geometry(k_web: float, k_flange: float) -> services.GeometryForm:
+    return services.GeometryForm(
+        services.GeometryKind.TEMPLATE,
+        shape=SectionType.I_SECTION,
+        fabrication=Fabrication.ROLLED,
+        h=200,
+        b=100,
+        tw=5.6,
+        tf=8.5,
+        r=12,
+        k_sigma={PlateRole.WEB: k_web, PlateRole.FLANGE: k_flange},
+    )
+
+
+def i_form(n_ed: float, m_y_ed: float, m_z_ed: float, **changes: object) -> services.CombinedForm:
+    fields: dict[str, object] = {
+        "section_type": SectionType.I_SECTION,
+        "compression": services.DeformationForm(i_geometry(4.0, 0.43), OMEGA, NU),
+        "area": I_A,
+        "gamma_m0": GAMMA_M0,
+        "n_ed": n_ed,
+        "m_y_ed": m_y_ed,
+        "m_z_ed": m_z_ed,
+        "bending_y": services.CombinedAxisForm(i_geometry(23.9, 0.43), I_WEL_Y, I_WPL_Y, 0.1),
+        "bending_z": services.CombinedAxisForm(i_geometry(23.9, 0.43), I_WEL_Z, I_WPL_Z, 0.1),
+    }
+    fields.update(changes)
+    return services.CombinedForm(**fields)  # type: ignore[arg-type]
+
+
+def test_service_rolled_i_section_through_compression_and_both_bending_axes() -> None:
+    model = CSMBilinearModel(grade_material("1.4301"))
+    # compression, k_σ web 4 on c_w = 159, flange 0.43 on c_f = 35.2: σ_cr,web = 4 K (5.6/159)²
+    # = 896.9, λ = √(210/896.9) = 0.4839 (the flange gives 0.2153): B.6 gives 0.25 / λ^3.6 = 3.411
+    lam = math.sqrt(FY / sigma_cr_i(4.0, 5.6, 159.0))
+    ratio = strain_ratio(lam)
+    assert lam == pytest.approx(0.4839, abs=1e-4) and ratio == pytest.approx(3.411, abs=1e-3)
+    f_csm = FY + E_SH * EPS_Y * (ratio - 1)  # B.16 with B.17
+    n_rd = I_A * f_csm / GAMMA_M0
+    n_ed = 0.5 * n_rd  # n = 0.5: above a = 0.403, so B.27 for the minor axis
+    outcome = services.run_combined(model, i_form(n_ed, 12e6, 1.5e6))
+    r = outcome.result
+    assert outcome.compression.result.resistance == pytest.approx(n_rd)
+    assert r.lambda_p_cs == pytest.approx(lam) and r.lambda_p_cs <= 0.60
+
+    # bending, both flanges and the web far from governing: ratio held to Ω = 15 (λ = 0.2153)
+    assert outcome.bending_y is not None and outcome.bending_z is not None
+    shape_y, shape_z = I_WEL_Y / I_WPL_Y, I_WEL_Z / I_WPL_Z
+    m_y_rd = I_WPL_Y * FY / GAMMA_M0 * (1 + E_SH / E * shape_y * 14 - (1 - shape_y) / 15**2)
+    m_z_rd = I_WPL_Z * FY / GAMMA_M0 * (1 + E_SH / E * shape_z * 14 - (1 - shape_z) / 15**1.2)
+    assert outcome.bending_y.result.design_resistance == pytest.approx(m_y_rd)
+    assert outcome.bending_z.result.design_resistance == pytest.approx(m_z_rd)
+
+    # B.25, B.27 and B.23 by hand
+    a = (I_A - 2 * I_B * I_TF) / I_A
+    assert a == pytest.approx(0.40309, abs=1e-5)
+    n = 0.5
+    mn_y = min(m_y_rd * (1 - n) / (1 - 0.5 * a), m_y_rd)
+    mn_z = m_z_rd * (1 - ((n - a) / (1 - a)) ** 2)
+    crit = (12e6 / mn_y) ** 2 + (1.5e6 / mn_z) ** (5 * n)
+    assert r.formula is CombinedFormula.B23
+    assert r.a == pytest.approx(a) and r.n_csm == pytest.approx(n)
+    assert r.m_n_y_rd == pytest.approx(mn_y) and r.m_n_z_rd == pytest.approx(mn_z)
+    assert (r.alpha, r.alpha_z) == (2.0, pytest.approx(2.5))
+    assert r.criterion == pytest.approx(crit)
+    assert (outcome.dimensions["b"], outcome.dimensions["t_f"]) == (I_B, I_TF)
+    assert outcome.dimensions_source == "from the section template"
+
+    # each axis alone, and the formula it lands on
+    only_y = services.run_combined(model, i_form(n_ed, 12e6, 0.0, bending_z=None)).result
+    assert only_y.formula is CombinedFormula.B25
+    assert only_y.criterion == pytest.approx(12e6 / mn_y)
+    only_z = services.run_combined(model, i_form(n_ed, 0.0, 1.5e6, bending_y=None)).result
+    assert only_z.formula is CombinedFormula.B27 and only_z.criterion == pytest.approx(1.5e6 / mn_z)
+    low_n = services.run_combined(model, i_form(0.2 * n_rd, 0.0, 1.5e6, bending_y=None)).result
+    assert low_n.formula is CombinedFormula.B26 and low_n.criterion == pytest.approx(1.5e6 / m_z_rd)
+
+
+def sigma_cr_i(k: float, t: float, c: float) -> float:
+    return k * K_PLATE * (t / c) ** 2
+
+
+def test_service_i_section_trace_has_every_component() -> None:
+    model = CSMBilinearModel(grade_material("1.4301"))
+    outcome = services.run_combined(model, i_form(300_000, 12e6, 1.5e6))
+    symbols = [s.symbol for s in outcome.trace]
+    assert len(symbols) == len(set(symbols))
+    assert "M_csm,c,Rd [bending z-z]" in symbols and symbols[-1] == "criterion (B.23)"
+    assert "a" in symbols and "α_csm,z" in symbols
+
+
+def test_service_i_section_dimensions_template_detected_and_typed() -> None:
+    model = CSMBilinearModel(grade_material("1.4301"))
+    # a drawn I: web 94 long (centre-line), flanges 100 wide, t_f = 8.5 (equal flanges)
+    nodes = tuple(
+        CustomNode(i, x, y)
+        for i, (x, y) in enumerate(
+            [(0, 0), (50, 0), (100, 0), (50, 191.5), (0, 191.5), (100, 191.5)], start=1
+        )
+    )
+    links = (
+        CustomLink(1, 2, 8.5),
+        CustomLink(2, 3, 8.5),
+        CustomLink(2, 4, 5.6),
+        CustomLink(5, 4, 8.5),
+        CustomLink(4, 6, 8.5),
+    )
+    plates = (
+        services.PlateForm("web", 159, 5.6, 4.0),
+        services.PlateForm("flange", 35.2, 8.5, 0.43),
+    )
+    geometry = services.GeometryForm(services.GeometryKind.PLATES, plates=plates)
+    axis = services.CombinedAxisForm(geometry, I_WEL_Y, I_WPL_Y, 0.1)
+    form = i_form(
+        200_000, 5e6, 0.0,
+        compression=services.DeformationForm(geometry, OMEGA, NU),
+        bending_y=axis, bending_z=None, custom_nodes=nodes, custom_links=links,
+    )  # fmt: skip
+    outcome = services.run_combined(model, form)
+    assert outcome.dimensions_source == "detected from your nodes and links"
+    assert outcome.dimensions["t_f"] == 8.5 and outcome.dimensions["b"] == pytest.approx(100.0)
+    typed = services.run_combined(model, replace(form, i_t_f=9.0))
+    assert typed.dimensions["t_f"] == 9.0 and any("Your value is used" in n for n in typed.notes)
+
+    # unequal flanges: the standard does not say which flange, so the user must type b and t_f
+    unequal_nodes = (
+        CustomNode(1, 0, 0), CustomNode(2, 50, 0), CustomNode(3, 100, 0),
+        CustomNode(4, 50, 191.5), CustomNode(5, 20, 191.5), CustomNode(6, 80, 191.5),
+    )  # fmt: skip
+    unequal = replace(form, custom_nodes=unequal_nodes)
+    with pytest.raises(InvalidSectionError, match=r"type the b and t_f you want used"):
+        services.run_combined(model, unequal)
+    chosen = services.run_combined(model, replace(unequal, i_b=100.0, i_t_f=8.5))
+    assert chosen.dimensions["b"] == 100.0 and chosen.dimensions_source == "typed by you"
+
+
+def test_service_i_section_refuses_another_template_and_tension() -> None:
+    model = CSMBilinearModel(grade_material("1.4301"))
+    with pytest.raises(InvalidSectionError, match="different shape"):
+        services.run_combined(
+            model,
+            i_form(
+                1e5, 1e6, 0.0, compression=services.DeformationForm(rhs_geometry(4, 4), OMEGA, NU)
+            ),
+        )
+    with pytest.raises(NotApplicableError, match="tension"):
+        services.run_combined(model, i_form(-1e4, 1e6, 0.0))

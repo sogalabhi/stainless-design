@@ -1704,7 +1704,6 @@ def test_combined_refusals_are_422_with_an_error_type() -> None:
     tension = client.post(f"{V1}/combined", json=combined_body(n_ed=-1000))
     assert tension.status_code == 422 and tension.json()["error_type"] == "NotApplicableError"
     for shape, error in (
-        ("I-section", "NotBuiltYetError"),
         ("circular hollow section", "NotBuiltYetError"),
         ("channel", "NotApplicableError"),
         ("T-section", "NotApplicableError"),
@@ -1766,3 +1765,76 @@ def test_combined_contract_equals_service() -> None:
 def test_no_emoji_in_the_combined_response() -> None:
     text = client.post(f"{V1}/combined", json=combined_body()).text
     assert not any(ord(ch) > 0x1F000 for ch in text)
+
+
+# --- B.6.4.2: combined loading, I-sections --------------------------------------------------
+
+
+def combined_i_body(**changes: object) -> dict[str, object]:
+    """Rolled I 200 x 100 x 5.6 x 8.5, r 12, 1.4301 (A typed 2848 mm2); k_sigma values are typed."""
+
+    def axis(k_web: float, w_el: float, w_pl: float) -> dict[str, object]:
+        return {
+            "geometry": i_template(k_sigma={"web": k_web, "flange": 0.43}),
+            "w_el": w_el,
+            "w_pl": w_pl,
+            "lambda_lt": 0.1,
+        }
+
+    body: dict[str, object] = {
+        "material": material("1.4301"),
+        "section_type": "I-section",
+        "geometry": i_template(),
+        "omega": OMEGA,
+        "poisson_ratio": NU,
+        "area": 2848,
+        "gamma_m0": GAMMA_M0,
+        "n_ed": 200_000,
+        "m_y_ed": 10e6,
+        "m_z_ed": 1e6,
+        "bending_y": axis(23.9, 194_300, 220_600),
+        "bending_z": axis(23.9, 28_387, 43_935),
+    }
+    return {**body, **changes}
+
+
+def test_combined_i_section_biaxial_b23_with_i_section_exponents() -> None:
+    r = client.post(f"{V1}/combined", json=combined_i_body())
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["formula"] == "b23"
+    # a = (2848 - 2 x 100 x 8.5) / 2848 = 1148 / 2848 = 0.403090 (below the cap)
+    assert out["a"] == pytest.approx(1148 / 2848) and out["a_w"] is None and out["a_f"] is None
+    assert out["alpha_csm"] == 2.0
+    assert out["alpha_csm_z"] == pytest.approx(max(5 * out["n_csm"], 1.0))
+    assert (out["b"], out["h"], out["t"]) == (100, None, 8.5)
+    assert "Annex B criterion alone" in out["verdict_label"]
+    assert out["trace"][-1]["symbol"] == "criterion (B.23)"
+    assert out["curves"]["z_curve"] is not None and out["curves"]["contour"] is not None
+
+
+def test_combined_i_section_uniaxial_formulas() -> None:
+    y = client.post(f"{V1}/combined", json=combined_i_body(m_z_ed=0, bending_z=None)).json()
+    assert y["formula"] == "b25"
+    low = combined_i_body(m_y_ed=0, bending_y=None, n_ed=100_000)
+    assert client.post(f"{V1}/combined", json=low).json()["formula"] == "b26"
+    high = combined_i_body(m_y_ed=0, bending_y=None, n_ed=400_000)
+    assert client.post(f"{V1}/combined", json=high).json()["formula"] == "b27"
+
+
+def test_combined_i_section_n_csm_of_one_or_more_is_not_satisfied() -> None:
+    out = client.post(f"{V1}/combined", json=combined_i_body(n_ed=900_000)).json()
+    assert (
+        out["satisfied"] is False and out["criterion"] is None and "alone reaches" in out["reason"]
+    )
+
+
+def test_combined_i_section_typed_flange_values_win_and_are_needed_without_a_template() -> None:
+    out = client.post(f"{V1}/combined", json=combined_i_body(i_t_f=9.0)).json()
+    assert out["t"] == 9.0 and any("Your value is used" in n for n in out["notes"])
+    plates = {
+        "kind": "plates",
+        "plates": [{"label": "web", "role": "web", "width": 159, "thickness": 5.6, "k_sigma": 4.0}],
+    }
+    r = client.post(f"{V1}/combined", json=combined_i_body(geometry=plates))
+    assert r.status_code == 422 and "please give b, t_f" in r.json()["detail"]

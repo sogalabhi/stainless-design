@@ -23,7 +23,8 @@ Internal units are always **N, mm, N/mm²**. Conversion to kN happens only when 
 | B.6.3.1(2) | Interpolation, Formula B.18, for 0.2 < λ_LT ≤ 0.4 | done: M_c,Rd of 8.2.4 is an input (needed only in this range); if M_csm,c,Rd is not greater than M_c,Rd the tool says there is no CSM resistance (use 8.2.4). λ_LT above 0.4 is refused (B.6.3.1 does not apply; use 8.2.4) |
 | B.6.3.3 | Bending about an axis that is not one of symmetry (channel minor, T-section major, angles) | done 2026-11-29 (backend; website fields not yet): ε_csm,t from a linear strain distribution, ε_csm,max, then B.19 or B.20 with W_el for the fibre that yields first. Typed inputs: depth along the bending direction, elastic neutral axis, plastic neutral axis (midway method only) and the design-axis method (midway, or equilibrium after Gere and Timoshenko, 10.7; the equilibrium route is not built for angles). B.18 applies on top |
 | B.6.4.1 | Combined bending and axial compression, rectangular hollow sections, Formulae B.21 to B.24 (B.21 or B.22 for one axis, B.23 for biaxial bending, B.24 for λ_p,cs above 0.60) | done 2026-11-29 (backend; website not yet): `POST /api/v1/combined` runs B.5 and B.6.2 in compression and B.5 and B.6.3 about each axis with a moment, then the criterion. N_Ed (compression only), M_y,Ed and M_z,Ed are typed; n_csm of 1 or more is "not satisfied" with the reason. b, h and t come from the template, the detected custom section, or typed values. **B.6.4 is the one place where a verdict (satisfied or not satisfied) is shown, and it is the Annex B criterion alone, not member buckling (8.3).** The response also carries the points of the interaction curves |
-| B.6.4.2, B.6.4.3 | Combined loading, I-sections (B.25 to B.27) and circular hollow sections (B.28, B.29) | planned: the tool says "arrives next". Channels, T-sections and angles are outside B.6.4 (EN 1993-1-1, 8.2.9) |
+| B.6.4.2 | Combined loading, I-sections: B.25 (major axis), B.26 and B.27 (minor axis), B.23 with α_csm,y = 2 and α_csm,z = 5 n_csm (not below 1), B.24 for λ_p,cs above 0.60 | done 2026-11-29 (backend; website not yet): the same `POST /api/v1/combined` with `section_type` "I-section". The flange width b and thickness t_f of a = (A − 2 b t_f) / A come from the template, or a drawn I with equal flanges, or are typed (`i_b`, `i_t_f`); for unequal flanges the tool asks you to type them, because the standard does not say which flange. B.25 is applied as a cap at M_csm,y,Rd (the standard prints "<"); n_csm of 1 or more (where B.27 gives zero) is "not satisfied" with the reason. Same verdict label: the Annex B criterion alone |
+| B.6.4.3 | Combined loading, circular hollow sections (B.28, B.29) | planned: the tool says "arrives next". Channels, T-sections and angles are outside B.6.4 (EN 1993-1-1, 8.2.9) |
 
 ### Inputs from outside Annex B (never assumed)
 
@@ -50,6 +51,7 @@ argument). The working shows such a value as "input", never as a clause.
 | Area A | B.12, B.15, B.16, B.21, B.22 (a_w, a_f) |
 | N_Ed (compression), M_y,Ed, M_z,Ed | B.21 to B.24 (outside Annex B: the design actions) |
 | b, h, t of a rectangular hollow section, when neither a template nor a drawing gives them | B.21, B.22 |
+| b and t_f of an I-section, when neither a template nor an equal-flange drawing gives them (always for unequal flanges) | B.25 to B.27 (a) |
 | "Section has holes" (tension only; B.6.2 has no holes clause) | B.12 |
 | f_y, f_u and the family (or f_ya, f_ua when cold-formed, B.3(3)) | B.4 |
 
@@ -247,6 +249,12 @@ generated from it (`python -m stainless_csm.symbols`) and a test keeps the two i
 | criterion (B.22) | Criterion B.22: M_z,Ed over M_N,csm,z,Rd; satisfied when it does not exceed 1. | - | B.6.4.1(1), Formula B.22 |
 | criterion (B.23) | Criterion B.23: The sum of the two moment ratios, each to the power α_csm; satisfied when it does not exceed 1. | - | B.6.4.1(2), Formula B.23 |
 | criterion (B.24) | Criterion B.24: The linear sum of the axial and moment ratios for λ_p,cs above 0.60; satisfied when it does not exceed 1. | - | B.6.4.1(3), Formula B.24 |
+| a | Area share outside the flanges (I-section): The share of the area not in the two flanges, (A − 2 b t_f) / A, capped at 0.5; for both bending axes of an I-section. | - | B.6.4.2(1) |
+| α_csm,y | Exponent of the major-axis term (I-section): The exponent of the y-y term of B.23 for an I-section: 2. | - | B.6.4.2(2), Formula B.23 |
+| α_csm,z | Exponent of the minor-axis term (I-section): The exponent of the z-z term of B.23 for an I-section: 5 n_csm, but not below 1. | - | B.6.4.2(2), Formula B.23 |
+| criterion (B.25) | Criterion B.25: M_y,Ed over M_N,csm,y,Rd (major axis, I-section); satisfied when it does not exceed 1. | - | B.6.4.2(1), Formula B.25 |
+| criterion (B.26) | Criterion B.26: M_z,Ed over M_N,csm,z,Rd = M_csm,z,Rd (minor axis, I-section, n_csm up to a); satisfied when it does not exceed 1. | - | B.6.4.2(1), Formula B.26 |
+| criterion (B.27) | Criterion B.27: M_z,Ed over M_N,csm,z,Rd (minor axis, I-section, n_csm above a); satisfied when it does not exceed 1. | - | B.6.4.2(1), Formula B.27 |
 
 <!-- symbols:end -->
 

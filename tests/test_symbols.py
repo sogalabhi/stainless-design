@@ -226,6 +226,38 @@ def trace_symbols() -> set[str]:
         services.CombinedAxisForm(thin, 40e3, 45e3, 0.1),
     )
     found |= {s.symbol for s in services.run_combined(model, slender).trace}
+    # B.6.4.2: an I-section, every criterion (B.25, B.26, B.27, B.23 with its exponents, B.24)
+    i_geometry = services.GeometryForm(
+        services.GeometryKind.TEMPLATE,
+        shape=SectionType.I_SECTION,
+        fabrication=Fabrication.ROLLED,
+        h=200,
+        b=100,
+        tw=5.6,
+        tf=8.5,
+        r=12,
+        k_sigma={PlateRole.WEB: 4.0, PlateRole.FLANGE: 0.43},
+    )
+    i_axis = services.CombinedAxisForm(i_geometry, 194_300.0, 220_600.0, 0.1)
+    for n_ed, m_y, m_z in (
+        (300_000.0, 10e6, 0.0),
+        (100_000.0, 0.0, 1e6),
+        (400_000.0, 0.0, 1e6),
+        (300_000.0, 10e6, 1e6),
+        (3_000_000.0, 10e6, 0.0),
+    ):
+        i_combined = services.CombinedForm(
+            SectionType.I_SECTION,
+            services.DeformationForm(i_geometry, OMEGA, NU),
+            2848.0,
+            GAMMA_M0,
+            n_ed,
+            m_y,
+            m_z,
+            i_axis,
+            i_axis,
+        )
+        found |= {s.symbol for s in services.run_combined(model, i_combined).trace}
     return {normalised(s) for s in found}
 
 

@@ -214,8 +214,9 @@ export interface paths {
         put?: never;
         /**
          * Combined
-         * @description B.6.4.1: a rectangular hollow section under compression and bending (B.5 and B.6.2 in
-         *     compression, B.5 and B.6.3 about each axis with a moment, then B.21 to B.24). The one place
+         * @description B.6.4.1 (rectangular hollow section) or B.6.4.2 (I-section) under compression and bending
+         *     (B.5 and B.6.2 in compression, B.5 and B.6.3 about each axis with a moment, then B.21 to B.24
+         *     or B.23 to B.27). The one place
          *     where the verdict is shown: the Annex B criterion alone, not member buckling.
          */
         post: operations["combined_api_v1_combined_post"];
@@ -583,18 +584,21 @@ export interface components {
          * @description Which criterion of B.6.4.1 was checked (stable machine key).
          * @enum {string}
          */
-        CombinedFormulaKey: "axial" | "b21" | "b22" | "b23" | "b24";
+        CombinedFormulaKey: "axial" | "b21" | "b22" | "b23" | "b24" | "b25" | "b26" | "b27";
         /**
          * CombinedRequest
-         * @description B.6.4.1: a rectangular hollow section under N_Ed (compression) and bending.
+         * @description B.6.4.1 (rectangular hollow section) or B.6.4.2 (I-section) under N_Ed (compression) and
+         *     bending.
          *
          *     `geometry` carries the k_sigma (or sigma_cr_cs) of the section in compression. Give
-         *     `bending_y` where m_y_ed is not zero and `bending_z` where m_z_ed is not zero. y-y is parallel
-         *     to the outer width b, z-z to the outer depth h. Every value outside Annex B is an input.
+         *     `bending_y` where m_y_ed is not zero and `bending_z` where m_z_ed is not zero. For a
+         *     rectangular hollow section y-y is parallel to the outer width b and z-z to the outer depth h;
+         *     for an I-section y-y is the major axis and z-z the minor axis. Every value outside Annex B is
+         *     an input.
          */
         CombinedRequest: {
             material: components["schemas"]["MaterialInput"];
-            /** @description Only the rectangular hollow section is built; the I-section and the circular hollow section answer 'arrives next', the others are outside B.6.4 */
+            /** @description The rectangular hollow section (B.6.4.1) and the I-section (B.6.4.2) are built; the circular hollow section answers 'arrives next', the others are outside B.6.4 */
             section_type: components["schemas"]["SectionType"];
             geometry: components["schemas"]["GeometryInput"];
             /**
@@ -649,6 +653,16 @@ export interface components {
              * @description Wall thickness t [mm], as for rhs_b
              */
             rhs_t?: number | null;
+            /**
+             * I B
+             * @description I-section flange width b [mm] of B.6.4.2 (a = (A - 2 b t_f) / A); taken from a template or a detected custom section with equal flanges when left out, and a typed value wins. Required for unequal flanges: the standard does not say which flange
+             */
+            i_b?: number | null;
+            /**
+             * I T F
+             * @description I-section flange thickness t_f [mm], as for i_b
+             */
+            i_t_f?: number | null;
             /** @description The nodes and links of a custom section: only the detection of its type and of b, h and t (geometry, not a rule); the resistance does not use it */
             custom_section?: components["schemas"]["CustomPropertiesRequest"] | null;
         };
@@ -659,7 +673,7 @@ export interface components {
             formula: components["schemas"]["CombinedFormulaKey"];
             /**
              * Formula Label
-             * @description B.21, B.22, B.23, B.24, or 'n_csm <= 1' (no moment)
+             * @description B.21 to B.27, or 'n_csm <= 1' (no moment)
              */
             formula_label: string;
             /**
@@ -683,6 +697,11 @@ export interface components {
              */
             a_f: number | null;
             /**
+             * A
+             * @description I-section a of B.25 to B.27, capped at 0.5; null for other sections
+             */
+            a: number | null;
+            /**
              * M N Y Rd
              * @description M_N,csm,y,Rd [N mm]
              */
@@ -694,9 +713,14 @@ export interface components {
             m_n_z_rd: number | null;
             /**
              * Alpha Csm
-             * @description alpha_csm of B.23
+             * @description alpha_csm of B.23 (I-section: alpha_csm,y = 2)
              */
             alpha_csm: number | null;
+            /**
+             * Alpha Csm Z
+             * @description alpha_csm,z of B.23: equal to alpha_csm for a rectangular hollow section, max(5 n_csm, 1) for an I-section
+             */
+            alpha_csm_z: number | null;
             /**
              * Criterion
              * @description The left-hand side that must not exceed 1; null when n_csm >= 1 under B.21 to B.23 (no moment capacity is shown)
@@ -728,17 +752,17 @@ export interface components {
             m_z_ed: number;
             /**
              * B
-             * @description Outer width used [mm]
+             * @description RHS: outer width used [mm]; I-section: flange width b used [mm]
              */
             b: number;
             /**
              * H
-             * @description Outer depth used [mm]
+             * @description RHS: outer depth used [mm]; null for an I-section
              */
-            h: number;
+            h: number | null;
             /**
              * T
-             * @description Wall thickness used [mm]
+             * @description RHS: wall thickness used [mm]; I-section: flange thickness t_f used [mm]
              */
             t: number;
             /** Dimensions Source */
@@ -1363,12 +1387,12 @@ export interface components {
             y_curve: components["schemas"]["CurvePointOut"][] | null;
             /**
              * Z Curve
-             * @description The same for B.22 (a_f)
+             * @description The same for B.22 (a_f), or B.26 and B.27 (the parabola) for an I-section
              */
             z_curve: components["schemas"]["CurvePointOut"][] | null;
             /**
              * Alpha Curve
-             * @description x = n_csm, y = alpha_csm (B.23)
+             * @description x = n_csm, y = alpha_csm (B.23); for an I-section alpha_csm,z (alpha_csm,y is the constant 2)
              */
             alpha_curve: components["schemas"]["CurvePointOut"][];
             /**

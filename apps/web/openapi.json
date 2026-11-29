@@ -346,7 +346,7 @@
     "/api/v1/combined": {
       "post": {
         "summary": "Combined",
-        "description": "B.6.4.1: a rectangular hollow section under compression and bending (B.5 and B.6.2 in\ncompression, B.5 and B.6.3 about each axis with a moment, then B.21 to B.24). The one place\nwhere the verdict is shown: the Annex B criterion alone, not member buckling.",
+        "description": "B.6.4.1 (rectangular hollow section) or B.6.4.2 (I-section) under compression and bending\n(B.5 and B.6.2 in compression, B.5 and B.6.3 about each axis with a moment, then B.21 to B.24\nor B.23 to B.27). The one place\nwhere the verdict is shown: the Annex B criterion alone, not member buckling.",
         "operationId": "combined_api_v1_combined_post",
         "requestBody": {
           "content": {
@@ -1029,7 +1029,10 @@
           "b21",
           "b22",
           "b23",
-          "b24"
+          "b24",
+          "b25",
+          "b26",
+          "b27"
         ],
         "title": "CombinedFormulaKey",
         "description": "Which criterion of B.6.4.1 was checked (stable machine key)."
@@ -1041,7 +1044,7 @@
           },
           "section_type": {
             "$ref": "#/components/schemas/SectionType",
-            "description": "Only the rectangular hollow section is built; the I-section and the circular hollow section answer 'arrives next', the others are outside B.6.4"
+            "description": "The rectangular hollow section (B.6.4.1) and the I-section (B.6.4.2) are built; the circular hollow section answers 'arrives next', the others are outside B.6.4"
           },
           "geometry": {
             "$ref": "#/components/schemas/GeometryInput"
@@ -1144,6 +1147,30 @@
             "title": "Rhs T",
             "description": "Wall thickness t [mm], as for rhs_b"
           },
+          "i_b": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "I B",
+            "description": "I-section flange width b [mm] of B.6.4.2 (a = (A - 2 b t_f) / A); taken from a template or a detected custom section with equal flanges when left out, and a typed value wins. Required for unequal flanges: the standard does not say which flange"
+          },
+          "i_t_f": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "I T F",
+            "description": "I-section flange thickness t_f [mm], as for i_b"
+          },
           "custom_section": {
             "anyOf": [
               {
@@ -1169,7 +1196,7 @@
           "m_z_ed"
         ],
         "title": "CombinedRequest",
-        "description": "B.6.4.1: a rectangular hollow section under N_Ed (compression) and bending.\n\n`geometry` carries the k_sigma (or sigma_cr_cs) of the section in compression. Give\n`bending_y` where m_y_ed is not zero and `bending_z` where m_z_ed is not zero. y-y is parallel\nto the outer width b, z-z to the outer depth h. Every value outside Annex B is an input."
+        "description": "B.6.4.1 (rectangular hollow section) or B.6.4.2 (I-section) under N_Ed (compression) and\nbending.\n\n`geometry` carries the k_sigma (or sigma_cr_cs) of the section in compression. Give\n`bending_y` where m_y_ed is not zero and `bending_z` where m_z_ed is not zero. For a\nrectangular hollow section y-y is parallel to the outer width b and z-z to the outer depth h;\nfor an I-section y-y is the major axis and z-z the minor axis. Every value outside Annex B is\nan input."
       },
       "CombinedResponse": {
         "properties": {
@@ -1185,7 +1212,7 @@
           "formula_label": {
             "type": "string",
             "title": "Formula Label",
-            "description": "B.21, B.22, B.23, B.24, or 'n_csm <= 1' (no moment)"
+            "description": "B.21 to B.27, or 'n_csm <= 1' (no moment)"
           },
           "n_csm": {
             "type": "number",
@@ -1221,6 +1248,18 @@
             "title": "A F",
             "description": "B.22, capped at 0.5; null where unused"
           },
+          "a": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "A",
+            "description": "I-section a of B.25 to B.27, capped at 0.5; null for other sections"
+          },
           "m_n_y_rd": {
             "anyOf": [
               {
@@ -1255,7 +1294,19 @@
               }
             ],
             "title": "Alpha Csm",
-            "description": "alpha_csm of B.23"
+            "description": "alpha_csm of B.23 (I-section: alpha_csm,y = 2)"
+          },
+          "alpha_csm_z": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alpha Csm Z",
+            "description": "alpha_csm,z of B.23: equal to alpha_csm for a rectangular hollow section, max(5 n_csm, 1) for an I-section"
           },
           "criterion": {
             "anyOf": [
@@ -1329,17 +1380,24 @@
           "b": {
             "type": "number",
             "title": "B",
-            "description": "Outer width used [mm]"
+            "description": "RHS: outer width used [mm]; I-section: flange width b used [mm]"
           },
           "h": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "H",
-            "description": "Outer depth used [mm]"
+            "description": "RHS: outer depth used [mm]; null for an I-section"
           },
           "t": {
             "type": "number",
             "title": "T",
-            "description": "Wall thickness used [mm]"
+            "description": "RHS: wall thickness used [mm]; I-section: flange thickness t_f used [mm]"
           },
           "dimensions_source": {
             "type": "string",
@@ -1383,9 +1441,11 @@
           "lambda_p_cs",
           "a_w",
           "a_f",
+          "a",
           "m_n_y_rd",
           "m_n_z_rd",
           "alpha_csm",
+          "alpha_csm_z",
           "criterion",
           "satisfied",
           "verdict_label",
@@ -2680,7 +2740,7 @@
               }
             ],
             "title": "Z Curve",
-            "description": "The same for B.22 (a_f)"
+            "description": "The same for B.22 (a_f), or B.26 and B.27 (the parabola) for an I-section"
           },
           "alpha_curve": {
             "items": {
@@ -2688,7 +2748,7 @@
             },
             "type": "array",
             "title": "Alpha Curve",
-            "description": "x = n_csm, y = alpha_csm (B.23)"
+            "description": "x = n_csm, y = alpha_csm (B.23); for an I-section alpha_csm,z (alpha_csm,y is the constant 2)"
           },
           "contour": {
             "anyOf": [

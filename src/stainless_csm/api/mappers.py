@@ -441,6 +441,8 @@ def combined_form(request: s.CombinedRequest) -> services.CombinedForm:
         rhs_b=request.rhs_b,
         rhs_h=request.rhs_h,
         rhs_t=request.rhs_t,
+        i_b=request.i_b,
+        i_t_f=request.i_t_f,
         custom_nodes=tuple(nodes),
         custom_links=tuple(links),
     )

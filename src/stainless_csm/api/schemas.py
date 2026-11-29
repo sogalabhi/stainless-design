@@ -843,7 +843,7 @@ class BendingResponse(BaseModel):
     )
 
 
-# --- B.6.4.1: combined bending and axial compression, rectangular hollow sections -------------
+# --- B.6.4: combined bending and axial compression (B.6.4.1 RHS, B.6.4.2 I-section) ----------
 
 
 class CombinedFormulaKey(StrEnum):
@@ -854,6 +854,9 @@ class CombinedFormulaKey(StrEnum):
     B22 = "b22"
     B23 = "b23"
     B24 = "b24"
+    B25 = "b25"
+    B26 = "b26"
+    B27 = "b27"
 
 
 class CombinedAxisRequest(BaseModel):
@@ -871,17 +874,20 @@ class CombinedAxisRequest(BaseModel):
 
 
 class CombinedRequest(BaseModel):
-    """B.6.4.1: a rectangular hollow section under N_Ed (compression) and bending.
+    """B.6.4.1 (rectangular hollow section) or B.6.4.2 (I-section) under N_Ed (compression) and
+    bending.
 
     `geometry` carries the k_sigma (or sigma_cr_cs) of the section in compression. Give
-    `bending_y` where m_y_ed is not zero and `bending_z` where m_z_ed is not zero. y-y is parallel
-    to the outer width b, z-z to the outer depth h. Every value outside Annex B is an input.
+    `bending_y` where m_y_ed is not zero and `bending_z` where m_z_ed is not zero. For a
+    rectangular hollow section y-y is parallel to the outer width b and z-z to the outer depth h;
+    for an I-section y-y is the major axis and z-z the minor axis. Every value outside Annex B is
+    an input.
     """
 
     material: MaterialInput
     section_type: SectionType = Field(
-        description="Only the rectangular hollow section is built; the I-section and the circular "
-        "hollow section answer 'arrives next', the others are outside B.6.4"
+        description="The rectangular hollow section (B.6.4.1) and the I-section (B.6.4.2) are "
+        "built; the circular hollow section answers 'arrives next', the others are outside B.6.4"
     )
     geometry: GeometryInput
     omega: float = Field(description="Parameter Omega, an input")
@@ -902,6 +908,15 @@ class CombinedRequest(BaseModel):
     )
     rhs_h: float | None = Field(default=None, description="Outer depth h [mm], as for rhs_b")
     rhs_t: float | None = Field(default=None, description="Wall thickness t [mm], as for rhs_b")
+    i_b: float | None = Field(
+        default=None,
+        description="I-section flange width b [mm] of B.6.4.2 (a = (A - 2 b t_f) / A); taken from "
+        "a template or a detected custom section with equal flanges when left out, and a typed "
+        "value wins. Required for unequal flanges: the standard does not say which flange",
+    )
+    i_t_f: float | None = Field(
+        default=None, description="I-section flange thickness t_f [mm], as for i_b"
+    )
     custom_section: CustomPropertiesRequest | None = Field(
         default=None,
         description="The nodes and links of a custom section: only the detection of its type and "
@@ -933,8 +948,13 @@ class InteractionCurvesOut(BaseModel):
     y_curve: list[CurvePointOut] | None = Field(
         description="x = n_csm, y = M_N,csm,y,Rd / M_csm,y,Rd (B.21 with its cap); null if no M_y"
     )
-    z_curve: list[CurvePointOut] | None = Field(description="The same for B.22 (a_f)")
-    alpha_curve: list[CurvePointOut] = Field(description="x = n_csm, y = alpha_csm (B.23)")
+    z_curve: list[CurvePointOut] | None = Field(
+        description="The same for B.22 (a_f), or B.26 and B.27 (the parabola) for an I-section"
+    )
+    alpha_curve: list[CurvePointOut] = Field(
+        description="x = n_csm, y = alpha_csm (B.23); for an I-section alpha_csm,z "
+        "(alpha_csm,y is the constant 2)"
+    )
     contour: list[CurvePointOut] | None = Field(
         description="The B.23 limit at this n_csm: x = M_y/M_N,y, y = M_z/M_N,z; biaxial only"
     )
@@ -944,14 +964,21 @@ class CombinedResponse(BaseModel):
     material: MaterialOut
     family: FamilyKey
     formula: CombinedFormulaKey
-    formula_label: str = Field(description="B.21, B.22, B.23, B.24, or 'n_csm <= 1' (no moment)")
+    formula_label: str = Field(description="B.21 to B.27, or 'n_csm <= 1' (no moment)")
     n_csm: float = Field(description="N_Ed / N_csm,Rd")
     lambda_p_cs: float = Field(description="Slenderness of the section in compression (B.5.2)")
     a_w: float | None = Field(description="B.21, capped at 0.5; null where unused")
     a_f: float | None = Field(description="B.22, capped at 0.5; null where unused")
+    a: float | None = Field(
+        description="I-section a of B.25 to B.27, capped at 0.5; null for other sections"
+    )
     m_n_y_rd: float | None = Field(description="M_N,csm,y,Rd [N mm]")
     m_n_z_rd: float | None = Field(description="M_N,csm,z,Rd [N mm]")
-    alpha_csm: float | None = Field(description="alpha_csm of B.23")
+    alpha_csm: float | None = Field(description="alpha_csm of B.23 (I-section: alpha_csm,y = 2)")
+    alpha_csm_z: float | None = Field(
+        description="alpha_csm,z of B.23: equal to alpha_csm for a rectangular hollow section, "
+        "max(5 n_csm, 1) for an I-section"
+    )
     criterion: float | None = Field(
         description="The left-hand side that must not exceed 1; null when n_csm >= 1 under "
         "B.21 to B.23 (no moment capacity is shown)"
@@ -969,9 +996,11 @@ class CombinedResponse(BaseModel):
     n_ed: float
     m_y_ed: float
     m_z_ed: float
-    b: float = Field(description="Outer width used [mm]")
-    h: float = Field(description="Outer depth used [mm]")
-    t: float = Field(description="Wall thickness used [mm]")
+    b: float = Field(description="RHS: outer width used [mm]; I-section: flange width b used [mm]")
+    h: float | None = Field(description="RHS: outer depth used [mm]; null for an I-section")
+    t: float = Field(
+        description="RHS: wall thickness used [mm]; I-section: flange thickness t_f used [mm]"
+    )
     dimensions_source: str
     curves: InteractionCurvesOut
     notes: list[str]

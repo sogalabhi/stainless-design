@@ -828,8 +828,11 @@ class CombinedAxisForm:
 class CombinedForm:
     """B.6.4.1: the compression inputs (B.5 and B.6.2), the bending inputs of each axis that has a
     moment, the area, γM0, and the design actions N_Ed (compression), M_y,Ed and M_z,Ed
-    (magnitudes). b, h and t of the rectangular hollow section come from the template, else from
-    the detection of a custom section, else from the typed `rhs_*` fields (a typed value wins)."""
+    (magnitudes). b, h and t of the rectangular hollow section (B.6.4.1) come from the template,
+    else from the detection of a custom section, else from the typed `rhs_*` fields (a typed value
+    wins). The flange width b and flange thickness t_f of an I-section (B.6.4.2) come the same way
+    from the template, the detection (equal flanges of one thickness only) or the typed `i_*`
+    fields; for unequal flanges the standard's `a` has no stated reading, so they must be typed."""
 
     section_type: SectionType
     compression: DeformationForm  # k_σ (or σ_cr,cs) of the section in compression
@@ -845,6 +848,8 @@ class CombinedForm:
     rhs_t: float | None = None  # wall thickness [mm]
     custom_nodes: tuple[CustomNode, ...] = ()
     custom_links: tuple[CustomLink, ...] = ()
+    i_b: float | None = None  # I-section flange width b of B.6.4.2 [mm]
+    i_t_f: float | None = None  # I-section flange thickness t_f of B.6.4.2 [mm]
 
 
 @dataclass(frozen=True)
@@ -854,7 +859,7 @@ class CombinedOutcome:
     bending_z: BendingOutcome | None
     result: CombinedResult
     trace: CalcTrace  # B.4, compression, each bending axis (symbols tagged), then B.6.4.1
-    dimensions: dict[str, float]  # the b, h, t used [mm]
+    dimensions: dict[str, float]  # RHS: the b, h, t used; I-section: b and t_f [mm]
     dimensions_source: str
     notes: tuple[str, ...]
     custom: CustomSectionCheck | None = None
@@ -905,6 +910,67 @@ def _rhs_dimensions(
     return used, source, notes, detected
 
 
+def _i_dimensions(
+    form: CombinedForm,
+) -> tuple[dict[str, float], str, list[str], DetectedSection | None]:
+    """b (flange width) and t_f (flange thickness) of the I-section, and where they come from.
+
+    B.6.4.2 defines a = (A − 2 b t_f) / A and says nothing of unequal flanges, so a drawing with
+    flanges of unequal width or thickness gives no value: the user types b and t_f (plan.md
+    section 8 item 3)."""
+    geometry = form.compression.geometry
+    notes: list[str] = []
+    detected: DetectedSection | None = None
+    typed = {"b": form.i_b, "t_f": form.i_t_f}
+    found: dict[str, float] = {}
+    source = ""
+    if geometry.kind is GeometryKind.TEMPLATE:
+        if geometry.shape is not SectionType.I_SECTION:
+            raise InvalidSectionError(
+                "B.6.4.2 is checked on an I-section, but the section template is a different shape."
+            )
+        template = {"b": geometry.b, "t_f": geometry.tf}
+        found = {k: float(v) for k, v in template.items() if v is not None}
+        source = "from the section template"
+    elif form.custom_links:
+        detected, detect_notes = _detect_for_check(form.custom_nodes, form.custom_links)
+        notes += detect_notes
+        if detected is not None:
+            if detected.shape is not SectionType.I_SECTION:
+                notes.append(
+                    f"The drawing is read as {detected.description}, not an I-section, so b and "
+                    "t_f are not taken from it."
+                )
+            elif "b1" in detected.dimensions or "t_f" not in detected.dimensions:
+                notes.append(
+                    f"The drawing is an {detected.description}. B.6.4.2 defines a = "
+                    "(A − 2 b t_f) / A for two equal flanges and does not say which flange b and "
+                    "t_f are for: type the b and t_f you want used."
+                )
+            else:
+                found = {k: v for k, v in detected.dimensions.items() if k in typed}
+                source = "detected from your nodes and links"
+    used = dict(found)
+    for name, value in typed.items():
+        if value is not None:
+            if name in found and abs(found[name] - value) > 1e-9:
+                notes.append(
+                    f"{name} = {value:g} mm typed; the {source} gives {found[name]:g} mm. "
+                    "Your value is used."
+                )
+            used[name] = float(value)
+    missing = [name for name in ("b", "t_f") if name not in used]
+    if missing:
+        hint = " ".join(n for n in notes if "type the b" in n)
+        raise InvalidSectionError(
+            "B.6.4.2 needs the flange width b and the flange thickness t_f of the I-section: "
+            f"please give {', '.join(missing)}." + (f" {hint}" if hint else "")
+        )
+    if any(value is not None for value in typed.values()):
+        source = "typed by you" if not found else f"{source}, with typed values where given"
+    return used, source, notes, detected
+
+
 def _tagged(steps: Iterable[CalcStep], skip: set[str], tag: str) -> list[CalcStep]:
     """The steps of a component run, without the shared B.4 steps, their symbols tagged so the
     three runs (compression, bending y-y, bending z-z) can sit in one trace."""
@@ -914,13 +980,14 @@ def _tagged(steps: Iterable[CalcStep], skip: set[str], tag: str) -> list[CalcSte
 
 
 def run_combined(model: CSMBilinearModel, form: CombinedForm) -> CombinedOutcome:
-    """B.6.4.1 for a rectangular hollow section: B.5 and B.6.2 in compression, B.5 and B.6.3 about
-    each axis that has a moment, then B.21 to B.24. Raises a CSMError for invalid inputs,
-    NotBuiltYetError for I-sections and circular hollow sections (B.6.4.2, B.6.4.3),
+    """B.6.4.1 (rectangular hollow section) or B.6.4.2 (I-section): B.5 and B.6.2 in compression,
+    B.5 and B.6.3 about each axis that has a moment, then B.21 to B.24 or B.23 to B.27. Raises a
+    CSMError for invalid inputs, NotBuiltYetError for circular hollow sections (B.6.4.3),
     NotApplicableError for the other shapes, tension, and any case a component refuses."""
     require_supported(form.section_type)
     check_actions(form.n_ed, form.m_y_ed, form.m_z_ed)
-    dims, dims_source, dim_notes, detected = _rhs_dimensions(form)
+    is_i = form.section_type is SectionType.I_SECTION
+    dims, dims_source, dim_notes, detected = _i_dimensions(form) if is_i else _rhs_dimensions(form)
     custom_check = None
     if form.custom_links:
         notes_c = list(dim_notes)
@@ -974,8 +1041,8 @@ def run_combined(model: CSMBilinearModel, form: CombinedForm) -> CombinedOutcome
         m_z_rd=None if by[1] is None else by[1].result.design_resistance,
         area=form.area,
         b=dims["b"],
-        h=dims["h"],
-        t=dims["t"],
+        h=None if is_i else dims["h"],
+        t=dims["t_f"] if is_i else dims["t"],
     )
     result = check_combined(data)
     shared = {step.symbol for step in model.trace}
@@ -991,7 +1058,9 @@ def run_combined(model: CSMBilinearModel, form: CombinedForm) -> CombinedOutcome
     for step in result.trace:
         trace.add(step)
     notes = [
-        f"b, h and t ({dims_source}): b = {dims['b']:g} mm, h = {dims['h']:g} mm, "
+        f"b and t_f ({dims_source}): b = {dims['b']:g} mm, t_f = {dims['t_f']:g} mm."
+        if is_i
+        else f"b, h and t ({dims_source}): b = {dims['b']:g} mm, h = {dims['h']:g} mm, "
         f"t = {dims['t']:g} mm."
     ]
     notes += dim_notes

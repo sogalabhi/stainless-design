@@ -1593,6 +1593,90 @@
       ],
       "detail": "The three ratios are added with no interaction exponent, using N_csm,Rd for N_csm,c,Rd and the design bending resistances M_csm,y,Rd and M_csm,z,Rd. A value of 1 or less is satisfied. B.6.4 is the one place the tool shows satisfied or not satisfied, and it is the Annex B criterion alone: member buckling (8.3) is outside Annex B and is not checked.",
       "diagram": "bending"
+    },
+    {
+      "group": "Combined loading (B.6.4)",
+      "symbol": "a",
+      "latex": "a",
+      "name": "Area share outside the flanges (I-section)",
+      "meaning": "The share of the area not in the two flanges, (A − 2 b t_f) / A, capped at 0.5; for both bending axes of an I-section.",
+      "unit": "-",
+      "clause": "B.6.4.2(1)",
+      "topics": [
+        "combined"
+      ],
+      "detail": "a = (A − 2 b t_f) / A but not more than 0.5, with b the flange width and t_f the flange thickness (the Annex does not define them; they are read from the formula, which assumes two equal flanges). For unequal flanges the tool asks you to type the b and t_f to use. A larger a reduces the effect of the axial force on the major-axis moment capacity in B.25 and lets the minor-axis capacity stay whole up to n_csm = a (B.26).",
+      "diagram": "bending"
+    },
+    {
+      "group": "Combined loading (B.6.4)",
+      "symbol": "α_csm,y",
+      "latex": "\\alpha_{csm,y}",
+      "name": "Exponent of the major-axis term (I-section)",
+      "meaning": "The exponent of the y-y term of B.23 for an I-section: 2.",
+      "unit": "-",
+      "clause": "B.6.4.2(2), Formula B.23",
+      "topics": [
+        "combined"
+      ],
+      "detail": "B.6.4.2(2) fixes α_csm,y = 2 for an I-section, whatever n_csm is (the rectangular hollow section has the n_csm-dependent α_csm instead).",
+      "diagram": "bending"
+    },
+    {
+      "group": "Combined loading (B.6.4)",
+      "symbol": "α_csm,z",
+      "latex": "\\alpha_{csm,z}",
+      "name": "Exponent of the minor-axis term (I-section)",
+      "meaning": "The exponent of the z-z term of B.23 for an I-section: 5 n_csm, but not below 1.",
+      "unit": "-",
+      "clause": "B.6.4.2(2), Formula B.23",
+      "topics": [
+        "combined"
+      ],
+      "detail": "B.6.4.2(2) gives α_csm,z = 5 n_csm with α_csm,z ≥ 1, so the exponent is 1 up to n_csm = 0.2 and grows linearly after that.",
+      "diagram": "bending"
+    },
+    {
+      "group": "Combined loading (B.6.4)",
+      "symbol": "criterion (B.25)",
+      "latex": "\\frac{M_{y,Ed}}{M_{N,csm,y,Rd}}",
+      "name": "Criterion B.25",
+      "meaning": "M_y,Ed over M_N,csm,y,Rd (major axis, I-section); satisfied when it does not exceed 1.",
+      "unit": "-",
+      "clause": "B.6.4.2(1), Formula B.25",
+      "topics": [
+        "combined"
+      ],
+      "detail": "M_N,csm,y,Rd = M_csm,y,Rd (1 − n_csm) / (1 − 0.5 a), never above M_csm,y,Rd (the standard prints < where B.21 prints ≤; the result is the same, so it is applied as a cap). B.6.4 is the one place the tool shows satisfied or not satisfied, and it is the Annex B criterion alone: member buckling (8.3) is outside Annex B and is not checked.",
+      "diagram": "bending"
+    },
+    {
+      "group": "Combined loading (B.6.4)",
+      "symbol": "criterion (B.26)",
+      "latex": "\\frac{M_{z,Ed}}{M_{N,csm,z,Rd}}",
+      "name": "Criterion B.26",
+      "meaning": "M_z,Ed over M_N,csm,z,Rd = M_csm,z,Rd (minor axis, I-section, n_csm up to a); satisfied when it does not exceed 1.",
+      "unit": "-",
+      "clause": "B.6.4.2(1), Formula B.26",
+      "topics": [
+        "combined"
+      ],
+      "detail": "Up to n_csm = a the axial force does not reduce the minor-axis moment capacity. B.6.4 is the one place the tool shows satisfied or not satisfied, and it is the Annex B criterion alone: member buckling (8.3) is outside Annex B and is not checked.",
+      "diagram": "bending"
+    },
+    {
+      "group": "Combined loading (B.6.4)",
+      "symbol": "criterion (B.27)",
+      "latex": "\\frac{M_{z,Ed}}{M_{N,csm,z,Rd}}",
+      "name": "Criterion B.27",
+      "meaning": "M_z,Ed over M_N,csm,z,Rd (minor axis, I-section, n_csm above a); satisfied when it does not exceed 1.",
+      "unit": "-",
+      "clause": "B.6.4.2(1), Formula B.27",
+      "topics": [
+        "combined"
+      ],
+      "detail": "M_N,csm,z,Rd = M_csm,z,Rd [1 − ((n_csm − a) / (1 − a))²], a parabola reaching zero at n_csm = 1, where the check is reported as not satisfied with the reason. B.6.4 is the one place the tool shows satisfied or not satisfied, and it is the Annex B criterion alone: member buckling (8.3) is outside Annex B and is not checked.",
+      "diagram": "bending"
     }
   ]
 }

@@ -297,16 +297,30 @@
     },
     "myEd": {
       "name": "Design moment M_y,Ed",
-      "what": "The design bending moment about the y-y axis, which is parallel to the outer width b. Type the magnitude; zero if there is none.",
-      "why": "B.21 compares it with M_N,csm,y,Rd; with M_z,Ed also present B.23 applies; for a slender section B.24 adds it as M_y,Ed / M_csm,y,Rd.",
+      "what": "The design bending moment about the y-y axis: parallel to the outer width b of a rectangular hollow section, the major axis of an I-section. Type the magnitude; zero if there is none.",
+      "why": "B.21 (B.25 for an I-section) compares it with M_N,csm,y,Rd; with M_z,Ed also present B.23 applies; for a slender section B.24 adds it as M_y,Ed / M_csm,y,Rd.",
       "where": "Your structural analysis, at the section checked. Outside EN 1993-1-4.",
       "source": "Outside EN 1993-1-4: you provide it"
     },
     "mzEd": {
       "name": "Design moment M_z,Ed",
-      "what": "The design bending moment about the z-z axis, which is parallel to the outer depth h. Type the magnitude; zero if there is none.",
-      "why": "B.22 compares it with M_N,csm,z,Rd; with M_y,Ed also present B.23 applies; for a slender section B.24 adds it as M_z,Ed / M_csm,z,Rd.",
+      "what": "The design bending moment about the z-z axis: parallel to the outer depth h of a rectangular hollow section, the minor axis of an I-section. Type the magnitude; zero if there is none.",
+      "why": "B.22 (B.26 or B.27 for an I-section) compares it with M_N,csm,z,Rd; with M_y,Ed also present B.23 applies; for a slender section B.24 adds it as M_z,Ed / M_csm,z,Rd.",
       "where": "Your structural analysis, at the section checked. Outside EN 1993-1-4.",
+      "source": "Outside EN 1993-1-4: you provide it"
+    },
+    "iB": {
+      "name": "I-section flange width b",
+      "what": "Width of the I-section flange, used in a = (A − 2 b t_f) / A. From a template or an equal-flange drawing; type it for unequal flanges or without a template.",
+      "why": "B.6.4.2 gives a through b and t_f, which sets how the axial force reduces the moment capacity. It assumes equal flanges and does not say which to use, so the tool asks.",
+      "where": "Your section drawing or the product tables. B.6.4.2 does not define b beyond the formula.",
+      "source": "Outside EN 1993-1-4: you provide it"
+    },
+    "iTf": {
+      "name": "I-section flange thickness t_f",
+      "what": "Thickness of the I-section flange, used in a = (A − 2 b t_f) / A. From a template or an equal-flange drawing; type it otherwise.",
+      "why": "With the flange width it fixes the share of the area outside the flanges in B.25 to B.27. For flanges of different thickness the tool asks which value to use.",
+      "where": "Your section drawing or the product tables. B.6.4.2 does not define t_f beyond the formula.",
       "source": "Outside EN 1993-1-4: you provide it"
     }
   }
