@@ -252,6 +252,34 @@
       "why": "B.8 turns it into the slenderness of the section in bending, and B.5.1 into the strain limit used by B.19 and B.20. It replaces the plate calculation.",
       "where": "B.5.2(2): numerical methods (for example a finite strip program) or the analytical expressions of reference [9], for the bending case. Outside EN 1993-1-4.",
       "source": "Outside EN 1993-1-4: you provide it"
+    },
+    "naDepth": {
+      "name": "Depth along the bending direction h_b",
+      "what": "The distance between the extreme tension fibre and the extreme compression fibre, measured along the direction the section bends in.",
+      "why": "B.6.3.3 finds the strain at the tension fibre from the position of the neutral axis between the two fibres, so d_t = z and d_c = h_b − z.",
+      "where": "The section dimensions: for a T-section about its major axis the overall height, for a channel about its minor axis the flange width. Outside EN 1993-1-4.",
+      "source": "Outside EN 1993-1-4: you provide it"
+    },
+    "elasticAxis": {
+      "name": "Elastic neutral axis position z_el",
+      "what": "The distance from the extreme tension fibre to the elastic neutral axis, which passes through the centroid.",
+      "why": "B.6.3.3(3) starts from it to get the outer-fibre tensile strain ε_csm,t. Measuring from the tension fibre keeps the number right for sagging and hogging.",
+      "where": "The section properties: the Section geometry window shows a reference value to copy, from the dimensions. Outside EN 1993-1-4.",
+      "source": "Outside EN 1993-1-4: you provide it"
+    },
+    "plasticAxis": {
+      "name": "Plastic neutral axis position z_pl",
+      "what": "The distance from the extreme tension fibre to the plastic neutral axis, which divides the section into two equal areas.",
+      "why": "The midway method of B.6.3.3(3) places the design axis halfway between the elastic and plastic axes. The equilibrium method does not need it.",
+      "where": "The section properties: the Section geometry window shows a reference value to copy, from the dimensions. Outside EN 1993-1-4.",
+      "source": "Outside EN 1993-1-4: you provide it"
+    },
+    "designAxisMethod": {
+      "name": "Design neutral axis method",
+      "what": "How the design neutral axis is found when ε_csm,max exceeds ε_y: midway between the elastic and plastic axes, or from cross-section equilibrium.",
+      "why": "B.6.3.3(3) allows both. Midway is the printed approximation. Equilibrium solves ∫σ dA = 0 on the section outline with the B.4 curve (Gere, 10.7).",
+      "where": "Your choice. Midway needs z_pl. Equilibrium needs a section template or a custom section, and is not built for angles.",
+      "source": "In EN 1993-1-4 (B.6.3.3(3))"
     }
   }
 }

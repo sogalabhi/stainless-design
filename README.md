@@ -21,7 +21,7 @@ Internal units are always **N, mm, N/mm²**. Conversion to kN happens only when 
 | B.6.2 | Compression, Formulas B.15 to B.17 (resistance only; no force check) | done |
 | B.6.3.1(1), B.6.3.2 | Bending about an axis of symmetry, Formulas B.19 and B.20, Table B.2 (resistance only; no moment check) | done (phase 2): I-section (major, minor), rectangular and circular hollow sections, channel (major), T-section (minor); λ_LT up to 0.2 |
 | B.6.3.1(2) | Interpolation, Formula B.18, for 0.2 < λ_LT ≤ 0.4 | done: M_c,Rd of 8.2.4 is an input (needed only in this range); if M_csm,c,Rd is not greater than M_c,Rd the tool says there is no CSM resistance (use 8.2.4). λ_LT above 0.4 is refused (B.6.3.1 does not apply; use 8.2.4) |
-| B.6.3.3 | Bending about an axis that is not one of symmetry (channel minor, T-section major, angles) | planned (phase 3): the tool says "arrives in phase 3" |
+| B.6.3.3 | Bending about an axis that is not one of symmetry (channel minor, T-section major, angles) | done 2026-11-29 (backend; website fields not yet): ε_csm,t from a linear strain distribution, ε_csm,max, then B.19 or B.20 with W_el for the fibre that yields first. Typed inputs: depth along the bending direction, elastic neutral axis, plastic neutral axis (midway method only) and the design-axis method (midway, or equilibrium after Gere and Timoshenko, 10.7; the equilibrium route is not built for angles). B.18 applies on top |
 | B.6.4 | Combined bending and axial force, B.21 to B.29 | planned |
 
 ### Inputs from outside Annex B (never assumed)
@@ -78,6 +78,7 @@ later in a separate module. The source is `src/stainless_csm/data/symbols.json`;
 generated from it (`python -m stainless_csm.symbols`) and a test keeps the two in step.
 
 <!-- symbols:start -->
+
 **Material and the CSM model (B.4)**
 
 | Symbol | Meaning | Unit | Clause |
@@ -197,6 +198,15 @@ generated from it (`python -m stainless_csm.symbols`) and a test keeps the two i
 | M_csm,c,Rd | CSM bending resistance: Design value of the CSM bending moment resistance of the cross-section about an axis of symmetry. | N mm | B.6.3.2 |
 | M_c,Rd | Bending resistance of the cross-section (8.2.4): The ordinary design bending resistance of 8.2.4, which B.18 interpolates towards; an input. | N mm | input |
 | M_csm,int,Rd | Interpolated CSM bending resistance: Design CSM bending resistance for 0.2 < λ_LT ≤ 0.4, between M_csm,c,Rd and M_c,Rd. | N mm | B.6.3.1(2), Formula B.18 |
+| h_b | Depth along the bending direction: Distance between the extreme tension fibre and the extreme compression fibre; an input. | mm | B.6.3.3(3), input |
+| z_el | Elastic neutral axis position: Distance from the extreme tension fibre to the elastic neutral axis (through the centroid); an input. | mm | B.6.3.3(3), input |
+| z_pl | Plastic neutral axis position: Distance from the extreme tension fibre to the plastic neutral axis (equal areas); an input for the midway method. | mm | B.6.3.3(3), input |
+| z_d | Design neutral axis position: Distance from the extreme tension fibre to the design neutral axis, midway between z_el and z_pl or from equilibrium. | mm | B.6.3.3(3) |
+| d_c (outer fibre) | Distance to the compression fibre: Distance from the neutral axis to the extreme compression fibre, h_b minus the axis position. | mm | B.6.3.3(3) |
+| d_t (outer fibre) | Distance to the tension fibre: Distance from the neutral axis to the extreme tension fibre, equal to the axis position z. | mm | B.6.3.3(3) |
+| ε_csm,t (outer fibre) | Outer-fibre tensile strain (bending): Strain at the extreme tension fibre from the linear strain distribution about the neutral axis, as a multiple of ε_y. | - | B.6.3.3(3) |
+| ε_csm,max | Maximum design strain: The larger of ε_csm and the outer-fibre tensile strain, as a multiple of ε_y; B.19 and B.20 use it. | - | B.6.3.3(2) |
+| ε_csm,max vs ε_y | Is the design axis recalculated: Compares ε_csm,max with ε_y: only above it is the design neutral axis recalculated. | - | B.6.3.3(3) |
 
 **Stress block forces (textbook)**
 
@@ -207,6 +217,7 @@ generated from it (`python -m stainless_csm.symbols`) and a test keeps the two i
 | d_c | Distance of F_c from the neutral axis: Where the compression force acts: ∫σ y dA over the compression side divided by F_c. | mm | Gere eq. (10-8) |
 | d_t | Distance of F_t from the neutral axis: Where the tension force acts, measured from the neutral axis as a distance. | mm | Gere eq. (10-8) |
 | M_block | Moment of the drawn stress block: ∫σ y dA over the section: the moment the drawn stress block carries, equal to F_c times the lever arm z_c + z_t. | N mm | Gere eq. (10-4) |
+
 <!-- symbols:end -->
 
 ## Layout

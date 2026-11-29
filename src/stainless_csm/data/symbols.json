@@ -1003,7 +1003,7 @@
       "topics": [
         "bending"
       ],
-      "detail": "W_el is the second moment of area about the axis of bending divided by the distance to the outermost fibre: the moment per unit of yield stress at which the extreme fibre first yields. B.6.3.2 names it but gives no way to find it, so it is an input. Take it from the section table, or from the Section geometry window with the Use button. B.19 scales the resistance by it; B.20 uses it through the ratio W_el/W_pl and the hardening term.",
+      "detail": "W_el is the second moment of area about the axis of bending divided by the distance to the outermost fibre: the moment per unit of yield stress at which the extreme fibre first yields. B.6.3.2 names it but gives no way to find it, so it is an input. Take it from the section table, or from the Section geometry window with the Use button. B.19 scales the resistance by it; B.20 uses it through the ratio W_el/W_pl and the hardening term. Where the section is not symmetric about the axis (B.6.3.3), W_el is taken relative to the fibre that yields first, the one farther from the neutral axis.",
       "diagram": "section"
     },
     {
@@ -1116,6 +1116,132 @@
         "bending"
       ],
       "detail": "M_csm,int,Rd = M_c,Rd + (M_csm,c,Rd − M_c,Rd)(0.4 − λ_LT)/0.2. It equals M_csm,c,Rd at λ_LT = 0.2 and M_c,Rd at λ_LT = 0.4. It applies only where M_csm,c,Rd is greater than M_c,Rd.",
+      "diagram": "bending"
+    },
+    {
+      "group": "Bending (B.6.3)",
+      "symbol": "h_b",
+      "latex": "h_b",
+      "name": "Depth along the bending direction",
+      "meaning": "Distance between the extreme tension fibre and the extreme compression fibre; an input.",
+      "unit": "mm",
+      "clause": "B.6.3.3(3), input",
+      "topics": [
+        "bending"
+      ],
+      "detail": "B.6.3.3 needs the position of the neutral axis relative to the two extreme fibres, so the depth of the section in the direction of bending is typed. Measure it along the direction the section bends in: for a T-section about its major axis that is its overall height, for a channel about its minor axis its flange width. The positions z_el, z_pl and z_d are measured from the extreme tension fibre toward the extreme compression fibre, for sagging and hogging alike.",
+      "diagram": "bending"
+    },
+    {
+      "group": "Bending (B.6.3)",
+      "symbol": "z_el",
+      "latex": "z_{el}",
+      "name": "Elastic neutral axis position",
+      "meaning": "Distance from the extreme tension fibre to the elastic neutral axis (through the centroid); an input.",
+      "unit": "mm",
+      "clause": "B.6.3.3(3), input",
+      "topics": [
+        "bending"
+      ],
+      "detail": "The elastic neutral axis is where the stress is zero while the whole section is still elastic. B.6.3.3(3) starts from it to find the outer-fibre tensile strain. Annex B gives no way to find it, so it is typed. The geometry window shows a reference value from the dimensions, which you may copy; it is never used on its own. Measure it from the extreme tension fibre.",
+      "diagram": "bending"
+    },
+    {
+      "group": "Bending (B.6.3)",
+      "symbol": "z_pl",
+      "latex": "z_{pl}",
+      "name": "Plastic neutral axis position",
+      "meaning": "Distance from the extreme tension fibre to the plastic neutral axis (equal areas); an input for the midway method.",
+      "unit": "mm",
+      "clause": "B.6.3.3(3), input",
+      "topics": [
+        "bending"
+      ],
+      "detail": "The plastic neutral axis cuts the section into two equal areas, where it sits once the whole section has yielded. B.6.3.3(3) lets the design axis be taken midway between the elastic and plastic axes, so the midway method needs it. It is typed, measured from the extreme tension fibre; the geometry window shows a reference value you may copy. The equilibrium method does not use it.",
+      "diagram": "bending"
+    },
+    {
+      "group": "Bending (B.6.3)",
+      "symbol": "z_d",
+      "latex": "z_d",
+      "name": "Design neutral axis position",
+      "meaning": "Distance from the extreme tension fibre to the design neutral axis, midway between z_el and z_pl or from equilibrium.",
+      "unit": "mm",
+      "clause": "B.6.3.3(3)",
+      "topics": [
+        "bending"
+      ],
+      "detail": "When ε_csm,max is above ε_y the section has partly yielded and its neutral axis has moved from the elastic towards the plastic axis. B.6.3.3(3) takes the design axis from cross-section equilibrium or, as an approximation, midway between the elastic and plastic axes. The equilibrium route is not given a procedure by the standard: here ∫σ dA = 0 is solved with the stress of the B.4 curve (Gere and Timoshenko, Section 10.7), with the extreme compression fibre at ε_csm.",
+      "diagram": "bending"
+    },
+    {
+      "group": "Bending (B.6.3)",
+      "symbol": "d_c (outer fibre)",
+      "latex": "d_c",
+      "name": "Distance to the compression fibre",
+      "meaning": "Distance from the neutral axis to the extreme compression fibre, h_b minus the axis position.",
+      "unit": "mm",
+      "clause": "B.6.3.3(3)",
+      "topics": [
+        "bending"
+      ],
+      "detail": "With a linear strain distribution the strain is proportional to the distance from the neutral axis, so d_c and d_t set the ratio of the two outer-fibre strains. d_c = h_b − z for an axis at z, measured from the tension fibre; it must be positive, so the axis lies inside the section.",
+      "diagram": "bending"
+    },
+    {
+      "group": "Bending (B.6.3)",
+      "symbol": "d_t (outer fibre)",
+      "latex": "d_t",
+      "name": "Distance to the tension fibre",
+      "meaning": "Distance from the neutral axis to the extreme tension fibre, equal to the axis position z.",
+      "unit": "mm",
+      "clause": "B.6.3.3(3)",
+      "topics": [
+        "bending"
+      ],
+      "detail": "With a linear strain distribution the outer-fibre tensile strain is ε_csm,t = ε_csm d_t / d_c. Because positions are measured from the extreme tension fibre, d_t is the position z of the axis. A neutral axis that sits near the compression fibre leaves a long tension side and a large tensile strain.",
+      "diagram": "bending"
+    },
+    {
+      "group": "Bending (B.6.3)",
+      "symbol": "ε_csm,t (outer fibre)",
+      "latex": "\\varepsilon_{csm,t}",
+      "name": "Outer-fibre tensile strain (bending)",
+      "meaning": "Strain at the extreme tension fibre from the linear strain distribution about the neutral axis, as a multiple of ε_y.",
+      "unit": "-",
+      "clause": "B.6.3.3(3)",
+      "topics": [
+        "bending"
+      ],
+      "detail": "ε_csm,t = ε_csm d_t / d_c, from plane sections: the strain grows in proportion to the distance from the neutral axis. The relation is derived, not printed; B.6.3.3(3) states only the assumption. It is not the tensile strain limit of B.6.1, which is the symbol ε_csm,t of the tension page. It is found first with the elastic axis and, if ε_csm,max > ε_y, again with the design axis.",
+      "diagram": "bending"
+    },
+    {
+      "group": "Bending (B.6.3)",
+      "symbol": "ε_csm,max",
+      "latex": "\\varepsilon_{csm,max}",
+      "name": "Maximum design strain",
+      "meaning": "The larger of ε_csm and the outer-fibre tensile strain, as a multiple of ε_y; B.19 and B.20 use it.",
+      "unit": "-",
+      "clause": "B.6.3.3(2)",
+      "topics": [
+        "bending"
+      ],
+      "detail": "Where the section is not symmetric about the axis of bending, the tension fibre can be strained more than the compression fibre, and the larger strain governs. B.6.3.3(1) replaces ε_csm by ε_csm,max in B.19 and B.20 and takes W_el relative to the fibre that yields first.",
+      "diagram": "bending"
+    },
+    {
+      "group": "Bending (B.6.3)",
+      "symbol": "ε_csm,max vs ε_y",
+      "latex": "\\varepsilon_{csm,max}/\\varepsilon_y",
+      "name": "Is the design axis recalculated",
+      "meaning": "Compares ε_csm,max with ε_y: only above it is the design neutral axis recalculated.",
+      "unit": "-",
+      "clause": "B.6.3.3(3)",
+      "topics": [
+        "bending"
+      ],
+      "detail": "If ε_csm,max does not exceed ε_y the section is still elastic and the elastic neutral axis stands. Above ε_y the axis moves, so ε_csm,t is recalculated with the design axis (midway or from equilibrium) and ε_csm,max is found again.",
       "diagram": "bending"
     },
     {

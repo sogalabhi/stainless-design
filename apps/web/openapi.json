@@ -307,7 +307,7 @@
     "/api/v1/bending": {
       "post": {
         "summary": "Bending",
-        "description": "B.6.3.1 and B.6.3.2: CSM bending resistance about an axis of symmetry (B.5 for the\nsection in bending, then B.19 or B.20 with the α of Table B.2; B.18 for 0.2 < λ_LT <= 0.4).",
+        "description": "B.6.3.1 to B.6.3.3: CSM bending resistance (B.5 for the section in bending, then B.19 or\nB.20 with the α of Table B.2; B.18 for 0.2 < λ_LT <= 0.4; ε_csm,max for an axis that is not\none of symmetry).",
         "operationId": "bending_api_v1_bending_post",
         "requestBody": {
           "content": {
@@ -593,6 +593,29 @@
             "title": "M C Rd",
             "description": "M_c,Rd from 8.2.4 [N mm], an input, needed only for 0.2 < lambda_LT <= 0.4 (Formula B.18)"
           },
+          "neutral_axis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NeutralAxisRequest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "B.6.3.3: required for a shape about an axis that is not one of symmetry (channel minor axis, T-section major axis, angles); w_el is then the modulus relative to the fibre that yields first. Ignored for bending about an axis of symmetry"
+          },
+          "symmetric_about_axis": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symmetric About Axis",
+            "description": "Overrides the section-type rule: omitted keeps it; false sends the section through B.6.3.3 (e.g. an I-section with unequal flanges); true through B.6.3.2"
+          },
           "custom_section": {
             "anyOf": [
               {
@@ -602,7 +625,7 @@
                 "type": "null"
               }
             ],
-            "description": "The nodes and links of a custom section. Only draws the stress through the depth and the forces of the stress block (the neutral axis from equilibrium); the resistance does not use it"
+            "description": "The nodes and links of a custom section. Only draws the stress through the depth and the forces of the stress block (the neutral axis from equilibrium); the resistance does not use it, except for the equilibrium method of B.6.3.3(3)"
           },
           "hogging": {
             "type": "boolean",
@@ -643,6 +666,11 @@
             "type": "number",
             "title": "Strain Ratio",
             "description": "eps_csm / eps_y, from B.5.1, section in bending"
+          },
+          "design_strain_ratio": {
+            "type": "number",
+            "title": "Design Strain Ratio",
+            "description": "The ratio B.19 or B.20 used: eps_csm,max / eps_y (B.6.3.3) or eps_csm / eps_y"
           },
           "formula": {
             "$ref": "#/components/schemas/BendingFormulaKey"
@@ -709,6 +737,17 @@
             "title": "Design Resistance",
             "description": "The resistance to use [N mm]: M_csm,int,Rd where B.18 applies, else M_csm,c,Rd"
           },
+          "max_strain": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MaxStrainOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "B.6.3.3: eps_csm,t, eps_csm,max and the design neutral axis; only for a shape about an axis that is not one of symmetry"
+          },
           "above_elastic": {
             "type": "number",
             "title": "Above Elastic",
@@ -757,6 +796,7 @@
           "slenderness",
           "strain_limit",
           "strain_ratio",
+          "design_strain_ratio",
           "formula",
           "formula_label",
           "alpha",
@@ -767,6 +807,7 @@
           "m_c_rd",
           "interpolated_resistance",
           "design_resistance",
+          "max_strain",
           "above_elastic",
           "above_plastic",
           "frames",
@@ -1311,6 +1352,15 @@
           "figure"
         ],
         "title": "DeformationResponse"
+      },
+      "DesignAxisMethodKey": {
+        "type": "string",
+        "enum": [
+          "midway",
+          "equilibrium"
+        ],
+        "title": "DesignAxisMethodKey",
+        "description": "How B.6.3.3(3) finds the design neutral axis (stable machine key)."
       },
       "ElasticModulusOut": {
         "properties": {
@@ -2042,6 +2092,77 @@
         ],
         "title": "MaterialOut"
       },
+      "MaxStrainOut": {
+        "properties": {
+          "method": {
+            "$ref": "#/components/schemas/DesignAxisMethodKey"
+          },
+          "depth": {
+            "type": "number",
+            "title": "Depth"
+          },
+          "elastic_axis": {
+            "type": "number",
+            "title": "Elastic Axis"
+          },
+          "plastic_axis": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plastic Axis"
+          },
+          "compression_ratio": {
+            "type": "number",
+            "title": "Compression Ratio",
+            "description": "eps_csm / eps_y at the compression fibre (B.5.1)"
+          },
+          "elastic_tension_ratio": {
+            "type": "number",
+            "title": "Elastic Tension Ratio",
+            "description": "eps_csm,t / eps_y from the elastic axis (linear strain distribution)"
+          },
+          "recalculated": {
+            "type": "boolean",
+            "title": "Recalculated",
+            "description": "True if eps_csm,max > eps_y at the elastic axis, so the design axis was found"
+          },
+          "design_axis": {
+            "type": "number",
+            "title": "Design Axis",
+            "description": "The axis behind eps_csm,max: the elastic axis unless recalculated"
+          },
+          "tension_ratio": {
+            "type": "number",
+            "title": "Tension Ratio",
+            "description": "eps_csm,t / eps_y from the design axis"
+          },
+          "max_ratio": {
+            "type": "number",
+            "title": "Max Ratio",
+            "description": "eps_csm,max / eps_y, the ratio B.19 and B.20 use"
+          }
+        },
+        "type": "object",
+        "required": [
+          "method",
+          "depth",
+          "elastic_axis",
+          "plastic_axis",
+          "compression_ratio",
+          "elastic_tension_ratio",
+          "recalculated",
+          "design_axis",
+          "tension_ratio",
+          "max_ratio"
+        ],
+        "title": "MaxStrainOut",
+        "description": "What B.6.3.3 produced: ratios eps / eps_y, and positions in mm from the tension fibre."
+      },
       "ModelValuesOut": {
         "properties": {
           "yield_strain": {
@@ -2089,6 +2210,44 @@
           "strain_limit_ratio_c1"
         ],
         "title": "ModelValuesOut"
+      },
+      "NeutralAxisRequest": {
+        "properties": {
+          "depth": {
+            "type": "number",
+            "title": "Depth",
+            "description": "Distance between the extreme tension and compression fibres along the direction of bending [mm]"
+          },
+          "elastic_axis": {
+            "type": "number",
+            "title": "Elastic Axis",
+            "description": "Elastic neutral axis, from the extreme tension fibre [mm]"
+          },
+          "plastic_axis": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plastic Axis",
+            "description": "Plastic neutral axis, from the extreme tension fibre [mm]; needed for the midway method"
+          },
+          "method": {
+            "$ref": "#/components/schemas/DesignAxisMethodKey",
+            "description": "Design neutral axis when eps_csm,max > eps_y: midway between the elastic and plastic axes (B.6.3.3(3) approximation) or from cross-section equilibrium"
+          }
+        },
+        "type": "object",
+        "required": [
+          "depth",
+          "elastic_axis",
+          "method"
+        ],
+        "title": "NeutralAxisRequest",
+        "description": "The typed inputs of B.6.3.3, in mm along the direction of bending.\n\nPositions are measured from the extreme TENSION fibre (the side in tension for the moment\nchecked) toward the extreme compression fibre, for sagging and hogging alike: the distances are\nd_t = z and d_c = depth - z. They are never taken from the section properties unless the user\ncopies them."
       },
       "PlateInput": {
         "properties": {

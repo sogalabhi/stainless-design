@@ -162,8 +162,9 @@ def compression(request: s.CompressionRequest) -> s.CompressionResponse:
 
 @router.post("/bending", response_model=s.BendingResponse, responses=ERRORS)
 def bending(request: s.BendingRequest) -> s.BendingResponse:
-    """B.6.3.1 and B.6.3.2: CSM bending resistance about an axis of symmetry (B.5 for the
-    section in bending, then B.19 or B.20 with the α of Table B.2; B.18 for 0.2 < λ_LT <= 0.4)."""
+    """B.6.3.1 to B.6.3.3: CSM bending resistance (B.5 for the section in bending, then B.19 or
+    B.20 with the α of Table B.2; B.18 for 0.2 < λ_LT <= 0.4; ε_csm,max for an axis that is not
+    one of symmetry)."""
     material = services.build_material(mappers.material_form(request.material))
     model = CSMBilinearModel(material)
     form = mappers.bending_form(request)
@@ -176,6 +177,7 @@ def bending(request: s.BendingRequest) -> s.BendingResponse:
         slenderness=mappers.slenderness_out(deformation.slenderness, deformation.template_plates),
         strain_limit=mappers.strain_limit_out(deformation.capacity),
         strain_ratio=result.strain_ratio,
+        design_strain_ratio=result.design_strain_ratio,
         formula=s.BendingFormulaKey[result.formula.name],
         formula_label=result.formula.value,
         alpha=result.alpha,
@@ -186,6 +188,7 @@ def bending(request: s.BendingRequest) -> s.BendingResponse:
         m_c_rd=result.m_c_rd,
         interpolated_resistance=result.interpolated_resistance,
         design_resistance=result.design_resistance,
+        max_strain=mappers.max_strain_out(result),
         above_elastic=result.above_elastic,
         above_plastic=result.above_plastic,
         frames=mappers.stage_frames_out(result.frames),

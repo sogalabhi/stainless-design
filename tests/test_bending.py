@@ -1,7 +1,8 @@
-"""B.6.3.1(1) and B.6.3.2: bending about an axis of symmetry, Formulas B.19 and B.20, Table B.2."""
+"""B.6.3.1 to B.6.3.3: CSM bending, Formulas B.18 to B.20, Table B.2, ε_csm,max (unsymmetric)."""
 
 import dataclasses
 import math
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -15,19 +16,23 @@ from stainless_csm.core.errors import (
     NotApplicableError,
     NotBuiltYetError,
 )
-from stainless_csm.core.trace import CalcTrace
+from stainless_csm.core.trace import CalcTrace, SourceKind, source_of
 from stainless_csm.csm.bending import (
     BendingAxis,
     BendingFormula,
     BendingInput,
     BendingResult,
     CSMBending,
+    DesignAxisMethod,
+    NeutralAxisInput,
     about_axis_of_symmetry,
     check_scope,
     formula_for,
     moment_at,
     moment_b19,
     moment_b20,
+    require_neutral_axis,
+    requires_max_strain,
     table_b2_row,
     table_b2_rows,
 )
@@ -38,9 +43,11 @@ from stainless_csm.csm.deformation_capacity import (
     SectionFamily,
     Zone,
 )
+from stainless_csm.csm.equilibrium import equilibrium_axis
 from stainless_csm.material_models.csm_bilinear import CSMBilinearModel
 from stainless_csm.materials.material import Material
-from stainless_csm.sections.templates import Fabrication, PlateRole
+from stainless_csm.sections.properties import WidthProfile, outline
+from stainless_csm.sections.templates import Fabrication, PlateRole, TSection
 
 B19, B20 = BendingFormula.B19, BendingFormula.B20
 MAJOR, MINOR = BendingAxis.MAJOR, BendingAxis.MINOR
@@ -97,6 +104,8 @@ def bend(
     h_over_b: float | None = None,
     legs_equal: bool | None = None,
     m_c_rd: float | None = None,
+    neutral_axis: NeutralAxisInput | None = None,
+    profile: WidthProfile | None = None,
 ) -> BendingResult:
     model = worked_model()
     data = BendingInput(
@@ -110,7 +119,9 @@ def bend(
         lambda_lt,
         h_over_b,
         legs_equal,
+        profile=profile,
         m_c_rd=m_c_rd,
+        neutral_axis=neutral_axis,
     )
     return CSMBending(data).calculate()
 
@@ -357,14 +368,19 @@ def test_which_axes_are_axes_of_symmetry(
     ("section_type", "axis"),
     [(CHANNEL, MINOR), (T_SECTION, MAJOR), (ANGLE, MAJOR), (ANGLE, MINOR)],
 )
-def test_phase_3_shapes_are_not_built_yet_not_refused(
+def test_b633_shapes_are_in_scope_and_need_the_neutral_axis_inputs(
     section_type: SectionType, axis: BendingAxis
 ) -> None:
-    with pytest.raises(NotBuiltYetError, match=r"B\.6\.3\.3: arrives in phase 3") as error:
-        check_scope(section_type, axis, 0.15)
-    assert not isinstance(error.value, NotApplicableError)
-    with pytest.raises(NotBuiltYetError):
-        bend(3.0, section_type, axis, h_over_b=1.5, legs_equal=False)
+    check_scope(section_type, axis, 0.15)  # no longer "arrives in phase 3"
+    assert requires_max_strain(section_type, axis)
+    for call in (
+        lambda: require_neutral_axis(section_type, axis, None),
+        lambda: bend(3.0, section_type, axis, h_over_b=1.5, legs_equal=False),
+    ):
+        with pytest.raises(InvalidSectionError, match=r"B\.6\.3\.3") as error:
+            call()
+        assert not isinstance(error.value, NotBuiltYetError)
+        assert "elastic neutral axis" in str(error.value)
 
 
 # B.18 with the worked example at ε_csm/ε_y = 3 (B.20) and M_c,Rd = 40 000 000 N mm (typed):
@@ -593,6 +609,8 @@ def service_form(
     lambda_lt: float = 0.15,
     w_el: float = W_EL,
     w_pl: float = W_PL,
+    neutral_axis: NeutralAxisInput | None = None,
+    m_c_rd: float | None = None,
 ) -> services.BendingForm:
     return services.BendingForm(
         services.DeformationForm(geometry, OMEGA, NU),
@@ -602,6 +620,8 @@ def service_form(
         w_pl,
         GAMMA_M0,
         lambda_lt,
+        m_c_rd=m_c_rd,
+        neutral_axis=neutral_axis,
     )
 
 
@@ -722,7 +742,7 @@ def test_service_gate_runs_before_anything_else() -> None:
     geometry = services.GeometryForm(services.GeometryKind.PLATES, plates=())
     with pytest.raises(NotApplicableError, match=r"use 8\.2\.4"):
         service_run(geometry, lambda_lt=0.5)
-    with pytest.raises(NotBuiltYetError, match="phase 3"):
+    with pytest.raises(InvalidSectionError, match=r"B\.6\.3\.3"):  # the typed axes come next
         service_run(geometry, section_type=ANGLE)
 
 
@@ -837,3 +857,407 @@ def test_blocks_chart_below_yield_stays_elastic() -> None:
     assert out.result.strain_ratio < 1
     assert max(abs(x) for x in stress["x"]) < 210  # f_y of 1.4307
     assert len(stress["y"]) == 4  # (0, -1), the two edges, (0, 1)
+
+
+# --- B.6.3.3: bending about an axis that is not one of symmetry -------------------------------
+#
+# The worked material of the top of the file (ε_y = 0.00115, E_sh/E = 0.01708896, W_el/W_pl =
+# 0.8807016, M_el = 40 630 127.27 N mm). Positions z are from the extreme tension fibre, the
+# section depth h_b = 100 mm, so d_t = z and d_c = 100 − z. ε_csm/ε_y is set exactly (B.5.1 is
+# tested elsewhere); ε_csm,t/ε_y = (ε_csm/ε_y) d_t / d_c (the linear strain distribution).
+
+MIDWAY, EQUILIBRIUM = DesignAxisMethod.MIDWAY, DesignAxisMethod.EQUILIBRIUM
+
+
+def axes(
+    elastic: float,
+    plastic: float | None = None,
+    method: DesignAxisMethod = MIDWAY,
+    depth: float = 100.0,
+) -> NeutralAxisInput:
+    return NeutralAxisInput(depth, elastic, method, plastic)
+
+
+def test_b633_no_recalculation_when_epsilon_csm_max_is_not_above_yield() -> None:
+    # Channel, minor axis (Table B.2 row for h/b = 1.5). ε_csm/ε_y = 0.6, elastic axis z = 40:
+    #   d_t = 40, d_c = 60, ε_csm,t/ε_y = 0.6 × 40 / 60 = 0.4 < 0.6, so ε_csm,max/ε_y = 0.6 ≤ 1
+    #   (B.6.3.3(3): ε_csm,t is not recalculated). B.19: M = 0.6 × 194318 × 230 / 1.1
+    #   = 24 378 076.36 N mm. The plastic axis (55) is typed but not used.
+    r = bend(0.6, CHANNEL, MINOR, h_over_b=1.5, neutral_axis=axes(40, 55))
+    m = r.max_strain
+    assert m is not None
+    assert m.elastic_tension_ratio == pytest.approx(0.4)
+    assert m.max_ratio == pytest.approx(0.6)
+    assert not m.recalculated and m.design_axis == 40
+    assert r.formula is B19
+    assert r.resistance == pytest.approx(24_378_076.36, abs=0.01)
+    assert r.design_strain_ratio == 0.6 and r.strain_ratio == 0.6
+    symbols = [s.symbol for s in r.trace]
+    assert "z_pl" not in symbols and "z_d" not in symbols  # no recalculation in the working
+    assert symbols.index("ε_csm,max vs ε_y") < symbols.index("M_csm,c,Rd")
+
+
+def test_b633_midway_axis_recalculation_then_b20() -> None:
+    # T-section, major axis (α = 1.5 for h/b >= 1). ε_csm/ε_y = 1.5, elastic axis z_el = 60:
+    #   d_t = 60, d_c = 40, ε_csm,t/ε_y = 1.5 × 60 / 40 = 2.25 > 1.5, so ε_csm,max/ε_y = 2.25 > 1
+    #   Recalculate: z_pl = 50, midway z_d = (60 + 50) / 2 = 55, d_t = 55, d_c = 45
+    #   ε_csm,t/ε_y = 1.5 × 55 / 45 = 1.833333 > 1.5, so ε_csm,max/ε_y = 1.833333 (B.20)
+    #   r^1.5 = 1.833333 × sqrt(1.833333) = 1.833333 × 1.354006 = 2.482344
+    #   bracket = 1 + 0.01708896 × 0.8807016 × 0.833333 − 0.1192984 / 2.482344
+    #           = 1 + 0.0125419 − 0.0480584 = 0.9644835
+    #   M = 46 133 818.18 × 0.9644835 = 44 495 290 N mm
+    r = bend(1.5, T_SECTION, MAJOR, h_over_b=1.0, neutral_axis=axes(60, 50))
+    m = r.max_strain
+    assert m is not None
+    assert m.elastic_tension_ratio == pytest.approx(2.25)
+    assert m.recalculated and m.design_axis == pytest.approx(55.0)
+    assert m.tension_ratio == pytest.approx(1.5 * 55 / 45)
+    assert m.max_ratio == pytest.approx(1.833333, abs=1e-6)
+    assert r.formula is B20 and r.alpha == 1.5
+    bracket = 1 + 0.01708896 * 0.8807016 * (11 / 6 - 1) - 0.1192984 / (11 / 6) ** 1.5
+    assert bracket == pytest.approx(0.9644835, abs=1e-6)
+    assert r.resistance == pytest.approx(M_PL * bracket, rel=1e-6)
+    assert r.resistance == pytest.approx(44_495_290, abs=10.0)
+    assert r.strain_ratio == 1.5  # the B.5.1 value is kept; B.20 used ε_csm,max
+    assert r.design_strain_ratio == pytest.approx(11 / 6)
+    assert r.max_strain.method is MIDWAY
+
+
+def test_b633_recalculation_can_bring_epsilon_csm_max_below_yield() -> None:
+    # ε_csm/ε_y = 0.6, z_el = 70: d_t = 70, d_c = 30, ε_csm,t/ε_y = 0.6 × 70 / 30 = 1.4 > 1
+    #   Recalculate with z_pl = 50: z_d = 60, d_t = 60, d_c = 40, ε_csm,t/ε_y = 0.6 × 60/40 = 0.9
+    #   ε_csm,max/ε_y = 0.9 < 1: B.19 with 0.9: M = 0.9 × 40 630 127.27 = 36 567 114.5 N mm
+    r = bend(0.6, T_SECTION, MAJOR, h_over_b=1.0, neutral_axis=axes(70, 50))
+    m = r.max_strain
+    assert m is not None
+    assert m.elastic_tension_ratio == pytest.approx(1.4)
+    assert m.recalculated and m.tension_ratio == pytest.approx(0.9)
+    assert r.formula is B19
+    assert r.resistance == pytest.approx(36_567_114.5, abs=0.1)
+
+
+def test_b633_keeps_epsilon_csm_when_the_tension_fibre_has_less_strain() -> None:
+    # ε_csm/ε_y = 3, z_el = 30: ε_csm,t/ε_y = 3 × 30 / 70 = 1.2857 < 3, so ε_csm,max = ε_csm = 3 > 1
+    #   Recalculate: z_pl = 40, z_d = 35, ε_csm,t/ε_y = 3 × 35 / 65 = 1.6154 < 3: ε_csm,max/ε_y = 3
+    #   The resistance is that of the symmetric formula at 3: B.20, α = 1.5 (T-section major)
+    r = bend(3.0, T_SECTION, MAJOR, h_over_b=1.0, neutral_axis=axes(30, 40))
+    assert r.max_strain is not None and r.max_strain.recalculated
+    assert r.max_strain.tension_ratio == pytest.approx(3 * 35 / 65)
+    assert r.max_strain.max_ratio == 3.0
+    bracket = 1 + 0.01708896 * 0.8807016 * 2 - 0.1192984 / 3**1.5
+    assert r.resistance == pytest.approx(M_PL * bracket, rel=1e-7)
+
+
+def test_b633_angle_uses_the_table_b2_angle_rows_with_typed_axes() -> None:
+    # unequal angle, major axis, 1.5 × the elastic axis: only α changes the B.20 value
+    r = bend(1.5, ANGLE, MAJOR, h_over_b=1.5, legs_equal=False, neutral_axis=axes(60, 50))
+    row = table_b2_row(ANGLE, MAJOR, 1.5, False)
+    assert r.alpha == row.alpha and r.formula is B20
+    assert r.max_strain is not None and r.max_strain.max_ratio == pytest.approx(11 / 6)
+    equal = bend(1.5, ANGLE, MAJOR, h_over_b=1.0, legs_equal=True, neutral_axis=axes(60, 50))
+    assert equal.alpha == table_b2_row(ANGLE, MAJOR, 1.0, True).alpha
+
+
+def test_b633_trace_names_the_source_of_every_step() -> None:
+    r = bend(1.5, T_SECTION, MAJOR, h_over_b=1.0, neutral_axis=axes(60, 50))
+    steps = {s.symbol: s for s in r.trace if s.clause == "B.6.3.3"}
+    for symbol in ("W_el", "h_b", "z_el", "z_pl"):  # typed
+        assert source_of(steps[symbol]).kind is SourceKind.INPUT, symbol
+    for symbol in (
+        "d_c (outer fibre) [elastic]",
+        "d_t (outer fibre) [design]",
+        "ε_csm,t (outer fibre) [elastic]",
+        "ε_csm,t (outer fibre) [design]",
+    ):  # derived: the linear strain assumption of B.6.3.3(3)
+        source = source_of(steps[symbol])
+        assert source.kind is SourceKind.DERIVED and "B.6.3.3(3)" in source.citation, symbol
+    assert source_of(steps["ε_csm,max [elastic]"]).citation.endswith("B.6.3.3(2)")
+    assert source_of(steps["ε_csm,max vs ε_y"]).citation.endswith("B.6.3.3(3)")
+    assert source_of(steps["z_d"]).citation.endswith("B.6.3.3(3)")  # midway: the printed rule
+    assert "B.6.3.3(1)" in source_of(r.trace.get("M_csm,c,Rd")).citation
+    assert "ε_csm,max" in r.trace.get("M_csm,c,Rd").formula
+    assert "ε_csm,max" in r.trace.get("ε_csm/ε_y vs 1").formula
+    assert all(step.latex for step in r.trace)
+    assert len({s.symbol for s in r.trace}) == len(r.trace)
+
+
+def test_b633_symmetric_bending_ignores_the_neutral_axis_and_is_unchanged() -> None:
+    plain = bend(3.0)
+    typed = bend(3.0, neutral_axis=axes(30, 40))
+    assert typed.max_strain is None and typed.resistance == plain.resistance
+    assert typed.design_strain_ratio == 3.0
+    assert "z_el" not in [s.symbol for s in typed.trace]
+
+
+def test_b633_with_lambda_lt_0_3_goes_through_b18() -> None:
+    # the T-section major axis of the recalculation test above: M_csm,c,Rd = 44 495 290 N mm
+    # M_c,Rd = 40 000 000: M_csm,int,Rd = 40e6 + (44 495 290 − 40e6) × (0.4 − 0.3) / 0.2
+    #                                   = 40e6 + 2 247 645 = 42 247 645 N mm
+    r = bend(
+        1.5,
+        T_SECTION,
+        MAJOR,
+        lambda_lt=0.3,
+        h_over_b=1.0,
+        neutral_axis=axes(60, 50),
+        m_c_rd=40_000_000.0,
+    )
+    assert r.resistance == pytest.approx(44_495_290, abs=10.0)
+    assert r.interpolated_resistance == pytest.approx(42_247_645, abs=10.0)
+    assert r.design_resistance == r.interpolated_resistance
+    symbols = [s.symbol for s in r.trace]
+    assert symbols.index("M_csm,c,Rd") < symbols.index("M_csm,int,Rd")
+    assert "B.6.3.3" in {s.clause for s in r.trace}
+    with pytest.raises(InvalidSectionError, match=r"M_c,Rd"):  # B.18 still needs M_c,Rd
+        bend(1.5, T_SECTION, MAJOR, lambda_lt=0.3, h_over_b=1.0, neutral_axis=axes(60, 50))
+    with pytest.raises(NotApplicableError, match=r"use 8\.2\.4"):
+        bend(1.5, T_SECTION, MAJOR, lambda_lt=0.5, h_over_b=1.0, neutral_axis=axes(60, 50))
+
+
+@pytest.mark.parametrize(
+    ("depth", "elastic", "plastic", "method", "fragment"),
+    [
+        (0.0, 40.0, 50.0, MIDWAY, "depth of the section"),
+        (-5.0, 40.0, 50.0, MIDWAY, "depth of the section"),
+        (100.0, 100.0, 50.0, MIDWAY, "elastic neutral axis must lie inside"),  # d_c = 0
+        (100.0, 120.0, 50.0, MIDWAY, "elastic neutral axis must lie inside"),  # d_c < 0
+        (100.0, 0.0, 50.0, MIDWAY, "elastic neutral axis must lie inside"),  # d_t = 0
+        (100.0, 40.0, 100.0, MIDWAY, "plastic neutral axis must lie inside"),
+        (100.0, math.nan, 50.0, MIDWAY, "elastic neutral axis"),
+        (100.0, 40.0, None, MIDWAY, "needs the position of the plastic neutral axis"),
+    ],
+)
+def test_b633_refuses_invalid_axis_positions(
+    depth: float, elastic: float, plastic: float | None, method: DesignAxisMethod, fragment: str
+) -> None:
+    with pytest.raises(InvalidSectionError, match=fragment):
+        NeutralAxisInput(depth, elastic, method, plastic)
+
+
+def test_b633_the_equilibrium_method_needs_no_plastic_axis_but_needs_an_outline() -> None:
+    na = axes(40, None, EQUILIBRIUM)  # constructs: the plastic axis is not used
+    assert na.plastic_axis is None
+    # high strain so that ε_csm,max > ε_y and the design axis is looked for
+    with pytest.raises(InvalidSectionError, match=r"needs the outline.*midway"):
+        bend(3.0, T_SECTION, MAJOR, h_over_b=1.0, neutral_axis=na)
+    # below yield nothing is recalculated, so no outline is needed
+    assert bend(0.5, T_SECTION, MAJOR, h_over_b=1.0, neutral_axis=axes(40, None, EQUILIBRIUM))
+
+
+def test_b633_the_equilibrium_method_for_an_angle_is_not_built_yet() -> None:
+    with pytest.raises(NotBuiltYetError, match=r"principal"):
+        bend(
+            3.0,
+            ANGLE,
+            MAJOR,
+            h_over_b=1.5,
+            legs_equal=False,
+            neutral_axis=axes(40, None, EQUILIBRIUM),
+        )
+
+
+# The equilibrium route, on a T-section built from two rectangles with sharp corners: flange
+# 100 × 10 on top of a stem 10 × 90 (h = b = 100, t_w = t_f = 10), bending about the major axis,
+# the flange in compression (sagging). The independent check integrates σ·w over 20 000 strips
+# with the B.4 stress of the material and bisects ∫σ dA = 0, without the engine's WidthProfile.
+
+T_PROFILE = WidthProfile(outline(TSection(100, 100, 10, 10, Fabrication.ROLLED, r=0)), (0.0, 1.0))
+
+
+def width_of_t(z: float) -> float:
+    return 100.0 if z >= 90.0 else 10.0
+
+
+def stress_of(model: CSMBilinearModel, rho: float) -> float:
+    """σ at ε/ε_y = rho: f_y ρ up to |ρ| = 1, then the hardening line of B.4 (odd about zero)."""
+    fy, k = model.material.fy, model.strain_hardening_modulus * model.yield_strain
+    value = fy * abs(rho) if abs(rho) <= 1 else fy + k * (abs(rho) - 1)
+    return math.copysign(value, rho)
+
+
+def width_of_t_hogging(z: float) -> float:
+    """The same T turned over (hogging): the flange is at the tension fibre, z = 0 to 10."""
+    return 100.0 if z < 10.0 else 10.0
+
+
+def numeric_axis(
+    model: CSMBilinearModel,
+    ratio: float,
+    strips: int = 20_000,
+    width: Callable[[float], float] = width_of_t,
+) -> float:
+    """z (mm from the tension fibre, here the stem tip z = 0) with ∫σ dA = 0, by midpoints."""
+    h = 100.0
+    dz = h / strips
+
+    def force(z_na: float) -> float:
+        total = 0.0
+        for i in range(strips):
+            z = (i + 0.5) * dz
+            rho = ratio * (z - z_na) / (h - z_na)
+            total += stress_of(model, rho) * width(z) * dz
+        return total
+
+    low, high = 0.5, 99.5
+    for _ in range(40):
+        mid = (low + high) / 2
+        if force(mid) > 0:
+            low = mid
+        else:
+            high = mid
+    return (low + high) / 2
+
+
+def test_equilibrium_axis_of_a_t_section_matches_an_independent_integration() -> None:
+    model = worked_model()
+    for ratio in (1.0, 2.0, 5.0):
+        z = equilibrium_axis(model, T_PROFILE, ratio) - T_PROFILE.low
+        assert z == pytest.approx(numeric_axis(model, ratio), abs=2e-3), ratio
+    # Hand check, Gere 10.3 (elastic, perfectly plastic material: hardening 0): for a large strain
+    # the axis tends to the plastic axis, which halves the area. A = 1000 + 900 = 1900, half 950 is
+    # less than the flange 1000, so it lies 9.5 mm below the top: z = 90.5 mm from the stem tip.
+    z_plastic = equilibrium_axis(model, T_PROFILE, 1000.0, hardening=0.0) - T_PROFILE.low
+    assert z_plastic == pytest.approx(90.5, abs=0.01)
+    # With the hardening of B.4 the tension side of the stem takes more stress and the axis moves
+    # towards the stem (z falls to the 80s), which is why the plastic axis is only an approximation.
+    assert 80.0 < equilibrium_axis(model, T_PROFILE, 15.0) - T_PROFILE.low < 90.5
+
+
+def test_b633_equilibrium_route_on_the_t_section_template() -> None:
+    model = worked_model()
+    elastic = 100.0 - 21.0  # typed: the elastic axis z from the stem tip (only used for ε_csm,t)
+    na = axes(elastic, None, EQUILIBRIUM, depth=100.0)
+    r = bend(4.0, T_SECTION, MAJOR, h_over_b=1.0, neutral_axis=na, profile=T_PROFILE)
+    m = r.max_strain
+    assert m is not None and m.recalculated and m.method is EQUILIBRIUM
+    # elastic step: d_t = 79, d_c = 21: ε_csm,t/ε_y = 4 × 79 / 21 = 15.0476 > 4
+    assert m.elastic_tension_ratio == pytest.approx(4 * 79 / 21)
+    # design axis: ∫σ dA = 0 with the compression fibre at ε_csm/ε_y = 4
+    z_d = numeric_axis(model, 4.0)
+    assert m.design_axis == pytest.approx(z_d, abs=2e-3)
+    d_t, d_c = m.design_axis, 100.0 - m.design_axis
+    assert m.tension_ratio == pytest.approx(4.0 * d_t / d_c)
+    assert m.max_ratio == pytest.approx(max(4.0, 4.0 * d_t / d_c))
+    step = r.trace.get("z_d")
+    assert source_of(step).kind is SourceKind.TEXTBOOK
+    assert "Section 10.7" in source_of(step).citation and "(10-28)" in source_of(step).citation
+    assert "B.6.3.3(3)" in source_of(step).citation
+
+
+def test_b633_equilibrium_refuses_a_depth_that_is_not_the_outline_depth() -> None:
+    with pytest.raises(InvalidSectionError, match=r"not the depth of the section outline"):
+        bend(
+            4.0,
+            T_SECTION,
+            MAJOR,
+            h_over_b=1.0,
+            neutral_axis=axes(79, None, EQUILIBRIUM, depth=120.0),
+            profile=T_PROFILE,
+        )
+
+
+def test_service_t_section_equilibrium_and_midway_from_the_template() -> None:
+    geometry = services.GeometryForm(
+        services.GeometryKind.TEMPLATE,
+        shape=T_SECTION,
+        fabrication=Fabrication.ROLLED,
+        h=100,
+        b=100,
+        tw=10,
+        tf=10,
+        r=0,
+        c_stem=90,
+        k_sigma={PlateRole.FLANGE: 0.43, PlateRole.STEM: 0.43},
+    )
+    model = CSMBilinearModel(grade_material("1.4307"))
+    ratio_csm = service_run(
+        geometry,
+        section_type=T_SECTION,
+        axis=MAJOR,
+        neutral_axis=axes(79, None, EQUILIBRIUM),
+    ).result.strain_ratio
+    assert ratio_csm > 1
+    out = service_run(
+        geometry, section_type=T_SECTION, axis=MAJOR, neutral_axis=axes(79, None, EQUILIBRIUM)
+    )
+    m = out.result.max_strain
+    assert m is not None and m.recalculated
+    assert m.design_axis == pytest.approx(numeric_axis(model, ratio_csm), abs=2e-3)
+    assert out.result.formula is B20 and out.result.alpha == 1.5
+    assert {"z_d", "ε_csm,max [design]"} <= {s.symbol for s in out.trace}
+    midway = service_run(
+        geometry, section_type=T_SECTION, axis=MAJOR, neutral_axis=axes(79, 90.5, MIDWAY)
+    ).result.max_strain
+    assert midway is not None and midway.design_axis == pytest.approx((79 + 90.5) / 2)
+    # the missing typed axes are refused before any calculation
+    with pytest.raises(InvalidSectionError, match=r"B\.6\.3\.3"):
+        service_run(geometry, section_type=T_SECTION, axis=MAJOR)
+
+
+def test_service_hogging_puts_the_flange_at_the_tension_fibre() -> None:
+    """Distances stay from the tension fibre; hogging only turns the section over (the T's stem is
+    then in compression), so the design axis is read from the flange face, mirrored."""
+    geometry = services.GeometryForm(
+        services.GeometryKind.TEMPLATE,
+        shape=T_SECTION,
+        fabrication=Fabrication.ROLLED,
+        h=100,
+        b=100,
+        tw=10,
+        tf=10,
+        r=0,
+        c_stem=90,
+        k_sigma={PlateRole.FLANGE: 0.43, PlateRole.STEM: 0.43},
+    )
+    model = CSMBilinearModel(grade_material("1.4307"))
+    form = dataclasses.replace(
+        service_form(geometry, T_SECTION, MAJOR, neutral_axis=axes(30, None, EQUILIBRIUM)),
+        hogging=True,
+    )
+    out = services.run_bending(model, form)
+    m = out.result.max_strain
+    assert m is not None and m.recalculated
+    expected = numeric_axis(model, out.result.strain_ratio, width=width_of_t_hogging)
+    assert m.design_axis == pytest.approx(expected, abs=2e-3)
+    sagging = service_run(
+        geometry, section_type=T_SECTION, axis=MAJOR, neutral_axis=axes(30, None, EQUILIBRIUM)
+    ).result.max_strain
+    assert sagging is not None and abs(sagging.design_axis - m.design_axis) > 1.0
+
+
+def test_symmetric_about_axis_override_sends_an_i_section_through_b633() -> None:
+    """A custom I with unequal flanges is not symmetric about its major axis: the hook overrides
+    the type table (None keeps it). The detection from geometry is a later step."""
+    assert not requires_max_strain(I_SECTION, MAJOR)
+    assert requires_max_strain(I_SECTION, MAJOR, False)
+    assert not requires_max_strain(T_SECTION, MINOR) and requires_max_strain(T_SECTION, MAJOR)
+    assert not requires_max_strain(T_SECTION, MAJOR, True)  # an override the other way
+    with pytest.raises(InvalidSectionError, match=r"B\.6\.3\.3"):
+        require_neutral_axis(I_SECTION, MAJOR, None, False)
+    model = worked_model()
+    data = BendingInput(
+        model,
+        deformation_at(1.5, model),
+        I_SECTION,
+        MAJOR,
+        W_EL,
+        W_PL,
+        GAMMA,
+        0.15,
+        neutral_axis=axes(60, 50),
+        symmetric_about_axis=False,
+    )
+    r = CSMBending(data).calculate()
+    assert r.max_strain is not None and r.max_strain.max_ratio == pytest.approx(11 / 6)
+    assert r.alpha == 2.0  # Table B.2 row of the I-section, major axis
+    bracket = 1 + 0.01708896 * 0.8807016 * (11 / 6 - 1) - 0.1192984 / (11 / 6) ** 2.0
+    assert r.resistance == pytest.approx(M_PL * bracket, rel=1e-6)
+    # not overridden: the same input is a plain B.6.3.2 case and the typed axes are ignored
+    plain = dataclasses.replace(data, symmetric_about_axis=None)
+    assert CSMBending(plain).calculate().max_strain is None
+    # True makes a T-section about its major axis symmetric: no neutral-axis input is needed
+    forced = BendingInput(
+        model, deformation_at(1.5, model), T_SECTION, MAJOR, W_EL, W_PL, GAMMA, 0.15,
+        h_over_b=1.0, symmetric_about_axis=True,
+    )  # fmt: skip
+    assert CSMBending(forced).calculate().max_strain is None

@@ -15,7 +15,9 @@ from stainless_csm.csm.bending import (
     BendingInput,
     BendingResult,
     CSMBending,
+    NeutralAxisInput,
     check_scope,
+    require_neutral_axis,
 )
 from stainless_csm.csm.compression import CompressionInput, CompressionResult, CSMCompression
 from stainless_csm.csm.deformation_capacity import (
@@ -397,7 +399,9 @@ def run_compression(model: CSMBilinearModel, form: CompressionForm) -> Compressi
 class BendingForm:
     """The section in bending: its B.5 inputs with the k_σ (or σ_cr,cs) of the *bending* stress
     pattern, the axis, W_el, W_pl, γM0 and λ_LT (all inputs, never assumed). For 0.2 < λ_LT <= 0.4,
-    B.18 also needs M_c,Rd of 8.2.4, an input."""
+    B.18 also needs M_c,Rd of 8.2.4, an input. For a shape about an axis that is not one of
+    symmetry (B.6.3.3) `neutral_axis` is required, and w_el is the modulus relative to the fibre
+    that yields first."""
 
     deformation: DeformationForm
     section_type: SectionType
@@ -408,6 +412,11 @@ class BendingForm:
     lambda_lt: float
     # M_c,Rd of 8.2.4 in N mm (an input, outside Annex B): needed only for 0.2 < λ_LT <= 0.4 (B.18)
     m_c_rd: float | None = None
+    # B.6.3.3: the typed depth and neutral-axis positions, measured from the extreme tension fibre
+    neutral_axis: NeutralAxisInput | None = None
+    # None: the type table decides if the section is symmetric about the axis; False sends it
+    # through B.6.3.3 (e.g. a custom I-section with unequal flanges), True through B.6.3.2
+    symmetric_about_axis: bool | None = None
     # the outline of a custom section, for the stress through the depth and the forces (never a
     # resistance); a template gives its own
     custom_nodes: tuple[CustomNode, ...] = ()
@@ -463,9 +472,10 @@ def run_bending(model: CSMBilinearModel, form: BendingForm) -> BendingOutcome:
     """The λ_LT gate of B.6.3.1, B.5 for the section in bending, then B.19 or B.20 with Table B.2.
 
     Raises a CSMError for invalid inputs, NotApplicableError for λ_LT above 0.4 or a section beyond
-    the B.5 slenderness limit, and NotBuiltYetError for B.6.3.3 shapes and B.18 (phase 3).
+    the B.5 slenderness limit, and InvalidSectionError for a missing B.6.3.3 input.
     """
     check_scope(form.section_type, form.axis, form.lambda_lt)
+    require_neutral_axis(form.section_type, form.axis, form.neutral_axis, form.symmetric_about_axis)
     geometry = form.deformation.geometry
     if geometry.kind is GeometryKind.TEMPLATE and geometry.shape is not form.section_type:
         raise InvalidSectionError(
@@ -493,6 +503,8 @@ def run_bending(model: CSMBilinearModel, form: BendingForm) -> BendingOutcome:
         gamma_m0=form.gamma_m0,
         lambda_lt=form.lambda_lt,
         m_c_rd=form.m_c_rd,
+        neutral_axis=form.neutral_axis,
+        symmetric_about_axis=form.symmetric_about_axis,
         h_over_b=h_over_b,
         legs_equal=legs_equal,
         profile=None if loops is None else WidthProfile(loops, _depth_normal(form)),

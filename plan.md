@@ -32,7 +32,7 @@ Rules that stay in force (from the README and the project notes):
 | B.6.2 | B.15 to B.17 | Compression resistance | done (phase 1, 2026-10-09); the extra charts of section 5 remain |
 | B.6.3.1 | B.18 | Gate on λ_LT, and interpolation for 0.2 < λ_LT <= 0.4 | gate done (phase 2: B.19 or B.20 up to 0.2, refusal above 0.4); B.18 DONE 2026-11-28 (engine, API, M_c,Rd typed input; no UI field yet) |
 | B.6.3.2 | B.19, B.20, Table B.2 | Bending about an axis of symmetry, and the parameter α | done (phase 2, 2026-10-09); the extra charts of section 5 remain |
-| B.6.3.3 | none printed (procedure in words) | Bending about an axis that is not one of symmetry: ε_csm,max, ε_csm,t, design neutral axis | to do (phase 3) |
+| B.6.3.3 | none printed (procedure in words) | Bending about an axis that is not one of symmetry: ε_csm,max, ε_csm,t, design neutral axis | DONE 2026-11-29 (engine, API, typed neutral-axis inputs; midway and equilibrium methods; no UI fields yet; section 9, "Decided 2026-11-29") |
 | B.6.4.1 | B.21 to B.24 | Combined loading, rectangular hollow sections | to do (phase 4) |
 | B.6.4.2 | B.25 to B.27, plus B.23 and B.24 with I-section values | Combined loading, I-sections | to do (phase 5) |
 | B.6.4.3 | B.28, B.29 | Combined loading, circular hollow sections | to do (phase 5) |
@@ -156,7 +156,7 @@ browser checks are.
 | Work | Rough effort | Built by | Reviewed by |
 |---|---|---|---|
 | B.18 interpolation (phase 3, first part), DONE 2026-11-28 | a few hours | Sonnet | Opus |
-| B.6.3.3 unsymmetric sections (phase 3) | 1 to 2 days | Sonnet, from a spec by Opus | Opus |
+| B.6.3.3 unsymmetric sections (phase 3), DONE 2026-11-29 (backend) | 1 to 2 days | Sonnet, from a spec by Opus | Opus |
 | B.6.4.1 combined loading, rectangular hollow sections (phase 4) | about 1 day | Sonnet | Opus |
 | B.6.4.2 and B.6.4.3, I-sections and circular hollow sections (phase 5) | about 1 day | Sonnet | Opus |
 | B.1 to B.3 checks and the summary page (phase 6) | half a day to 1 day | Sonnet | Opus |
@@ -1163,6 +1163,22 @@ the gain surface, the 3D stub column and the stocky-against-slender view with re
 13. B.5 slenderness depends on the stress pattern (k_σ, or σ_cr,cs), so a section has one λ_p,cs and ε_csm in compression and another in bending about each axis. Annex B does not say this in words; it follows from B.8, B.9 and EN 1993-1-5. The tool keeps separate typed k_σ for compression and for bending.
 
 ## 9. Decisions needed from you
+
+**Decided 2026-11-29 (B.6.3.3 readings, built in the engine):**
+
+- Positions are typed from the extreme tension fibre toward the extreme compression fibre: h_b (depth along the
+  bending direction), z_el, z_pl (midway only). Then d_t = z, d_c = h_b − z, and the same numbers hold for sagging and
+  hogging; the Stage's `hogging` flag only turns the drawn section over (the outline's low edge is the tension fibre).
+- ε_csm,t = ε_csm d_t / d_c (derived; the trace says "derived", naming the linear strain assumption of B.6.3.3(3)).
+  ε_csm,max = max(ε_csm, ε_csm,t). If ε_csm,max/ε_y ≤ 1 nothing is recalculated; above 1 the design axis is found and
+  ε_csm,max taken again from it (B.19 or B.20 then follows the new ratio, so it can fall below 1).
+- Equilibrium route: ∫σ dA = 0 on the section outline (`csm/equilibrium.equilibrium_axis`, Gere and Timoshenko 10.7,
+  Formula (10-28)), the extreme compression fibre at ε_csm (the B.5.1 value), σ from the B.4 curve. It needs an outline
+  (a template or a custom section) and a typed depth that agrees with it within 0.5 %. Angles: not built, because the axes
+  are the tilted principal axes u-v and the outline is not rotated to them; the midway method works for angles.
+- `symmetric_about_axis` (BendingInput, BendingForm, BendingRequest) overrides the type table: None keeps it, False sends
+  any shape (for example an I-section with unequal flanges) through B.6.3.3, True through B.6.3.2. Detecting it from the
+  geometry is a later step.
 
 **Decided 2026-11-28:**
 

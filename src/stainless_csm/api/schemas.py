@@ -563,6 +563,61 @@ class BendingAxisKey(StrEnum):
     MINOR = "minor"
 
 
+class DesignAxisMethodKey(StrEnum):
+    """How B.6.3.3(3) finds the design neutral axis (stable machine key)."""
+
+    MIDWAY = "midway"
+    EQUILIBRIUM = "equilibrium"
+
+
+class NeutralAxisRequest(BaseModel):
+    """The typed inputs of B.6.3.3, in mm along the direction of bending.
+
+    Positions are measured from the extreme TENSION fibre (the side in tension for the moment
+    checked) toward the extreme compression fibre, for sagging and hogging alike: the distances are
+    d_t = z and d_c = depth - z. They are never taken from the section properties unless the user
+    copies them.
+    """
+
+    depth: float = Field(
+        description="Distance between the extreme tension and compression fibres along the "
+        "direction of bending [mm]"
+    )
+    elastic_axis: float = Field(
+        description="Elastic neutral axis, from the extreme tension fibre [mm]"
+    )
+    plastic_axis: float | None = Field(
+        default=None,
+        description="Plastic neutral axis, from the extreme tension fibre [mm]; needed for the "
+        "midway method",
+    )
+    method: DesignAxisMethodKey = Field(
+        description="Design neutral axis when eps_csm,max > eps_y: midway between the elastic and "
+        "plastic axes (B.6.3.3(3) approximation) or from cross-section equilibrium"
+    )
+
+
+class MaxStrainOut(BaseModel):
+    """What B.6.3.3 produced: ratios eps / eps_y, and positions in mm from the tension fibre."""
+
+    method: DesignAxisMethodKey
+    depth: float
+    elastic_axis: float
+    plastic_axis: float | None
+    compression_ratio: float = Field(description="eps_csm / eps_y at the compression fibre (B.5.1)")
+    elastic_tension_ratio: float = Field(
+        description="eps_csm,t / eps_y from the elastic axis (linear strain distribution)"
+    )
+    recalculated: bool = Field(
+        description="True if eps_csm,max > eps_y at the elastic axis, so the design axis was found"
+    )
+    design_axis: float = Field(
+        description="The axis behind eps_csm,max: the elastic axis unless recalculated"
+    )
+    tension_ratio: float = Field(description="eps_csm,t / eps_y from the design axis")
+    max_ratio: float = Field(description="eps_csm,max / eps_y, the ratio B.19 and B.20 use")
+
+
 class BendingFormulaKey(StrEnum):
     """Which formula of B.6.3.2 gave the resistance (stable machine key)."""
 
@@ -616,11 +671,22 @@ class BendingRequest(BaseModel):
         description="M_c,Rd from 8.2.4 [N mm], an input, needed only for 0.2 < lambda_LT <= 0.4 "
         "(Formula B.18)",
     )
+    neutral_axis: NeutralAxisRequest | None = Field(
+        default=None,
+        description="B.6.3.3: required for a shape about an axis that is not one of symmetry "
+        "(channel minor axis, T-section major axis, angles); w_el is then the modulus relative to "
+        "the fibre that yields first. Ignored for bending about an axis of symmetry",
+    )
+    symmetric_about_axis: bool | None = Field(
+        default=None,
+        description="Overrides the section-type rule: omitted keeps it; false sends the section "
+        "through B.6.3.3 (e.g. an I-section with unequal flanges); true through B.6.3.2",
+    )
     custom_section: CustomPropertiesRequest | None = Field(
         default=None,
         description="The nodes and links of a custom section. Only draws the stress through the "
         "depth and the forces of the stress block (the neutral axis from equilibrium); the "
-        "resistance does not use it",
+        "resistance does not use it, except for the equilibrium method of B.6.3.3(3)",
     )
     hogging: bool = Field(
         default=False,
@@ -646,6 +712,9 @@ class BendingResponse(BaseModel):
     slenderness: SlendernessOut
     strain_limit: StrainLimitOut
     strain_ratio: float = Field(description="eps_csm / eps_y, from B.5.1, section in bending")
+    design_strain_ratio: float = Field(
+        description="The ratio B.19 or B.20 used: eps_csm,max / eps_y (B.6.3.3) or eps_csm / eps_y"
+    )
     formula: BendingFormulaKey
     formula_label: str = Field(description="B.19 or B.20")
     alpha: float = Field(description="CSM bending parameter, Table B.2")
@@ -661,6 +730,10 @@ class BendingResponse(BaseModel):
     )
     design_resistance: float = Field(
         description="The resistance to use [N mm]: M_csm,int,Rd where B.18 applies, else M_csm,c,Rd"
+    )
+    max_strain: MaxStrainOut | None = Field(
+        description="B.6.3.3: eps_csm,t, eps_csm,max and the design neutral axis; only for a shape "
+        "about an axis that is not one of symmetry"
     )
     above_elastic: float = Field(description="M_csm,c,Rd / M_el - 1, as a fraction")
     above_plastic: float = Field(

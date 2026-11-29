@@ -73,9 +73,7 @@ def _not_negative(name: str, value: float) -> None:
         raise InvalidSectionError(f"{name} must be zero or more, got {value!r}.")
 
 
-def _corner(
-    fabrication: Fabrication, r: float | None, s: float | None
-) -> tuple[str, float]:
+def _corner(fabrication: Fabrication, r: float | None, s: float | None) -> tuple[str, float]:
     """The corner dimension that goes with the fabrication: r when rolled, s when welded."""
     if fabrication is Fabrication.ROLLED:
         if r is None:
@@ -163,7 +161,11 @@ class ISection:
             c_w,
             tex(
                 r"c_w = h - 2t_f - 2<n> = <h> - 2 \times <tf> - 2 \times <k> = <v>" + _LENGTH,
-                n=name, h=h, tf=tf, k=k, v=c_w,
+                n=name,
+                h=h,
+                tf=tf,
+                k=k,
+                v=c_w,
             ),
             code("8.2.2(5) and Table 7.2 (c as drawn for I-sections)"),
         )
@@ -176,7 +178,11 @@ class ISection:
             tex(
                 r"c_f = \frac{b - t_w - 2<n>}{2} = \frac{<b> - <tw> - 2 \times <k>}{2} = <v>"
                 + _LENGTH,
-                n=name, b=b, tw=tw, k=k, v=c_f,
+                n=name,
+                b=b,
+                tw=tw,
+                k=k,
+                v=c_f,
             ),
             code("8.2.2(5) and Table 7.3 (c as drawn for I-sections)"),
         )
@@ -235,7 +241,11 @@ class Channel:
             c_w,
             tex(
                 r"c_w = h - 2t_f - 2<n> = <h> - 2 \times <tf> - 2 \times <k> = <v>" + _LENGTH,
-                n=name, h=h, tf=tf, k=k, v=c_w,
+                n=name,
+                h=h,
+                tf=tf,
+                k=k,
+                v=c_w,
             ),
             code("8.2.2(5) and Table 7.2 (the I-section web, by analogy for a channel)"),
         )
@@ -247,7 +257,11 @@ class Channel:
             c_f,
             tex(
                 r"c_f = b - t_w - <n> = <b> - <tw> - <k> = <v>" + _LENGTH,
-                n=name, b=b, tw=tw, k=k, v=c_f,
+                n=name,
+                b=b,
+                tw=tw,
+                k=k,
+                v=c_f,
             ),
             code("8.2.2(5) and Table 7.3 (c as drawn for a rolled channel)"),
         )
@@ -325,7 +339,11 @@ class TSection:
             tex(
                 r"c_f = \frac{b - t_w - 2<n>}{2} = \frac{<b> - <tw> - 2 \times <k>}{2} = <v>"
                 + _LENGTH,
-                n=name, b=b, tw=tw, k=k, v=c_f,
+                n=name,
+                b=b,
+                tw=tw,
+                k=k,
+                v=c_f,
             ),
             code("8.2.2(5) and Table 7.3 (the I-section flange, by analogy for a T-section)"),
         )

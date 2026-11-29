@@ -549,22 +549,157 @@ def test_bending_lambda_lt_above_0_4_is_refused_with_the_8_2_4_message() -> None
     assert "B.6.3.1 does not apply; use 8.2.4" in r.json()["detail"]
 
 
+NEUTRAL_AXIS = {"depth": 100, "elastic_axis": 60, "plastic_axis": 50, "method": "midway"}
+
+
+def t_template(**changes: object) -> dict[str, object]:
+    """A rolled T 100 x 100 x 10 x 10 with sharp corners: stocky (B.5.1 gives ε_csm/ε_y > 1)."""
+    return {
+        "kind": "template",
+        "shape": "T-section",
+        "fabrication": "rolled",
+        "h": 100,
+        "b": 100,
+        "t_w": 10,
+        "t_f": 10,
+        "r": 0,
+        "c_stem": 90,
+        "k_sigma": {"flange": 0.43, "stem": 0.43},
+        **changes,
+    }
+
+
+def t_body(**changes: object) -> dict[str, object]:
+    base = bending_body(
+        geometry=t_template(), section_type="T-section", axis="major", neutral_axis=NEUTRAL_AXIS
+    )
+    return {**base, **changes}
+
+
+def test_bending_symmetric_response_has_no_b633_result() -> None:
+    out = client.post(f"{V1}/bending", json=bending_body()).json()
+    assert out["max_strain"] is None
+    assert out["design_strain_ratio"] == out["strain_ratio"]
+
+
 @pytest.mark.parametrize(
-    ("changes", "fragment"),
+    "changes",
     [
-        ({"section_type": "channel", "axis": "minor"}, "B.6.3.3: arrives in phase 3"),
-        ({"section_type": "angle", "axis": "major"}, "B.6.3.3: arrives in phase 3"),
-        ({"section_type": "T-section", "axis": "major"}, "B.6.3.3: arrives in phase 3"),
+        {"section_type": "channel", "axis": "minor"},
+        {"section_type": "angle", "axis": "major"},
+        {"section_type": "T-section", "axis": "major"},
     ],
 )
-def test_bending_not_built_yet_is_a_422_with_its_own_error_type(
-    changes: dict[str, str | float], fragment: str
-) -> None:
-    body = {**bending_body(), **changes}
-    r = client.post(f"{V1}/bending", json=body)
+def test_bending_b633_shapes_need_the_typed_neutral_axis(changes: dict[str, str | float]) -> None:
+    r = client.post(f"{V1}/bending", json={**bending_body(), **changes})
     assert r.status_code == 422
-    assert r.json()["error_type"] == "NotBuiltYetError"
+    assert r.json()["error_type"] == "InvalidSectionError"
+    assert "B.6.3.3" in r.json()["detail"] and "elastic neutral axis" in r.json()["detail"]
+
+
+def test_bending_b633_midway_returns_epsilon_csm_max_and_the_design_axis() -> None:
+    # a stocky T template (ε_csm/ε_y from B.5.1 = strain_ratio), a T-section about its major
+    # axis: elastic axis z = 60 (d_t 60, d_c 40) gives ε_csm,t = ratio × 1.5; with ratio > 1 the
+    # axis is recalculated at (60 + 50)/2 = 55 (d_t 55, d_c 45): ε_csm,t = ratio × 55 / 45.
+    out = client.post(f"{V1}/bending", json=t_body()).json()
+    ratio = out["strain_ratio"]
+    assert ratio > 1
+    m = out["max_strain"]
+    assert m["compression_ratio"] == pytest.approx(ratio)
+    assert m["elastic_tension_ratio"] == pytest.approx(ratio * 60 / 40)
+    assert m["recalculated"] is True and m["design_axis"] == pytest.approx(55.0)
+    assert m["tension_ratio"] == pytest.approx(ratio * 55 / 45)
+    assert m["max_ratio"] == pytest.approx(max(ratio, ratio * 55 / 45))
+    assert m["method"] == "midway" and m["depth"] == 100 and m["plastic_axis"] == 50
+    assert out["design_strain_ratio"] == pytest.approx(m["max_ratio"])
+    symbols = {s["symbol"] for s in out["trace"]}
+    assert {"h_b", "z_el", "z_pl", "z_d", "ε_csm,max [design]", "M_csm,c,Rd"} <= symbols
+
+
+def test_bending_b633_no_recalculation_below_yield() -> None:
+    # a slender T (flange outstand 3 mm thick): ε_csm/ε_y = 0.755 < 1, elastic axis z = 30 gives
+    # ε_csm,t/ε_y = 0.755 × 30 / 70 = 0.324 < 0.755, so ε_csm,max = ε_csm and nothing is
+    # recalculated; B.19: M = ε_csm/ε_y × W_el f_y / γM0
+    slender = t_template(t_w=3, t_f=3, b=60, c_stem=60)
+    neutral = {"depth": 100, "elastic_axis": 30, "method": "equilibrium"}
+    body = bending_body(
+        geometry=slender, section_type="T-section", axis="major", neutral_axis=neutral
+    )
+    out = client.post(f"{V1}/bending", json=body).json()
+    ratio = out["strain_ratio"]
+    assert ratio < 1
+    m = out["max_strain"]
+    assert m["recalculated"] is False and m["design_axis"] == 30
+    assert m["elastic_tension_ratio"] == pytest.approx(ratio * 30 / 70)
+    assert m["plastic_axis"] is None and m["method"] == "equilibrium"
+    assert out["formula"] == "b19"
+    assert out["resistance"] == pytest.approx(ratio * 194_318 * 210 / GAMMA_M0)
+
+
+def test_bending_b633_equilibrium_on_a_template_uses_the_outline() -> None:
+    na = {"depth": 100, "elastic_axis": 79, "method": "equilibrium"}
+    out = client.post(f"{V1}/bending", json=t_body(neutral_axis=na)).json()
+    m = out["max_strain"]
+    assert m["recalculated"] is True and 79 < m["design_axis"] < 100
+    step = next(s for s in out["trace"] if s["symbol"] == "z_d")
+    assert step["source"]["kind"] == "textbook" and "Section 10.7" in step["source"]["citation"]
+    # plates typed one by one have no outline: the equilibrium method says what it needs
+    plates = bending_body(section_type="T-section", axis="major", neutral_axis=na)
+    r = client.post(f"{V1}/bending", json=plates)
+    assert r.status_code == 422 and "outline" in r.json()["detail"]
+
+
+def test_bending_b633_i_section_with_unequal_flanges_is_not_symmetric() -> None:
+    body = bending_body(
+        geometry=i_template(),
+        w_el=194_300,
+        w_pl=220_600,
+        symmetric_about_axis=False,
+    )
+    r = client.post(f"{V1}/bending", json=body)
+    assert r.status_code == 422 and "B.6.3.3" in r.json()["detail"]
+    na = {"depth": 200, "elastic_axis": 90, "plastic_axis": 100, "method": "midway"}
+    out = client.post(f"{V1}/bending", json={**body, "neutral_axis": na}).json()
+    assert out["max_strain"] is not None and out["alpha"] == 2.0
+    symmetric = client.post(f"{V1}/bending", json={**body, "symmetric_about_axis": None}).json()
+    assert symmetric["max_strain"] is None  # omitted: the type table keeps the I-section symmetric
+
+
+@pytest.mark.parametrize(
+    ("neutral_axis", "fragment"),
+    [
+        ({"depth": 100, "elastic_axis": 100, "plastic_axis": 50, "method": "midway"}, "inside"),
+        ({"depth": 100, "elastic_axis": 140, "plastic_axis": 50, "method": "midway"}, "inside"),
+        ({"depth": 0, "elastic_axis": 40, "plastic_axis": 50, "method": "midway"}, "depth"),
+        ({"depth": 100, "elastic_axis": 60, "method": "midway"}, "plastic neutral axis"),
+    ],
+)
+def test_bending_b633_invalid_axis_positions_are_422s(
+    neutral_axis: dict[str, object], fragment: str
+) -> None:
+    r = client.post(f"{V1}/bending", json=t_body(neutral_axis=neutral_axis))
+    assert r.status_code == 422
+    assert r.json()["error_type"] == "InvalidSectionError"
     assert fragment in r.json()["detail"]
+
+
+def test_bending_b633_the_method_is_required_not_defaulted() -> None:
+    na = {"depth": 100, "elastic_axis": 60, "plastic_axis": 50}
+    assert client.post(f"{V1}/bending", json=t_body(neutral_axis=na)).status_code == 422
+    na_bad = {**NEUTRAL_AXIS, "method": "average"}
+    assert client.post(f"{V1}/bending", json=t_body(neutral_axis=na_bad)).status_code == 422
+
+
+def test_bending_b633_goes_through_b18_at_lambda_lt_0_3() -> None:
+    body = t_body()
+    m_csm = client.post(f"{V1}/bending", json=body).json()["resistance"]
+    r = client.post(f"{V1}/bending", json={**body, "lambda_lt": 0.3, "m_c_rd": 0.8 * m_csm})
+    assert r.status_code == 200
+    out = r.json()
+    assert out["resistance"] == pytest.approx(m_csm)
+    assert out["interpolated_resistance"] == pytest.approx(0.8 * m_csm + 0.2 * m_csm * 0.5)
+    assert out["design_resistance"] == out["interpolated_resistance"]
+    assert out["max_strain"] is not None
 
 
 def test_bending_b18_range_interpolates_with_m_c_rd() -> None:
@@ -848,9 +983,7 @@ def test_template_impossible_or_incomplete_geometry_is_a_422(
 
 
 def test_template_rhs_too_thick_is_a_422() -> None:
-    r = client.post(
-        f"{V1}/deformation-capacity", json=deformation_body(**rhs_template(t=25))
-    )
+    r = client.post(f"{V1}/deformation-capacity", json=deformation_body(**rhs_template(t=25)))
     assert r.status_code == 422 and "too thick" in r.json()["detail"]
 
 

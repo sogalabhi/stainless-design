@@ -1481,7 +1481,7 @@ def bending_moment_figure(
     Table B.2 that the result used.
     """
     cap = deformation.cap
-    x_max = max(cap, result.strain_ratio) * 1.04
+    x_max = max(cap, result.design_strain_ratio) * 1.04
     start = 0.02
     grid = [start + (cap - start) * i / 239 for i in range(240)]
     m_col = _col("M_csm,c,Rd", "kN m")
@@ -1590,7 +1590,7 @@ def bending_moment_figure(
         }
     )
 
-    ratio, moment = at(result.strain_ratio)
+    ratio, moment = at(result.design_strain_ratio)
     shapes.append(
         {
             "type": "line",

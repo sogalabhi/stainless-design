@@ -6,7 +6,7 @@ import pytest
 from helpers import GAMMA_M0, NU, OMEGA, grade_material
 from stainless_csm import services
 from stainless_csm.core.enums import SectionType
-from stainless_csm.csm.bending import BendingAxis
+from stainless_csm.csm.bending import BendingAxis, DesignAxisMethod, NeutralAxisInput
 from stainless_csm.csm.deformation_capacity import SectionFamily
 from stainless_csm.csm.tension import CSMTension, TensionInput
 from stainless_csm.material_models.csm_bilinear import CSMBilinearModel
@@ -116,6 +116,31 @@ def trace_symbols() -> set[str]:
         axis = BendingAxis.MAJOR
         bending = services.BendingForm(
             deformation, SectionType.I_SECTION, axis, w_el, w_pl, GAMMA_M0, 0.1
+        )
+        found |= {s.symbol for s in services.run_bending(model, bending).trace}
+    # B.6.3.3: a T-section template about its major axis, by the midway method and by equilibrium
+    t_geometry = services.GeometryForm(
+        services.GeometryKind.TEMPLATE,
+        shape=SectionType.T_SECTION,
+        fabrication=Fabrication.ROLLED,
+        h=100,
+        b=100,
+        tw=10,
+        tf=10,
+        r=0,
+        c_stem=90,
+        k_sigma={PlateRole.FLANGE: 0.43, PlateRole.STEM: 0.43},
+    )
+    for method, plastic in ((DesignAxisMethod.MIDWAY, 90.5), (DesignAxisMethod.EQUILIBRIUM, None)):
+        bending = services.BendingForm(
+            services.DeformationForm(t_geometry, OMEGA, NU),
+            SectionType.T_SECTION,
+            BendingAxis.MAJOR,
+            194_318.0,
+            220_640.0,
+            GAMMA_M0,
+            0.1,
+            neutral_axis=NeutralAxisInput(100.0, 79.0, method, plastic),
         )
         found |= {s.symbol for s in services.run_bending(model, bending).trace}
     return {normalised(s) for s in found}

@@ -82,6 +82,29 @@ def _centroid(profile: WidthProfile) -> float:
     return whole.first / whole.area
 
 
+def equilibrium_axis(
+    model: CSMBilinearModel,
+    profile: WidthProfile,
+    ratio: float,
+    hardening: float | None = None,
+) -> float:
+    """The neutral axis z (in the profile's own coordinate) from ∫σ dA = 0, any strain `ratio`.
+
+    The extreme compression fibre is at ε/ε_y = `ratio`. The stress comes from the B.4 curve, so
+    when the tension side has also passed yield the axis is not the centroid even for `ratio` <= 1.
+    More compression area lies above a lower axis, so the force falls as the axis rises: bisection.
+    """
+    curve = _Curve(model, hardening)
+    a, b = profile.low, profile.high
+    for _ in range(_BISECTION_STEPS):
+        m = (a + b) / 2
+        if _force(curve, profile, m, ratio) > 0:
+            a = m
+        else:
+            b = m
+    return (a + b) / 2
+
+
 def equilibrium_state(
     model: CSMBilinearModel,
     profile: WidthProfile,
@@ -97,19 +120,9 @@ def equilibrium_state(
     curve = _Curve(model, hardening)
     low, high = profile.low, profile.high
     mid, half = (low + high) / 2, (high - low) / 2
-    if ratio <= 1:
-        # elastic: the stress is proportional to the distance from the axis, so it is the centroid
-        z_na = _centroid(profile)
-    else:
-        a, b = low, high
-        for _ in range(_BISECTION_STEPS):
-            m = (a + b) / 2
-            # more compression area above a lower axis: the force falls as the axis rises
-            if _force(curve, profile, m, ratio) > 0:
-                a = m
-            else:
-                b = m
-        z_na = (a + b) / 2
+    # elastic (ratio <= 1): the stress is proportional to the distance from the axis, so the axis
+    # is the centroid
+    z_na = _centroid(profile) if ratio <= 1 else equilibrium_axis(model, profile, ratio, hardening)
     s = ratio / (high - z_na)
     tension_ratio = s * (z_na - low)
     if tension_ratio > curve.limit:

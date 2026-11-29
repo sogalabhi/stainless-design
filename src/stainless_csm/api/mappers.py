@@ -5,7 +5,13 @@ from stainless_csm import services
 from stainless_csm.api import schemas as s
 from stainless_csm.core.enums import SectionType, StainlessFamily
 from stainless_csm.core.trace import CalcStep, CalcTrace, source_of
-from stainless_csm.csm.bending import BendingAxis, BendingResult, table_b2_rows
+from stainless_csm.csm.bending import (
+    BendingAxis,
+    BendingResult,
+    DesignAxisMethod,
+    NeutralAxisInput,
+    table_b2_rows,
+)
 from stainless_csm.csm.deformation_capacity import LIMITS, DeformationResult, SectionFamily
 from stainless_csm.csm.slenderness import SlendernessResult
 from stainless_csm.csm.stage import StageFrames
@@ -319,9 +325,42 @@ def bending_form(request: s.BendingRequest) -> services.BendingForm:
         gamma_m0=request.gamma_m0,
         lambda_lt=request.lambda_lt,
         m_c_rd=request.m_c_rd,
+        neutral_axis=neutral_axis_input(request.neutral_axis),
+        symmetric_about_axis=request.symmetric_about_axis,
         custom_nodes=tuple(nodes),
         custom_links=tuple(links),
         hogging=request.hogging,
+    )
+
+
+def neutral_axis_input(request: s.NeutralAxisRequest | None) -> NeutralAxisInput | None:
+    """The typed B.6.3.3 inputs; the engine checks the positions."""
+    if request is None:
+        return None
+    return NeutralAxisInput(
+        depth=request.depth,
+        elastic_axis=request.elastic_axis,
+        method=DesignAxisMethod(request.method.value),
+        plastic_axis=request.plastic_axis,
+    )
+
+
+def max_strain_out(result: BendingResult) -> s.MaxStrainOut | None:
+    """ε_csm,t, ε_csm,max and the design axis of B.6.3.3, where it applies."""
+    m = result.max_strain
+    if m is None:
+        return None
+    return s.MaxStrainOut(
+        method=s.DesignAxisMethodKey(m.method.value),
+        depth=m.depth,
+        elastic_axis=m.elastic_axis,
+        plastic_axis=m.plastic_axis,
+        compression_ratio=m.compression_ratio,
+        elastic_tension_ratio=m.elastic_tension_ratio,
+        recalculated=m.recalculated,
+        design_axis=m.design_axis,
+        tension_ratio=m.tension_ratio,
+        max_ratio=m.max_ratio,
     )
 
 

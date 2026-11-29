@@ -1,4 +1,4 @@
-"""B.6.3.1 and B.6.3.2: CSM bending resistance about an axis of symmetry, Table B.2, Formula B.18.
+"""B.6.3.1 to B.6.3.3: CSM bending resistance, Table B.2, Formula B.18 and ε_csm,max.
 
 Units: N, mm, N/mm². The moment is in N mm; convert to kN m only at the UI edge.
 
@@ -10,10 +10,26 @@ parameter α of Table B.2.
 
 W_el, W_pl and λ_LT are not defined by Annex B and are inputs. Bending about an axis of symmetry is
 calculated for λ_LT <= 0.4: up to 0.2 the resistance is B.19 or B.20, and from 0.2 to 0.4 Formula
-B.18 interpolates between it and M_c,Rd of 8.2.4, an input. Bending about an axis that is not one of
-symmetry raises :class:`NotBuiltYetError` (B.6.3.3, phase 3). λ_LT above 0.4 raises
+B.18 interpolates between it and M_c,Rd of 8.2.4, an input. λ_LT above 0.4 raises
 :class:`NotApplicableError` (B.6.3.1 does not apply), and so does a B.18 case where M_csm,c,Rd
 is not greater than M_c,Rd (B.6.3.1(2) then gives no CSM resistance).
+
+B.6.3.3, bending about an axis that is not one of symmetry (channel minor axis, T-section major
+axis, angles): B.19 or B.20 with ε_csm,max/ε_y in place of ε_csm/ε_y, and W_el relative to the fibre
+that yields first (typed). ε_csm,max is the larger of ε_csm (the extreme compression fibre, B.5.1)
+and the outer-fibre tensile strain ε_csm,t. A linear strain distribution about the neutral axis
+gives ε_csm,t = ε_csm d_t / d_c (derived; the standard states the assumption, not the formula),
+with d_c and d_t the distances from the neutral axis to the extreme compression and tension fibres.
+The neutral axes are typed (never taken from the geometry module). First the elastic axis is used;
+if ε_csm,max > ε_y the design axis is recalculated, at the mid-distance between the elastic and
+plastic axes (the approximation printed in B.6.3.3(3)) or from cross-section equilibrium.
+
+Distances are measured along the direction of bending from the extreme TENSION fibre (the side
+that is in tension for the moment you check) to the extreme compression fibre, so the same typed
+numbers are right for sagging and hogging: the hogging flag of the Stage only decides which edge of
+the drawing the tension fibre is. The equilibrium solve takes the extreme compression fibre at
+ε_csm (the B.5.1 value, the strain the section can reach at the compression fibre), finds the
+axis from ∫σ dA = 0 with σ from the B.4 curve, and then ε_csm,t follows from the straight line.
 """
 
 import math
@@ -30,8 +46,9 @@ from stainless_csm.core.errors import (
     NotBuiltYetError,
 )
 from stainless_csm.core.latex import tex
-from stainless_csm.core.trace import CalcStep, CalcTrace, Source, code, user_input
+from stainless_csm.core.trace import CalcStep, CalcTrace, Source, SourceKind, code, user_input
 from stainless_csm.csm.deformation_capacity import DeformationResult
+from stainless_csm.csm.equilibrium import equilibrium_axis
 from stainless_csm.csm.stage import StageFrames, bending_frames
 from stainless_csm.data.repository import BendingParameterRow, bending_parameter_rows
 from stainless_csm.material_models.csm_bilinear import CSMBilinearModel
@@ -39,7 +56,8 @@ from stainless_csm.sections.properties import WidthProfile
 
 _CLAUSE = "B.6.3.2"
 _GATE_CLAUSE = "B.6.3.1"
-CLAUSES = (_GATE_CLAUSE, _CLAUSE)
+_MAX_CLAUSE = "B.6.3.3"
+CLAUSES = (_GATE_CLAUSE, _CLAUSE, _MAX_CLAUSE)
 
 # The strain ratio at which B.19 ends and B.20 starts.
 BRANCH_STRAIN_RATIO = 1.0
@@ -101,10 +119,10 @@ def check_scope(section_type: SectionType, axis: BendingAxis | None, lambda_lt: 
     """The gate of B.6.3.1 and the scope of B.6.3.2, before any calculation.
 
     - λ_LT above 0.4: refused, B.6.3.1 does not apply (use 8.2.4).
-    - not about an axis of symmetry (B.6.3.3): not built yet.
 
-    0.2 < λ_LT <= 0.4 is in scope: B.18 interpolates, and needs M_c,Rd (checked by
-    :func:`require_m_c_rd`).
+    A shape about an axis that is not one of symmetry is in scope (B.6.3.3): it needs the
+    neutral-axis inputs, checked by :func:`require_neutral_axis`. 0.2 < λ_LT <= 0.4 is in scope:
+    B.18 interpolates, and needs M_c,Rd (checked by :func:`require_m_c_rd`).
     """
     if not math.isfinite(lambda_lt) or lambda_lt < 0:
         raise InvalidSectionError(f"λ_LT must be zero or more, got {lambda_lt!r}.")
@@ -114,13 +132,91 @@ def check_scope(section_type: SectionType, axis: BendingAxis | None, lambda_lt: 
             "so the CSM bending resistance of B.6.3 is not used."
         )
     require_axis(section_type, axis)
-    if not about_axis_of_symmetry(section_type, axis):
-        where = (
-            f"{section_type.value}, {axis.value} axis" if axis is not None else section_type.value
-        )
-        raise NotBuiltYetError(
-            f"B.6.3.3: arrives in phase 3. The {where} is not an axis of symmetry, so the maximum "
-            "design strain ε_csm,max and the fibre that yields first are needed."
+
+
+class DesignAxisMethod(Enum):
+    """How the design neutral axis of B.6.3.3(3) is found when ε_csm,max > ε_y."""
+
+    MIDWAY = "midway"  # mid-distance between the elastic and plastic axes (printed approximation)
+    EQUILIBRIUM = "equilibrium"  # cross-section equilibrium, ∫σ dA = 0 (Gere & Timoshenko)
+
+
+EQUILIBRIUM_CITATION = (
+    "Gere & Timoshenko, Mechanics of Materials, 2nd ed., Section 10.7, Formula (10-28): the "
+    "neutral axis from the equilibrium of the section, with σ from the B.4 curve; the route "
+    "EN 1993-1-4:2025, B.6.3.3(3) allows without giving a procedure"
+)
+
+
+def requires_max_strain(
+    section_type: SectionType,
+    axis: BendingAxis | None,
+    symmetric_about_axis: bool | None = None,
+) -> bool:
+    """True where B.6.3.3 applies: bending about an axis that is not one of symmetry.
+
+    `symmetric_about_axis` overrides the rule of the type table (None keeps it): a custom
+    I-section with unequal flanges about its major axis is not symmetric about it, so False sends
+    it through B.6.3.3. Detecting that from the geometry is a later step; this is its hook.
+    """
+    if symmetric_about_axis is not None:
+        return not symmetric_about_axis
+    return not about_axis_of_symmetry(section_type, axis)
+
+
+@dataclass(frozen=True, slots=True)
+class NeutralAxisInput:
+    """The typed inputs of B.6.3.3, all in mm along the direction of bending.
+
+    Positions are measured from the extreme tension fibre toward the extreme compression fibre,
+    so `depth` is the distance between the two extreme fibres, and d_t = z, d_c = depth − z for an
+    axis at z. The plastic axis is needed only for the "midway" method.
+    """
+
+    depth: float  # distance between the extreme tension and compression fibres
+    elastic_axis: float  # z of the elastic neutral axis (through the centroid)
+    method: DesignAxisMethod
+    plastic_axis: float | None = None  # z of the plastic neutral axis (equal areas)
+
+    def __post_init__(self) -> None:
+        if not math.isfinite(self.depth) or self.depth <= 0:
+            raise InvalidSectionError(
+                "The depth of the section along the direction of bending (extreme tension fibre "
+                f"to extreme compression fibre) must be a positive number, got {self.depth!r}."
+            )
+        self._inside("elastic neutral axis", self.elastic_axis)
+        if self.plastic_axis is not None:
+            self._inside("plastic neutral axis", self.plastic_axis)
+        if self.method is DesignAxisMethod.MIDWAY and self.plastic_axis is None:
+            raise InvalidSectionError(
+                "The midway method of B.6.3.3(3) needs the position of the plastic neutral axis: "
+                "give it, or choose the equilibrium method."
+            )
+
+    def _inside(self, name: str, z: float) -> None:
+        if not math.isfinite(z) or not 0 < z < self.depth:
+            raise InvalidSectionError(
+                f"The {name} must lie inside the section: z = {z!r} mm from the extreme tension "
+                f"fibre, between 0 and {self.depth:g} mm. Otherwise d_t = z or d_c = depth − z "
+                "is zero or negative."
+            )
+
+
+def require_neutral_axis(
+    section_type: SectionType,
+    axis: BendingAxis | None,
+    neutral_axis: NeutralAxisInput | None,
+    symmetric_about_axis: bool | None = None,
+) -> None:
+    """B.6.3.3 needs the typed neutral-axis inputs; nothing is assumed."""
+    if requires_max_strain(section_type, axis, symmetric_about_axis) and neutral_axis is None:
+        where = f"{section_type.value}, {axis.value} axis" if axis else section_type.value
+        raise InvalidSectionError(
+            f"B.6.3.3: the {where} is not an axis of symmetry, so ε_csm,max and the fibre that "
+            "yields first are needed. Please give the section depth along the bending direction, "
+            "the position of the elastic neutral axis (from the extreme tension fibre), the "
+            "design-axis method (midway or equilibrium) and, for the midway method, the position "
+            "of the plastic neutral axis."
         )
 
 
@@ -276,6 +372,12 @@ class BendingInput:
     profile: WidthProfile | None = None
     # M_c,Rd of 8.2.4 in N mm: an input, used only by B.18 (0.2 < λ_LT <= 0.4)
     m_c_rd: float | None = None
+    # B.6.3.3: the typed neutral-axis inputs, needed for a shape about an axis that is not one of
+    # symmetry (W_el is then the modulus relative to the fibre that yields first)
+    neutral_axis: NeutralAxisInput | None = None
+    # Overrides the type table's rule: None = the table (an I-section is symmetric about both its
+    # axes), False = not symmetric about this axis (so B.6.3.3), True = symmetric (B.6.3.2)
+    symmetric_about_axis: bool | None = None
 
     def __post_init__(self) -> None:
         for name, value in (("W_el", self.w_el), ("W_pl", self.w_pl), ("γM0", self.gamma_m0)):
@@ -288,6 +390,22 @@ class BendingInput:
                 f"W_pl ({self.w_pl:g} mm³) is less than W_el ({self.w_el:g} mm³): the plastic "
                 "modulus is never smaller than the elastic one. Check the two values."
             )
+
+
+@dataclass(frozen=True, slots=True)
+class MaxStrainResult:
+    """What B.6.3.3 produced: strain ratios (ε/ε_y) and distances in mm from the tension fibre."""
+
+    method: DesignAxisMethod  # the user's choice (used only if ε_csm,max > ε_y)
+    depth: float  # extreme tension fibre to extreme compression fibre
+    elastic_axis: float
+    plastic_axis: float | None
+    compression_ratio: float  # ε_csm / ε_y at the extreme compression fibre (B.5.1)
+    elastic_tension_ratio: float  # ε_csm,t / ε_y with the elastic axis
+    recalculated: bool  # ε_csm,max > ε_y at the elastic axis, so the design axis was found
+    design_axis: float  # the axis behind max_ratio: the elastic axis unless recalculated
+    tension_ratio: float  # ε_csm,t / ε_y with the design axis
+    max_ratio: float  # ε_csm,max / ε_y: what B.19 and B.20 use
 
 
 @dataclass(frozen=True, slots=True)
@@ -307,6 +425,13 @@ class BendingResult:
     # B.18, for 0.2 < λ_LT <= 0.4 only: M_c,Rd as typed and M_csm,int,Rd, both N mm
     m_c_rd: float | None = None
     interpolated_resistance: float | None = None
+    # B.6.3.3, for a shape about an axis that is not one of symmetry only
+    max_strain: MaxStrainResult | None = None
+
+    @property
+    def design_strain_ratio(self) -> float:
+        """The ratio B.19 or B.20 used: ε_csm,max/ε_y (B.6.3.3), else ε_csm/ε_y."""
+        return self.strain_ratio if self.max_strain is None else self.max_strain.max_ratio
 
     @property
     def design_resistance(self) -> float:
@@ -329,10 +454,14 @@ class CSMBending:
     def calculate(self) -> BendingResult:
         data, model = self._data, self._data.model
         check_scope(data.section_type, data.axis, data.lambda_lt)
+        require_neutral_axis(
+            data.section_type, data.axis, data.neutral_axis, data.symmetric_about_axis
+        )
         require_m_c_rd(data.lambda_lt, data.m_c_rd)
         data.deformation.require_allowed()  # NotApplicableError beyond the B.5 slenderness limit
-        ratio = data.deformation.strain_ratio
-        assert ratio is not None  # guaranteed by require_allowed
+        ratio_csm = data.deformation.strain_ratio
+        assert ratio_csm is not None  # guaranteed by require_allowed
+        ratio = ratio_csm  # ε_csm/ε_y, or ε_csm,max/ε_y once B.6.3.3 has run
 
         fy, e = model.material.fy, model.material.elastic_modulus
         e_sh = model.strain_hardening_modulus
@@ -406,6 +535,48 @@ class CSMBending:
                 clause=_GATE_CLAUSE,
             )
 
+        max_strain = None
+        if data.neutral_axis is not None and requires_max_strain(
+            data.section_type, data.axis, data.symmetric_about_axis
+        ):
+            max_strain = self._max_strain(step, data.neutral_axis, ratio_csm)
+            ratio = max_strain.max_ratio
+        unsymmetric = max_strain is not None
+
+        def step_max(
+            symbol: str,
+            description: str,
+            formula_text: str,
+            substituted: str,
+            value: float,
+            unit: str,
+            latex: str,
+            source: Source,
+        ) -> None:
+            """A step of B.19 or B.20: ε_csm is ε_csm,max in an unsymmetric section (B.6.3.3(1))."""
+
+            def named(text: str) -> str:
+                if not unsymmetric:
+                    return text
+                text = text.replace("ε_csm", "ε_csm,max")
+                return text.replace(r"\varepsilon_{csm}", r"\varepsilon_{csm,max}")
+
+            step(
+                symbol,
+                named(description),
+                named(formula_text),
+                substituted,
+                value,
+                unit,
+                named(latex),
+                Source(
+                    source.kind,
+                    f"{source.citation}; ε_csm,max in place of ε_csm, B.6.3.3(1)"
+                    if unsymmetric
+                    else source.citation,
+                ),
+            )
+
         row = table_b2_row(data.section_type, data.axis, data.h_over_b, data.legs_equal)
         axis_text = "any axis" if row.axis == "any" else f"{row.axis} axis"
         step(
@@ -462,7 +633,7 @@ class CSMBending:
 
         formula = formula_for(ratio)
         b19 = formula is BendingFormula.B19
-        step(
+        step_max(
             "ε_csm/ε_y vs 1",
             "which formula applies: B.19 below 1.0, B.20 from 1.0",
             "ε_csm/ε_y < 1.0: B.19;  ε_csm/ε_y ≥ 1.0: B.20",
@@ -481,7 +652,7 @@ class CSMBending:
 
         resistance = moment_at(model, ratio, data.w_el, data.w_pl, row.alpha, data.gamma_m0)
         if b19:
-            step(
+            step_max(
                 "M_csm,c,Rd",
                 "CSM design bending moment resistance (Formula B.19)",
                 "(ε_csm / ε_y) W_el f_y / γ_M0",
@@ -503,7 +674,7 @@ class CSMBending:
         else:
             e_sh_over_e = e_sh / e
             shape = data.w_el / data.w_pl
-            step(
+            step_max(
                 "M_csm,c,Rd",
                 "CSM design bending moment resistance (Formula B.20)",
                 "(W_pl f_y / γ_M0) [1 + (E_sh/E)(W_el/W_pl)(ε_csm/ε_y − 1) "
@@ -543,23 +714,29 @@ class CSMBending:
                 "M_csm,int,Rd of Formula B.18, between M_csm,c,Rd (B.19 or B.20) and M_c,Rd of "
                 "8.2.4. The Stage draws the cross-section at its strain limit, M_csm,c,Rd.",
             )
+        if max_strain is not None:
+            notes.insert(0, self._max_strain_note(max_strain))
         if b19:
             notes.insert(
                 0,
                 "ε_csm/ε_y is below 1.0, so Formula B.19 applies: the section buckles before it "
                 "yields, W_pl and α are not used, and the resistance stays below W_el f_y / γM0.",
             )
+        # The Stage slider runs over ε_csm at the compression fibre. For B.6.3.3 each frame's
+        # resistance is read at the same ratio ε_csm,max/ε_csm as the limit, so the last frame is
+        # the resistance (an illustration: the design axis moves with the strain).
+        scale = ratio / ratio_csm
         frames = bending_frames(
             model,
-            ratio,
-            lambda r: moment_at(model, r, data.w_el, data.w_pl, row.alpha, data.gamma_m0),
+            ratio_csm,
+            lambda r: moment_at(model, r * scale, data.w_el, data.w_pl, row.alpha, data.gamma_m0),
             plastic_moment,
             data.profile,
         )
         if frames.fallback:
             notes.append(frames.fallback)
         return BendingResult(
-            strain_ratio=ratio,
+            strain_ratio=ratio_csm,
             formula=formula,
             alpha=row.alpha,
             alpha_row=row,
@@ -573,7 +750,269 @@ class CSMBending:
             trace=trace,
             m_c_rd=data.m_c_rd if b18 else None,
             interpolated_resistance=interpolated,
+            max_strain=max_strain,
         )
+
+    @staticmethod
+    def _max_strain_note(m: MaxStrainResult) -> str:
+        where = (
+            f"the design neutral axis ({m.method.value}) at z = {m.design_axis:.4g} mm"
+            if m.recalculated
+            else "the elastic neutral axis"
+        )
+        return (
+            f"B.6.3.3: ε_csm,max/ε_y = {m.max_ratio:.4g} (ε_csm/ε_y = {m.compression_ratio:.4g}, "
+            f"outer-fibre tensile strain ε_csm,t/ε_y = {m.tension_ratio:.4g} from {where}); "
+            "B.19 or B.20 use ε_csm,max with the W_el you gave for the fibre that yields first. "
+            "The Stage draws the strain at the compression fibre; its frames are read at the "
+            "same ratio ε_csm,max/ε_csm as the limit."
+        )
+
+    def _max_strain(
+        self, step: Callable[..., None], na: NeutralAxisInput, ratio_csm: float
+    ) -> MaxStrainResult:
+        """B.6.3.3(1) to (3): ε_csm,t, ε_csm,max and, if ε_csm,max > ε_y, the design axis."""
+        data = self._data
+        dimless, mm = units.DIMENSIONLESS, units.LENGTH
+        clause = _MAX_CLAUSE
+        linear = Source(
+            SourceKind.DERIVED,
+            "Linear strain distribution about the neutral axis (plane sections), the assumption "
+            "of EN 1993-1-4:2025, B.6.3.3(3): ε_csm,t = ε_csm d_t / d_c",
+        )
+        typed = user_input("Entered by the user; position along the bending direction, B.6.3.3(3)")
+
+        step(
+            "W_el",
+            "elastic section modulus relative to the fibre that yields first (your input, "
+            "B.6.3.3(1))",
+            "W_el relative to the fibre that yields first",
+            f"{data.w_el:g}",
+            data.w_el,
+            "mm³",
+            tex(r"W_{el} = <w>\,\mathrm{mm^3}", w=data.w_el),
+            user_input(
+                "Entered by the user: W_el relative to the fibre that yields first, B.6.3.3(1)"
+            ),
+            clause=clause,
+        )
+        step(
+            "h_b",
+            "distance between the extreme tension fibre and the extreme compression fibre, along "
+            "the direction of bending (your input)",
+            "h_b",
+            f"{na.depth:g}",
+            na.depth,
+            mm,
+            tex(r"h_b = <v>\,\mathrm{mm}", v=na.depth),
+            typed,
+            clause=clause,
+        )
+
+        def distances(z: float, label: str) -> tuple[float, float]:
+            d_t, d_c = z, na.depth - z
+            step(
+                f"d_c (outer fibre) [{label}]",
+                f"distance from the {label} neutral axis to the extreme compression fibre",
+                "h_b − z",
+                f"{na.depth:g} − {z:g}",
+                d_c,
+                mm,
+                tex(r"d_c = h_b - z = <h> - <z> = <v>\,\mathrm{mm}", h=na.depth, z=z, v=d_c),
+                linear,
+                clause=clause,
+            )
+            step(
+                f"d_t (outer fibre) [{label}]",
+                f"distance from the {label} neutral axis to the extreme tension fibre",
+                "z",
+                f"{z:g}",
+                d_t,
+                mm,
+                tex(r"d_t = z = <v>\,\mathrm{mm}", v=d_t),
+                linear,
+                clause=clause,
+            )
+            return d_c, d_t
+
+        def tension_strain(z: float, label: str) -> float:
+            d_c, d_t = distances(z, label)
+            value = ratio_csm * d_t / d_c
+            step(
+                f"ε_csm,t (outer fibre) [{label}]",
+                f"outer-fibre tensile strain as a multiple of ε_y, linear strain distribution "
+                f"about the {label} neutral axis",
+                "(ε_csm/ε_y) d_t / d_c",
+                f"{ratio_csm:.6g} × {d_t:g} / {d_c:g}",
+                value,
+                dimless,
+                tex(
+                    r"\frac{\varepsilon_{csm,t}}{\varepsilon_y} = "
+                    r"\frac{\varepsilon_{csm}}{\varepsilon_y}\frac{d_t}{d_c} = "
+                    r"<r> \times \frac{<t>}{<c>} = <v>",
+                    r=ratio_csm,
+                    t=d_t,
+                    c=d_c,
+                    v=value,
+                ),
+                linear,
+                clause=clause,
+            )
+            return value
+
+        def maximum(tension: float, label: str) -> float:
+            value = max(ratio_csm, tension)
+            step(
+                f"ε_csm,max [{label}]",
+                f"maximum design strain of the cross-section, the larger of ε_csm and ε_csm,t "
+                f"({label} neutral axis), as a multiple of ε_y",
+                "max(ε_csm/ε_y, ε_csm,t/ε_y)",
+                f"max({ratio_csm:.6g}, {tension:.6g})",
+                value,
+                dimless,
+                tex(
+                    r"\frac{\varepsilon_{csm,max}}{\varepsilon_y} = "
+                    r"\max\left(<c>, <t>\right) = <v>",
+                    c=ratio_csm,
+                    t=tension,
+                    v=value,
+                ),
+                code("B.6.3.3(2)"),
+                clause=clause,
+            )
+            return value
+
+        step(
+            "z_el",
+            "position of the elastic neutral axis, from the extreme tension fibre (your input)",
+            "z_el",
+            f"{na.elastic_axis:g}",
+            na.elastic_axis,
+            mm,
+            tex(r"z_{el} = <v>\,\mathrm{mm}", v=na.elastic_axis),
+            typed,
+            clause=clause,
+        )
+        elastic_tension = tension_strain(na.elastic_axis, "elastic")
+        elastic_max = maximum(elastic_tension, "elastic")
+
+        recalculated = elastic_max > 1.0
+        step(
+            "ε_csm,max vs ε_y",
+            "whether the design neutral axis must be recalculated: only if ε_csm,max > ε_y",
+            "ε_csm,max ≤ ε_y: ε_csm,t is not recalculated",
+            f"{elastic_max:.6g} {'>' if recalculated else '≤'} 1.0",
+            elastic_max,
+            dimless,
+            tex(
+                r"\frac{\varepsilon_{csm,max}}{\varepsilon_y} = <r> "
+                + (r"\gt" if recalculated else r"\le")
+                + r" 1.0 \;\Rightarrow\; \text{<t>}",
+                r=elastic_max,
+                t="design axis recalculated" if recalculated else "ε_csm,t kept",
+            ),
+            code("B.6.3.3(3)"),
+            clause=clause,
+        )
+        if not recalculated:
+            return MaxStrainResult(
+                na.method,
+                na.depth,
+                na.elastic_axis,
+                na.plastic_axis,
+                ratio_csm,
+                elastic_tension,
+                False,
+                na.elastic_axis,
+                elastic_tension,
+                elastic_max,
+            )
+
+        if na.method is DesignAxisMethod.MIDWAY:
+            assert na.plastic_axis is not None  # NeutralAxisInput checked it
+            step(
+                "z_pl",
+                "position of the plastic neutral axis, from the extreme tension fibre (your input)",
+                "z_pl",
+                f"{na.plastic_axis:g}",
+                na.plastic_axis,
+                mm,
+                tex(r"z_{pl} = <v>\,\mathrm{mm}", v=na.plastic_axis),
+                typed,
+                clause=clause,
+            )
+            z_design = (na.elastic_axis + na.plastic_axis) / 2
+            step(
+                "z_d",
+                "design neutral axis at the mid-distance between the elastic and plastic axes "
+                "(the approximation of B.6.3.3(3))",
+                "(z_el + z_pl) / 2",
+                f"({na.elastic_axis:g} + {na.plastic_axis:g}) / 2",
+                z_design,
+                mm,
+                tex(
+                    r"z_d = \frac{z_{el} + z_{pl}}{2} = \frac{<e> + <p>}{2} = <v>\,\mathrm{mm}",
+                    e=na.elastic_axis,
+                    p=na.plastic_axis,
+                    v=z_design,
+                ),
+                code("B.6.3.3(3)"),
+                clause=clause,
+            )
+        else:
+            z_design = self._equilibrium_axis(na, ratio_csm)
+            step(
+                "z_d",
+                "design neutral axis from cross-section equilibrium ∫σ dA = 0, the extreme "
+                "compression fibre at ε_csm and σ from the B.4 curve",
+                "∫σ dA = 0",
+                f"ε_csm/ε_y = {ratio_csm:.6g}, h_b = {na.depth:g}",
+                z_design,
+                mm,
+                tex(r"\int \sigma\,dA = 0 \;\Rightarrow\; z_d = <v>\,\mathrm{mm}", v=z_design),
+                Source(SourceKind.TEXTBOOK, EQUILIBRIUM_CITATION),
+                clause=clause,
+            )
+        design_tension = tension_strain(z_design, "design")
+        design_max = maximum(design_tension, "design")
+        return MaxStrainResult(
+            na.method,
+            na.depth,
+            na.elastic_axis,
+            na.plastic_axis,
+            ratio_csm,
+            elastic_tension,
+            True,
+            z_design,
+            design_tension,
+            design_max,
+        )
+
+    def _equilibrium_axis(self, na: NeutralAxisInput, ratio_csm: float) -> float:
+        """z of the axis with ∫σ dA = 0 from the extreme tension fibre, on the section outline."""
+        data = self._data
+        if data.section_type is SectionType.ANGLE:
+            raise NotBuiltYetError(
+                "B.6.3.3 by equilibrium for an angle is not built: its axes are the principal "
+                "axes u-v, which are tilted to the legs, and the section outline here is not "
+                "rotated to them. Choose the midway method and type the neutral-axis positions "
+                "along the principal axis."
+            )
+        profile = data.profile
+        if profile is None:
+            raise InvalidSectionError(
+                "The equilibrium method of B.6.3.3(3) needs the outline of the section: use a "
+                "section template or a custom section. Or choose the midway method and type "
+                "the plastic neutral axis."
+            )
+        extent = profile.high - profile.low
+        if abs(na.depth - extent) > 0.005 * extent:
+            raise InvalidSectionError(
+                f"The section depth you gave ({na.depth:g} mm) is not the depth of the section "
+                f"outline along the bending direction ({extent:.4g} mm): the equilibrium "
+                "method works on the outline, so the two must agree."
+            )
+        return equilibrium_axis(model=data.model, profile=profile, ratio=ratio_csm) - profile.low
 
     def _b18(self, step: Callable[..., None], m_csm_c_rd: float) -> float:
         """B.6.3.1(2): M_c,Rd, the comparison with M_csm,c,Rd and Formula B.18, in N mm."""
