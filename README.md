@@ -207,8 +207,8 @@ generated from it (`python -m stainless_csm.symbols`) and a test keeps the two i
 | W_pl | Plastic section modulus: Section modulus of the fully plastic section, about the axis of bending; typed, or from the section properties. | mm³ | input |
 | λ_LT | Relative slenderness for lateral-torsional buckling: How much lateral-torsional buckling limits the beam; decides whether B.6.3 applies; an input. | - | B.6.3.1 |
 | α | CSM bending parameter: The exponent in Formula B.20 that sets how fast the plastic reserve is reached; read from Table B.2. | - | B.6.3.2, Table B.2 |
-| M_el | Elastic moment: W_el f_y / γ_M0, the moment at first yield; a reference line, equal to Formula B.19 at ε_csm/ε_y = 1.0. | N mm | B.6.3.2 |
-| M_pl | Plastic moment: W_pl f_y / γ_M0, the factor in front of the bracket of Formula B.20; a reference line. | N mm | B.6.3.2 |
+| M_el | Elastic moment: W_el f_y / γ_M0, the moment at first yield; a reference line, equal to Formula B.19 at ε_csm/ε_y = 1.0. | N mm | B.6.3.2, 8.2.4(1) |
+| M_pl | Plastic moment: W_pl f_y / γ_M0, the factor in front of the bracket of Formula B.20; a reference line. | N mm | B.6.3.2, 8.2.4(1) |
 | M_csm,c,Rd | CSM bending resistance: Design value of the CSM bending moment resistance of the cross-section about an axis of symmetry. | N mm | B.6.3.2 |
 | M_c,Rd | Bending resistance of the cross-section (8.2.4): The ordinary design bending resistance of 8.2.4; B.3(1) allows M_csm,c,Rd in its place; an input for B.18. | N mm | input; B.3(1), Formula B.3 |
 | M_csm,int,Rd | Interpolated CSM bending resistance: Design CSM bending resistance for 0.2 < λ_LT ≤ 0.4, between M_csm,c,Rd and M_c,Rd. | N mm | B.6.3.1(2), Formula B.18 |
@@ -431,7 +431,8 @@ default once a type is picked, a choice of route and not a value), "Flat plates 
 dimensions it lists the plates of the shape, internal or outstand, with the c rule as text and one
 empty k_σ field each. The engine derives c as 8.2.2(5) and Tables 7.2 to 7.4 draw it: I-section web
 h − 2t_f − 2r and flange outstand (b − t_w − 2r)/2 (s in place of r when welded); channel web as the
-I-section web (by analogy, the PDF draws no channel) and flange b − t_w − r; T-section flange as the
+I-section web (by analogy: Table 7.2 draws no channel, but its α_c note gives n_w = 1 for channels) and
+flange b − t_w − r (Table 7.3 draws the rolled channel; welded by analogy); T-section flange as the
 I-section flange (by analogy) and a typed stem c; angle b̄ = h; rectangular hollow section h − 3t and
 b − 3t. Each c is a step of the working that names its source. A, W_el, W_pl and k_σ stay typed.
 
@@ -600,8 +601,8 @@ asserts identical numbers, so the website can never disagree with the engine.
 - σ_cr,cs uses the conservative most-slender-plate route. The Gardner et al. formulae (reference
   [9]) and the full EN 1993-1-5 k_σ rules are not in the PDF; a numerical σ_cr,cs can be entered.
 - Each plate's k_σ is the user's input; the app does not know the rules for it.
-- Section templates: the PDF draws no channel and no T-section, so their c follow the I-section
-  sketches by analogy and the T-section stem c is typed (see plan.md section 8, item 11). The toe
+- Section templates: the PDF draws no channel web and no T-section (Table 7.3 does draw the rolled
+  channel flange), so those c follow the I-section sketches by analogy and the T-section stem c is typed (see plan.md section 8, item 11). The toe
   radii of a rolled angle and the weld shape beyond a triangle of leg s are not modelled.
 - Section properties are reference values from the dimensions you typed (a polygon with arcs, so
   A is within 0.01 % of the exact value): published tables include toe radii and rounding that

@@ -54,11 +54,9 @@ pre-filled.
 
 ## To review
 
-- The steps marked unsure when sources were assigned: the flat widths of the channel web and the T-section
-  flange (taken by analogy), the stress at C₁ε_u read from the hardening line, the citation for M_el and
-  M_pl, and the yield strain of the elastic-perfectly-plastic comparison.
-- Two working lines show a wrong substitution (the answers are right): the plate buckling stress σ_cr,p
-  repeats its result, and the base-curve line prints λ = 0.483877 = 3.4111.
+- Closed 2026-11-30 (see docs/csm-review-items.md, which also holds the four open questions): the flat widths of
+  the channel and T-section, the stress at C₁ε_u, the citation for M_el and M_pl, the yield strain of the
+  elastic-perfectly-plastic comparison, and the two wrong working lines (σ_cr,p and the base-curve line).
 - The engine's strain and stress frames for an unsymmetric section.
 
 ## Decisions waiting on you

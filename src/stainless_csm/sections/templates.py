@@ -230,9 +230,21 @@ class Channel:
         c_f = _flat("c_f", b - tw - k, f"b − t_w − {name}")
         web_source = (
             f"by analogy with the I-section web sketch of Table 7.2 (between the {toe} toes); "
-            "the PDF draws no channel"
+            "Table 7.2 draws no channel, but its note on alpha_c gives n_w = 1 for channels, "
+            "the same single web as an I-section"
         )
-        flange_source = f"c as drawn in Table 7.3 (from the {toe} toe to the free edge)"
+        if self.fabrication is Fabrication.ROLLED:
+            flange_source = (
+                "c as drawn in Table 7.3 for a rolled channel "
+                "(from the fillet toe to the free edge)"
+            )
+            flange_clause = "8.2.2(5) and Table 7.3 (c as drawn for a rolled channel)"
+        else:
+            flange_source = (
+                "by analogy with the welded I-section flange of Table 7.3 (from the weld toe to "
+                "the free edge); Table 7.3 draws a rolled channel only"
+            )
+            flange_clause = "8.2.2(5) and Table 7.3 (the welded I-section flange, by analogy)"
         web = _c_step(
             "c_w",
             f"flat width of the web, an internal plate: {web_source}",
@@ -263,7 +275,7 @@ class Channel:
                 k=k,
                 v=c_f,
             ),
-            code("8.2.2(5) and Table 7.3 (c as drawn for a rolled channel)"),
+            code(flange_clause),
         )
         return (
             TemplatePlate(PlateRole.WEB, PlateType.INTERNAL, c_w, tw, web_source, web),
@@ -327,7 +339,8 @@ class TSection:
         toe = "fillet" if self.fabrication is Fabrication.ROLLED else "weld"
         flange_source = (
             f"by analogy with the I-section flange sketch of Table 7.3 (from the {toe} toe to "
-            "the free edge); the PDF draws no T-section"
+            "the free edge; the flange meets the stem as an I-section flange meets its web); "
+            "the PDF draws no T-section"
         )
         stem_source = "typed: no table draws the stem of a T-section"
         flange = _c_step(

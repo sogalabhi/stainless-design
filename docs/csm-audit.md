@@ -85,7 +85,7 @@ Other points checked, no gap:
   has no curve for them. Not covered by Annex B, correctly refused.
 - B.2 cites "8.3.3.1(3)" and the printed clause is 8.3.3(3); recorded in plan.md section 8, item 7a.
 - Tension, compression, bending for channel, T-section and angle are built (B.6.1, B.6.2 with the typed plate widths; Table B.2 rows).
-  The flat widths of the channel web and the T-section flange are by analogy with the I-section (plan.md section 8, item 11).
+  The flat widths of the channel web and the T-section flange are by analogy with the I-section (plan.md section 8, item 11); reviewed 2026-11-30, see docs/csm-review-items.md.
 - Partial or conservative choices recorded in plan.md section 8 and 9: λ_p,cs for B.6.4 is read on the section in compression
   (item "B.6.4.1 readings"); n_csm ≥ 1 reported as "not satisfied" with the reason; B.25 strict "<" implemented as a cap
   (same result); a ≤ 0,5 caps; Ω typed (15 in the NOTE, not pre-filled); k_σ typed; the most-slender-plate σ_cr,cs route is

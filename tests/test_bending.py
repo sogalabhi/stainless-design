@@ -126,6 +126,21 @@ def bend(
     return CSMBending(data).calculate()
 
 
+def test_m_el_and_m_pl_name_b19_b20_and_formula_8_8() -> None:
+    """M_el = W_el f_y / γM0 is B.19 at ε_csm/ε_y = 1 and the 8.2.4(1) Formula (8.8) value for
+    Class 3 (M_Rk = W_el f_y); M_pl = W_pl f_y / γM0 is the factor of B.20 and Formula (8.8) for
+    Class 1 or 2 (M_Rk = W_pl f_y). Hand values are in the worked example above."""
+    trace = bend(2.0).trace
+    el, pl = trace.get("M_el"), trace.get("M_pl")
+    assert el.value == pytest.approx(M_EL) and pl.value == pytest.approx(M_PL)
+    assert "Formula (B.19)" in source_of(el).citation and "(8.8)" in source_of(el).citation
+    assert "Class 3" in source_of(el).citation
+    assert "Formula (B.20)" in source_of(pl).citation and "(8.8)" in source_of(pl).citation
+    assert "Class 1 or 2" in source_of(pl).citation
+    # B.19 at ε_csm/ε_y = 1 really is M_el (the first of the two readings), 8.8 Class 3 the second
+    assert bend(1.0).resistance == pytest.approx(M_EL)
+
+
 def test_worked_example_material_values() -> None:
     m = worked_model()
     assert m.yield_strain == pytest.approx(0.00115)

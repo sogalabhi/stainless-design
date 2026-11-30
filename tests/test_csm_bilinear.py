@@ -139,6 +139,27 @@ def test_stress_at_strain_limit_c1_and_ratios() -> None:
 
 
 @pytest.mark.parametrize("designation", [c[0] for c in CASES])
+def test_stress_at_c1_eps_u_is_the_b13_line_at_that_strain(designation: str) -> None:
+    """B.4 Figure B.1: one hardening line from (eps_y, f_y) to (C2 eps_u, f_u); B.13 and B.17 are
+    that line written in eps/eps_y. At eps = C1 eps_u:
+    sigma = f_y + E_sh eps_y (C1 eps_u/eps_y - 1).
+    Hand, 1.4307: 210 + 3160.8 x 0.00105 x (55.2 - 1) = 210 + 3.3188 x 54.2 = 389.9 N/mm2.
+    """
+    m = model_for(designation)
+    b13 = m.material.fy + m.strain_hardening_modulus * m.yield_strain * (
+        m.strain_limit_ratio_c1 - 1
+    )
+    assert m.stress_at_strain_limit_c1 == pytest.approx(b13, rel=1e-12)
+    # the line is below f_u at C1 eps_u and reaches f_u only at C2 eps_u
+    assert m.material.fy < m.stress_at_strain_limit_c1 < m.material.fu
+    assert m.stress_at(m.strain_end) == pytest.approx(m.material.fu)
+
+
+def test_hand_value_of_stress_at_c1_eps_u_for_1_4307() -> None:
+    assert model_for("1.4307").stress_at_strain_limit_c1 == pytest.approx(389.9, abs=0.3)
+
+
+@pytest.mark.parametrize("designation", [c[0] for c in CASES])
 def test_hardening_line_has_slope_E_sh(designation: str) -> None:
     m = model_for(designation)
     e1, e2 = m.yield_strain * 3, m.strain_end * 0.9

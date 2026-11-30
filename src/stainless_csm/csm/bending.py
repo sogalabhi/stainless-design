@@ -741,7 +741,10 @@ class CSMBending:
                 g=data.gamma_m0,
                 v=elastic_moment,
             ),
-            code("B.6.3.2(1), Formula (B.19) at ε_csm/ε_y = 1.0"),
+            code(
+                "B.6.3.2(1), Formula (B.19) at ε_csm/ε_y = 1.0; the same value as 8.2.4(1) "
+                "Formula (8.8) for Class 3 (W_el f_y / γ_M0)"
+            ),
         )
         step(
             "M_pl",
@@ -759,7 +762,10 @@ class CSMBending:
                 g=data.gamma_m0,
                 v=plastic_moment,
             ),
-            code("B.6.3.2(1), Formula (B.20), the factor W_pl f_y / γ_M0"),
+            code(
+                "B.6.3.2(1), Formula (B.20), the factor W_pl f_y / γ_M0; the same value as "
+                "8.2.4(1) Formula (8.8) for Class 1 or 2"
+            ),
         )
 
         formula = formula_for(ratio)

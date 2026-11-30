@@ -420,7 +420,7 @@ user knows which k_σ case to look up.
 | Shape | Fabrication | Dimensions | Plates for B.5 and their c | Source |
 |---|---|---|---|---|
 | I-section | rolled (r) or welded (s) | h, b, t_w, t_f, r or s | web: c_w = h − 2t_f − 2r (welded: − 2s), internal; flange outstand: c_f = (b − t_w − 2r) / 2 (welded: − 2s), outstand | Table 7.2 and 7.3 sketches (c between fillet or weld toes) |
-| Channel | rolled (r) or welded (s) | h, b, t_w, t_f, r or s | web: c_w = h − 2t_f − 2r, internal; flange outstand: c_f = b − t_w − r (welded: − s), outstand | flange: Table 7.3 sketch; web: the I-section web sketch, by analogy (section 8, item 11) |
+| Channel | rolled (r) or welded (s) | h, b, t_w, t_f, r or s | web: c_w = h − 2t_f − 2r, internal; flange outstand: c_f = b − t_w − r (welded: − s), outstand | flange: Table 7.3 draws the rolled channel (welded: by analogy); web: the I-section web sketch, by analogy, with n_w = 1 for channels in the Table 7.2 α_c note (section 8, item 11) |
 | T-section | rolled (r) or welded (s) | h, b, t_w, t_f, r or s, and c_stem | flange outstand: c_f = (b − t_w − 2r) / 2, outstand; stem: c_stem typed, outstand | flange: the I-section flange sketch, by analogy; stem: drawn nowhere, so typed (section 8, item 11) |
 | Angle | none | h, b, t (h the longer leg) | one plate: b̄ = h, outstand | 8.2.2(5) printed: "h for equal-leg and unequal-leg angles" |
 | RHS | none | h, b, t | web: c = h − 3t, internal; flange: c = b − 3t, internal | 8.2.2(5) and Table 7.2, printed |
@@ -822,10 +822,8 @@ Status (2026-11-06):
 To do:
 - a source badge on each chart and 3D view itself (today the value tables show the source kind, and the
   hover text names the clause);
-- review the steps flagged as unsure when the sources were assigned: the flat widths of the channel web and
-  the T-section flange ("by analogy", section 8 item 11), σ at C1 ε_u read from the Figure B.1 hardening
-  line, M_el and M_pl (B.19 and B.20, or 8.2.4(1) Formula (8.8)), and the elastic-perfectly plastic ε_y
-  (EN 1993-1-1:2022 Figure 7.9 is not available to check);
+- (closed 2026-11-30, open questions in docs/csm-review-items.md) the steps flagged as unsure when the sources were
+  assigned: the channel and T-section flat widths, σ at C1 ε_u, M_el and M_pl, the elastic-perfectly plastic ε_y;
 - the equilibrium neutral axis of B.6.3.3(3), from the Gere chapter named in section 9;
 - the serviceability deflection of 9.2 (Formulae 9.1 and 9.2, Table 9.1), if displacements are wanted.
 
@@ -1163,7 +1161,7 @@ the gain surface, the 3D stub column and the stocky-against-slender view with re
 8. B.5.2(2) and (3): σ_cr,cs from reference [9] and k_σ from EN 1993-1-5:2024, 6.4.1 are not in the PDF. They stay inputs.
 9. For n_csm ≥ 1, B.21, B.25 and B.27 give a moment capacity of zero or less, and B.28 does the same at n = 1 and above. The moment criterion cannot then be met. Recommended: show "not satisfied" with the reason, never a negative capacity. This is one of the section 9 decisions for you to confirm.
 10. B.6.3.3(1) says "as indicated in B.6.3.1", the same slip as item 5. It means B.6.3.2, which holds B.19, B.20 and Table B.2.
-11. c for the channel web and the T-section flange follows the I-section sketches of Tables 7.2 and 7.3 by analogy (the PDF draws neither); welded channels and T-sections likewise. The T-section stem is drawn nowhere, so its c is a typed input. Confirm against the standard.
+11. c for the channel web and the T-section flange follows the I-section sketches of Tables 7.2 and 7.3 by analogy (the PDF draws neither). Reviewed 2026-11-30 against the page images: Table 7.3 does draw a rolled channel flange (c from the fillet toe, b − t_w − r, as built); Table 7.2 draws no channel web, but its α_c note uses n_w = 1 for channels, the one web of an I-section, so c_w = h − 2t_f − 2r stands; the T-section flange meets the stem as an I flange meets its web, so (b − t_w − 2r)/2 stands. Welded channels and T-sections are by analogy. The T-section stem is drawn nowhere, so its c is a typed input (open: docs/csm-review-items.md).
 12. Angles: 8.2.2(5) gives b̄ = h only (the longer leg), so one plate is checked; Table 7.4 also refers to Table 7.3 for outstands.
 13. B.5 slenderness depends on the stress pattern (k_σ, or σ_cr,cs), so a section has one λ_p,cs and ε_csm in compression and another in bending about each axis. Annex B does not say this in words; it follows from B.8, B.9 and EN 1993-1-5. The tool keeps separate typed k_σ for compression and for bending.
 

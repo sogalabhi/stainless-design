@@ -216,12 +216,14 @@ class CSMDeformationCapacity:
         if plates and stocky:
             raw_tex = r"\frac{0.25}{" + sym + r"^{3.6}} = \frac{0.25}{<l>^{3.6}} = <v>"
             raw_formula, raw_desc = "0.25 / λ^3.6", "B.6, stocky branch (λ ≤ 0.68)"
+            raw_sub = f"0.25 / {lam:.6g}^3.6"
         elif plates:
             raw_tex = (
                 r"\left(1 - \frac{0.222}{" + sym + r"^{1.05}}\right)\frac{1}{" + sym + r"^{1.05}}"
                 r" = \left(1 - \frac{0.222}{<l>^{1.05}}\right)\frac{1}{<l>^{1.05}} = <v>"
             )
             raw_formula = "(1 − 0.222 / λ^1.05) / λ^1.05"
+            raw_sub = f"(1 − 0.222 / {lam:.6g}^1.05) / {lam:.6g}^1.05"
             raw_desc = "B.6, slender branch (0.68 < λ ≤ 1.60)"
         elif stocky:
             raw_tex = (
@@ -231,18 +233,20 @@ class CSMDeformationCapacity:
                 + (r"\frac{4.44 \times 10^{-3}}{<l>^{4.5}} = <v>")
             )
             raw_formula, raw_desc = "4.44e-3 / λ^4.5", "B.7, stocky branch (λ ≤ 0.30)"
+            raw_sub = f"4.44e-3 / {lam:.6g}^4.5"
         else:
             raw_tex = (
                 r"\left(1 - \frac{0.224}{" + sym + r"^{0.342}}\right)\frac{1}{" + sym + r"^{0.342}}"
                 r" = \left(1 - \frac{0.224}{<l>^{0.342}}\right)\frac{1}{<l>^{0.342}} = <v>"
             )
             raw_formula = "(1 − 0.224 / λ^0.342) / λ^0.342"
+            raw_sub = f"(1 − 0.224 / {lam:.6g}^0.342) / {lam:.6g}^0.342"
             raw_desc = "B.7, slender branch (0.30 < λ ≤ 0.60)"
         step(
             "(ε_csm/ε_y) base curve",
             f"base curve value, {raw_desc}",
             raw_formula,
-            f"λ = {lam:.6g}",
+            raw_sub,
             raw,
             r"\frac{\varepsilon_{csm}}{\varepsilon_y} = " + tex(raw_tex, l=lam, v=raw),
             code(base_curve),

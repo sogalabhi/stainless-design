@@ -104,14 +104,13 @@ def _step(
     description: str,
     clause: str,
     formula: str,
+    substituted: str,
     value: float,
     unit: str,
     latex: str,
     source: Source,
 ) -> CalcStep:
-    return CalcStep(
-        symbol, description, clause, formula, f"{value:.6g}", value, unit, latex, source
-    )
+    return CalcStep(symbol, description, clause, formula, substituted, value, unit, latex, source)
 
 
 _STRESS = r"\,\mathrm{N/mm^2}"
@@ -142,6 +141,8 @@ def plates_slenderness(
                 f"elastic critical plate buckling stress of '{plate.label}' (Formula B.9)",
                 "B.5.2",
                 "k_σ π² E t² / (12 (1 − ν²) b²)",
+                f"{plate.k_sigma:g} × π^2 × {e:g} × {plate.thickness:g}^2 / "
+                f"(12 × (1 − {poisson:g}^2) × {plate.width:g}^2)",
                 sigma,
                 units.STRESS,
                 tex(
@@ -165,6 +166,7 @@ def plates_slenderness(
                 f"relative slenderness of '{plate.label}'",
                 "B.5.2",
                 "√(f_y / σ_cr,p)",
+                f"√({fy:g} / {sigma:.6g})",
                 lam,
                 units.DIMENSIONLESS,
                 tex(
@@ -189,6 +191,7 @@ def plates_slenderness(
             f"('{governing.plate.label}')",
             "B.5.2",
             "min σ_cr,p",
+            "min{" + " ; ".join(f"{c.sigma_cr:.6g}" for c in checks) + "}",
             sigma_cs,
             units.STRESS,
             tex(
@@ -205,6 +208,7 @@ def plates_slenderness(
             "relative cross-section slenderness (Formula B.8)",
             "B.5.2",
             "√(f_y / σ_cr,cs)",
+            f"√({fy:g} / {sigma_cs:.6g})",
             lam_cs,
             units.DIMENSIONLESS,
             tex(
@@ -237,6 +241,7 @@ def chs_slenderness(
                 "(Formula B.11)",
                 "B.5.2",
                 "E / √(3 (1 − ν²)) × 2t / d",
+                f"{e:g} / √(3 × (1 − {poisson:g}^2)) × 2 × {thickness:g} / {diameter:g}",
                 sigma,
                 units.STRESS,
                 tex(
@@ -256,6 +261,7 @@ def chs_slenderness(
                 "relative cross-section slenderness (Formula B.10)",
                 "B.5.2",
                 "√(f_y / σ_cr,c)",
+                f"√({fy:g} / {sigma:.6g})",
                 lam,
                 units.DIMENSIONLESS,
                 tex(
@@ -285,6 +291,7 @@ def direct_slenderness(sigma_cr_cs: float, material: Material) -> SlendernessRes
                 "critical stress of the full cross-section, entered by the user",
                 "B.5.2",
                 "given",
+                f"{sigma_cr_cs:.6g}",
                 sigma_cr_cs,
                 units.STRESS,
                 tex(r"\sigma_{cr,cs} = <v>" + _STRESS + r"\quad(\text{entered})", v=sigma_cr_cs),
@@ -295,6 +302,7 @@ def direct_slenderness(sigma_cr_cs: float, material: Material) -> SlendernessRes
                 "relative cross-section slenderness (Formula B.8)",
                 "B.5.2",
                 "√(f_y / σ_cr,cs)",
+                f"√({material.fy:g} / {sigma_cr_cs:.6g})",
                 lam,
                 units.DIMENSIONLESS,
                 tex(

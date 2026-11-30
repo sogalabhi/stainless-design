@@ -1055,11 +1055,11 @@
       "name": "Elastic moment",
       "meaning": "W_el f_y / γ_M0, the moment at first yield; a reference line, equal to Formula B.19 at ε_csm/ε_y = 1.0.",
       "unit": "N mm",
-      "clause": "B.6.3.2",
+      "clause": "B.6.3.2, 8.2.4(1)",
       "topics": [
         "bending"
       ],
-      "detail": "M_el = W_el f_y / γ_M0 is not a result of Annex B but the value both formulas pass through: B.19 reaches it at ε_csm/ε_y = 1.0, where B.20 starts. It is drawn as a line on the moment chart so you can see where the section is held below first yield (a slender section) and where it goes beyond.",
+      "detail": "M_el = W_el f_y / γ_M0 is not a result of Annex B but the value both formulas pass through: B.19 reaches it at ε_csm/ε_y = 1.0, where B.20 starts. Formula (8.8) of 8.2.4(1) gives the same value as the resistance of a Class 3 section. It is drawn as a line on the moment chart so you can see where the section is held below first yield (a slender section) and where it goes beyond.",
       "diagram": "bending"
     },
     {
@@ -1069,11 +1069,11 @@
       "name": "Plastic moment",
       "meaning": "W_pl f_y / γ_M0, the factor in front of the bracket of Formula B.20; a reference line.",
       "unit": "N mm",
-      "clause": "B.6.3.2",
+      "clause": "B.6.3.2, 8.2.4(1)",
       "topics": [
         "bending"
       ],
-      "detail": "M_pl = W_pl f_y / γ_M0 is the factor in front of the bracket of Formula B.20. With no strain hardening the bracket would tend to 1 and the resistance to M_pl; with hardening the CSM resistance of a stocky section can lie above it. It is drawn as a line on the moment chart. It is not a result of Annex B.",
+      "detail": "M_pl = W_pl f_y / γ_M0 is the factor in front of the bracket of Formula B.20. With no strain hardening the bracket would tend to 1 and the resistance to M_pl; with hardening the CSM resistance of a stocky section can lie above it. Formula (8.8) of 8.2.4(1) gives the same value as the resistance of a Class 1 or 2 section. It is drawn as a line on the moment chart. It is not a result of Annex B.",
       "diagram": "bending"
     },
     {

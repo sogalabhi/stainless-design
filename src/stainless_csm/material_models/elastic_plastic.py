@@ -25,7 +25,7 @@ class ElasticPerfectlyPlasticModel(MaterialModel):
                 CalcStep(
                     symbol="ε_y",
                     description="elastic strain at yield",
-                    clause="B.4",
+                    clause="7.4.3.3(1)",
                     formula="f_y / E",
                     substituted=f"{material.fy:g} / {material.elastic_modulus:g}",
                     value=self._yield_strain,

@@ -126,6 +126,23 @@ def test_sources_are_named() -> None:
     assert "analogy" in Channel(200, 75, 8.5, 11.5, ROLLED, r=11.5).plates()[0].source
     assert "analogy" in TSection(100, 100, 6, 8, ROLLED, 80, r=10).plates()[0].source
     assert "typed" in TSection(100, 100, 6, 8, ROLLED, 80, r=10).plates()[1].source
+
+
+def test_channel_flange_is_drawn_for_rolled_and_by_analogy_for_welded() -> None:
+    """Table 7.3 draws a rolled channel (c from the fillet toe to the free edge); no welded channel.
+
+    The channel web is not drawn in Table 7.2; the alpha_c note there gives n_w = 1 for channels.
+    Hand: rolled, h 200, b 75, t_w 8.5, t_f 11.5, r 11.5: c_f = 75 - 8.5 - 11.5 = 55.0, c_w = 154.0.
+    Welded, same with s 5: c_f = 75 - 8.5 - 5 = 61.5, c_w = 200 - 23 - 10 = 167.0.
+    """
+    rolled = Channel(200, 75, 8.5, 11.5, ROLLED, r=11.5).plates()
+    assert "as drawn in Table 7.3 for a rolled channel" in rolled[1].source
+    assert "analogy" not in rolled[1].source
+    assert rolled[1].c == pytest.approx(55.0) and rolled[0].c == pytest.approx(154.0)
+    welded = Channel(200, 75, 8.5, 11.5, WELDED, s=5).plates()
+    assert "analogy" in welded[1].source and "weld toe" in welded[1].source
+    assert welded[1].c == pytest.approx(61.5) and welded[0].c == pytest.approx(167.0)
+    assert "n_w = 1" in rolled[0].source
     assert "h − 3t" in RHS(100, 50, 4).plates()[0].source
     assert "b̄ = h" in Angle(100, 75, 8).plates()[0].source
 

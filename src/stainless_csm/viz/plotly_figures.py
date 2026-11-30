@@ -333,7 +333,10 @@ def stress_strain_figure(
     # the classic curve on the same strains as the B.4 curve, so both show at one strain
     classic_model = ElasticPerfectlyPlasticModel(model.material, eps_end)
     classic_stresses = [classic_model.stress_at(e) for e in strains]
-    classic_source = "EN 1993-1-1:2022, Figure 7.9 (elastic-perfectly plastic)"
+    classic_source = (
+        f"{CODE}, 7.4.3.3(1), which points to EN 1993-1-1:2022, Figure 7.9 "
+        "(elastic-perfectly plastic); ε_y = f_y / E, the same ε_y as B.4(1)"
+    )
     fig.add_trace(
         go.Scatter(
             x=[x(e) for e in strains],
