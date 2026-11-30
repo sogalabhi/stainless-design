@@ -30,6 +30,7 @@ packages = ["src/stainless_csm"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["slow: runs a finite strip analysis, about one second each (deselect with -m \"not slow\")"]
 
 [tool.ruff]
 line-length = 100
