@@ -1,0 +1,1426 @@
+{
+ "header": {
+  "standard": "IS 4923:1997 Hollow steel sections for structural use - Specification (second revision, reaffirmed 2009), Bureau of Indian Standards, with Amendments No. 1 to 6",
+  "source": "Table 1 (square hollow sections, p. 5) and Table 2 (rectangular hollow sections, p. 6) of the standard, plus the four 180 x 180 sizes added to Table 1 by Amendment No. 2 (May 2005). Amendments No. 4 only renames the first column to Designation/Size; no amendment adds rectangular sizes. Public.Resource.org RTI release, text layer OCR checked against the page images.",
+  "note": "Values are nominal, as printed in the standard after correction of OCR errors (see ocr_corrections). Two further printed inconsistencies are kept as printed and listed in errata_suspected. Properties are for the section including corner radii (outer radius 2t, inner radius t, Annex A), weights on 0.785 kg/m per cm2. They are reference data for the mild-steel comparison and are not part of EN 1993-1-4. Rows are in printed order; the Amendment No. 2 rows carry a source field and are printed with less precision (I, Z, S to integer cm4 or cm3).",
+  "designations": "Designation is depth x width x thickness in mm as printed (Table 1 and Table 2 write D x D x t with one decimal; the Amendment No. 2 rows are written 180 x 180 x t). The standard also classes each section as hot formed (HF) or cold formed (CF); that suffix is not part of the tabulated designation.",
+  "tables": {
+   "table_1_square": {
+    "table": "1",
+    "title": "Dimensions and properties of square hollow sections (Table 1 and Amendment No. 2)",
+    "fields": {
+     "D": {
+      "unit": "mm",
+      "desc": "depth or width of section (outside)"
+     },
+     "t": {
+      "unit": "mm",
+      "desc": "thickness"
+     },
+     "w": {
+      "unit": "kg/m",
+      "desc": "weight (mass) per metre, 0.785 x area"
+     },
+     "a": {
+      "unit": "cm2",
+      "desc": "area of section"
+     },
+     "I": {
+      "unit": "cm4",
+      "desc": "moment of inertia (same about both axes)"
+     },
+     "r": {
+      "unit": "cm",
+      "desc": "radius of gyration"
+     },
+     "Z": {
+      "unit": "cm3",
+      "desc": "elastic modulus"
+     },
+     "S": {
+      "unit": "cm3",
+      "desc": "plastic modulus"
+     }
+    }
+   },
+   "table_2_rectangular": {
+    "table": "2",
+    "title": "Dimensions and properties of rectangular hollow sections",
+    "fields": {
+     "D": {
+      "unit": "mm",
+      "desc": "depth of section (outside, y-direction)"
+     },
+     "B": {
+      "unit": "mm",
+      "desc": "width of section (outside, x-direction)"
+     },
+     "t": {
+      "unit": "mm",
+      "desc": "thickness"
+     },
+     "w": {
+      "unit": "kg/m",
+      "desc": "weight (mass) per metre, 0.785 x area"
+     },
+     "a": {
+      "unit": "cm2",
+      "desc": "area of section"
+     },
+     "Ixx": {
+      "unit": "cm4",
+      "desc": "moment of inertia about x-x (major axis)"
+     },
+     "Iyy": {
+      "unit": "cm4",
+      "desc": "moment of inertia about y-y (minor axis)"
+     },
+     "rxx": {
+      "unit": "cm",
+      "desc": "radius of gyration about x-x"
+     },
+     "ryy": {
+      "unit": "cm",
+      "desc": "radius of gyration about y-y"
+     },
+     "Zxx": {
+      "unit": "cm3",
+      "desc": "elastic modulus about x-x"
+     },
+     "Zyy": {
+      "unit": "cm3",
+      "desc": "elastic modulus about y-y"
+     },
+     "Sxx": {
+      "unit": "cm3",
+      "desc": "plastic modulus about x-x"
+     },
+     "Syy": {
+      "unit": "cm3",
+      "desc": "plastic modulus about y-y"
+     }
+    }
+   }
+  },
+  "ocr_corrections": [
+   {
+    "table": "table_1_square",
+    "designation": "35.0 x 35.0 x 4.0",
+    "field": "w",
+    "text_read": "3.51",
+    "value_used": 3.57,
+    "verified": "scan; 0.785 x 4.55 = 3.57"
+   },
+   {
+    "table": "table_1_square",
+    "designation": "38.0 x 38.0 x 2.6",
+    "field": "S",
+    "text_read": "4.51",
+    "value_used": 4.57,
+    "verified": "scan; neighbours and Annex A model give 4.58"
+   },
+   {
+    "table": "table_1_square",
+    "designation": "38.0 x 38.0 x 2.9",
+    "field": "I",
+    "text_read": "1.68",
+    "value_used": 7.68,
+    "verified": "I = Z x D/2 = 4.04 x 19 = 76.8/10; r = sqrt(7.68/3.86) = 1.41 as printed; Annex A model 7.68"
+   },
+   {
+    "table": "table_1_square",
+    "designation": "40.0 x 40.0 x 3.2",
+    "field": "I",
+    "text_read": "9.12",
+    "value_used": 9.72,
+    "verified": "scan; r = sqrt(9.72/4.45) = 1.48 as printed, Z x D/2 = 9.72"
+   },
+   {
+    "table": "table_1_square",
+    "designation": "45.0 x 45.0 x 2.9",
+    "field": "S",
+    "text_read": "1.25",
+    "value_used": 7.25,
+    "verified": "S/Z shape factor 1.21; Annex A model 7.25"
+   },
+   {
+    "table": "table_1_square",
+    "designation": "49.5 x 49.5 x 2.9",
+    "field": "designation",
+    "text_read": "49.5 x 49.5 x 2-9",
+    "value_used": "49.5 x 49.5 x 2.9",
+    "verified": "scan; thickness column reads 2.9"
+   },
+   {
+    "table": "table_1_square",
+    "designation": "49.5 x 49.5 x 4.5",
+    "field": "Z",
+    "text_read": "9.%",
+    "value_used": 9.96,
+    "verified": "scan; I/(D/2) = 24.64/2.475 = 9.96"
+   },
+   {
+    "table": "table_1_square",
+    "designation": "63.5 x 63.5 x 3.2",
+    "field": "a",
+    "text_read": "1.45",
+    "value_used": 7.45,
+    "verified": "scan; w/0.785 = 7.45; Annex A model 7.46"
+   },
+   {
+    "table": "table_1_square",
+    "designation": "72.0 x 72.0 x 4.0",
+    "field": "designation",
+    "text_read": "12.0 x 12.0 x 4.0",
+    "value_used": "72.0 x 72.0 x 4.0",
+    "verified": "depth column reads 72.0; A = 10.47 and I = 79.03 match D = 72 in the Annex A model"
+   },
+   {
+    "table": "table_1_square",
+    "designation": "72.0 x 72.0 x 4.8",
+    "field": "designation",
+    "text_read": "12.0 x 72.0 x 4.8",
+    "value_used": "72.0 x 72.0 x 4.8",
+    "verified": "depth column reads 72.0; square section, A and I match D = 72"
+   },
+   {
+    "table": "table_1_square",
+    "designation": "75.0 x 75.0 x 3.2",
+    "field": "S",
+    "text_read": "23.19",
+    "value_used": 23.79,
+    "verified": "scan (page image 300 dpi); Annex A model 23.82"
+   },
+   {
+    "table": "table_1_square",
+    "designation": "113.5 x 113.5 x 5.4",
+    "field": "a",
+    "text_read": "2260",
+    "value_used": 22.6,
+    "verified": "scan; w/0.785 = 22.60"
+   },
+   {
+    "table": "table_1_square",
+    "designation": "113.5 x 113.5 x 5.4",
+    "field": "Z",
+    "text_read": "'76.23",
+    "value_used": 76.23,
+    "verified": "scan; I/(D/2) = 76.23"
+   },
+   {
+    "table": "table_1_square",
+    "designation": "132.0 x 132.0 x 4.8",
+    "field": "Z",
+    "text_read": "%.12",
+    "value_used": 96.12,
+    "verified": "scan; I/(D/2) = 96.12"
+   },
+   {
+    "table": "table_1_square",
+    "designation": "132.0 x 132.0 x 5.4",
+    "field": "w",
+    "text_read": "2B.88",
+    "value_used": 20.88,
+    "verified": "scan; 0.785 x 26.59 = 20.87"
+   },
+   {
+    "table": "table_1_square",
+    "designation": "150.0 x 150.0 x 5.0",
+    "field": "I",
+    "text_read": "9S2.12",
+    "value_used": 982.12,
+    "verified": "scan; Z x D/2 = 130.95 x 7.5 = 982.1; r = sqrt(982.12/28.36) = 5.89"
+   },
+   {
+    "table": "table_1_square",
+    "designation": "180 x 180 x 5",
+    "field": "w",
+    "text_read": "27'.2",
+    "value_used": 27.2,
+    "verified": "scan of Amendment No. 2 (page 7); 0.785 x 34.6 = 27.16"
+   },
+   {
+    "table": "table_1_square",
+    "designation": "180 x 180 x 6",
+    "field": "designation",
+    "text_read": "180X180X<",
+    "value_used": "180 x 180 x 6",
+    "verified": "scan; thickness column reads 6"
+   },
+   {
+    "table": "table_1_square",
+    "designation": "180 x 180 x 8",
+    "field": "designation",
+    "text_read": "180x li30x[",
+    "value_used": "180 x 180 x 8",
+    "verified": "scan; thickness column reads 8, depth 180"
+   },
+   {
+    "table": "table_2_rectangular",
+    "designation": "96.0 x 48.0 x 4.0",
+    "field": "designation",
+    "text_read": "96.0 x 45.0 x 4.0",
+    "value_used": "96.0 x 48.0 x 4.0",
+    "verified": "depth, width and thickness columns of the same row (scan); width column reads 48.0, Annex A model with B = 48 reproduces A, I, Z, S"
+   },
+   {
+    "table": "table_2_rectangular",
+    "designation": "96.0 x 48.0 x 4.0",
+    "field": "D",
+    "text_read": "%.O",
+    "value_used": 96.0,
+    "verified": "scan; designation 96.0 x 48.0, other 96 mm rows"
+   },
+   {
+    "table": "table_2_rectangular",
+    "designation": "96.0 x 48.0 x 4.8",
+    "field": "D",
+    "text_read": "%.O",
+    "value_used": 96.0,
+    "verified": "scan; designation 96.0 x 48.0, other 96 mm rows"
+   }
+  ],
+  "printed_corrections": [
+   {
+    "table": "table_1_square",
+    "designation": "125.0 x 125.0 x 6.0",
+    "field": "D",
+    "printed": 125.5,
+    "value_used": 125.0,
+    "reason": "depth column prints 125.5 (checked on the 300 dpi scan); designation, A, I, Z and S all correspond to D = 125.0"
+   }
+  ],
+  "errata_suspected": [
+   {
+    "table": "table_1_square",
+    "row": "75.0 x 75.0 x 3.2",
+    "check": "Z:Z",
+    "reason": "Z printed 20.41 (scan checked); I/(D/2) = 75.53/3.75 = 20.14, other rows agree to 0.1 %"
+   },
+   {
+    "table": "table_1_square",
+    "row": "180 x 180 x 6",
+    "check": "model:S",
+    "reason": "S printed 280 (scan checked); Z = 226 and neighbours (4: 184, 5: 226, 8: 346) imply about 264"
+   },
+   {
+    "table": "table_2_rectangular",
+    "row": "96.0 x 48.0 x 4.0",
+    "check": "r:rxx",
+    "reason": "rxx printed 3.55 (scan checked); sqrt(117.54/10.47) = 3.35, and the 4.8 row prints 3.30"
+   },
+   {
+    "table": "table_2_rectangular",
+    "row": "122.0 x 61.0 x 3.6",
+    "check": "r:ryy",
+    "reason": "ryy printed 2.35 (scan checked); sqrt(78.83/12.32) = 2.53, between 2.49 and the 4.5 row"
+   }
+  ]
+ },
+ "table_1_square": [
+  {
+   "designation": "25.0 x 25.0 x 2.6",
+   "D": 25.0,
+   "t": 2.6,
+   "w": 1.69,
+   "a": 2.16,
+   "I": 1.72,
+   "r": 0.89,
+   "Z": 1.38,
+   "S": 1.76
+  },
+  {
+   "designation": "25.0 x 25.0 x 3.2",
+   "D": 25.0,
+   "t": 3.2,
+   "w": 1.98,
+   "a": 2.53,
+   "I": 1.89,
+   "r": 0.86,
+   "Z": 1.51,
+   "S": 1.98
+  },
+  {
+   "designation": "30.0 x 30.0 x 2.6",
+   "D": 30.0,
+   "t": 2.6,
+   "w": 2.1,
+   "a": 2.68,
+   "I": 3.23,
+   "r": 1.1,
+   "Z": 2.15,
+   "S": 2.68
+  },
+  {
+   "designation": "30.0 x 30.0 x 3.2",
+   "D": 30.0,
+   "t": 3.2,
+   "w": 2.49,
+   "a": 3.17,
+   "I": 3.62,
+   "r": 1.07,
+   "Z": 2.41,
+   "S": 3.08
+  },
+  {
+   "designation": "30.0 x 30.0 x 4.0",
+   "D": 30.0,
+   "t": 4.0,
+   "w": 2.94,
+   "a": 3.75,
+   "I": 3.97,
+   "r": 1.03,
+   "Z": 2.64,
+   "S": 3.5
+  },
+  {
+   "designation": "32.0 x 32.0 x 2.6",
+   "D": 32.0,
+   "t": 2.6,
+   "w": 2.26,
+   "a": 2.88,
+   "I": 4.02,
+   "r": 1.18,
+   "Z": 2.51,
+   "S": 3.11
+  },
+  {
+   "designation": "32.0 x 32.0 x 3.2",
+   "D": 32.0,
+   "t": 3.2,
+   "w": 2.69,
+   "a": 3.42,
+   "I": 4.54,
+   "r": 1.15,
+   "Z": 2.84,
+   "S": 3.59
+  },
+  {
+   "designation": "32.0 x 32.0 x 4.0",
+   "D": 32.0,
+   "t": 4.0,
+   "w": 3.19,
+   "a": 4.07,
+   "I": 5.02,
+   "r": 1.11,
+   "Z": 3.14,
+   "S": 4.11
+  },
+  {
+   "designation": "35.0 x 35.0 x 2.6",
+   "D": 35.0,
+   "t": 2.6,
+   "w": 2.51,
+   "a": 3.2,
+   "I": 5.43,
+   "r": 1.3,
+   "Z": 3.1,
+   "S": 3.81
+  },
+  {
+   "designation": "35.0 x 35.0 x 3.2",
+   "D": 35.0,
+   "t": 3.2,
+   "w": 2.99,
+   "a": 3.81,
+   "I": 6.18,
+   "r": 1.27,
+   "Z": 3.53,
+   "S": 4.42
+  },
+  {
+   "designation": "35.0 x 35.0 x 4.0",
+   "D": 35.0,
+   "t": 4.0,
+   "w": 3.57,
+   "a": 4.55,
+   "I": 6.93,
+   "r": 1.23,
+   "Z": 3.96,
+   "S": 5.11
+  },
+  {
+   "designation": "38.0 x 38.0 x 2.6",
+   "D": 38.0,
+   "t": 2.6,
+   "w": 2.75,
+   "a": 3.51,
+   "I": 7.14,
+   "r": 1.43,
+   "Z": 3.76,
+   "S": 4.57
+  },
+  {
+   "designation": "38.0 x 38.0 x 2.9",
+   "D": 38.0,
+   "t": 2.9,
+   "w": 3.03,
+   "a": 3.86,
+   "I": 7.68,
+   "r": 1.41,
+   "Z": 4.04,
+   "S": 4.97
+  },
+  {
+   "designation": "38.0 x 38.0 x 3.2",
+   "D": 38.0,
+   "t": 3.2,
+   "w": 3.29,
+   "a": 4.19,
+   "I": 8.18,
+   "r": 1.4,
+   "Z": 4.3,
+   "S": 5.34
+  },
+  {
+   "designation": "38.0 x 38.0 x 3.6",
+   "D": 38.0,
+   "t": 3.6,
+   "w": 3.63,
+   "a": 4.62,
+   "I": 8.76,
+   "r": 1.38,
+   "Z": 4.61,
+   "S": 5.8
+  },
+  {
+   "designation": "38.0 x 38.0 x 4.0",
+   "D": 38.0,
+   "t": 4.0,
+   "w": 3.95,
+   "a": 5.03,
+   "I": 9.26,
+   "r": 1.36,
+   "Z": 4.87,
+   "S": 6.22
+  },
+  {
+   "designation": "40.0 x 40.0 x 2.6",
+   "D": 40.0,
+   "t": 2.6,
+   "w": 2.92,
+   "a": 3.72,
+   "I": 8.45,
+   "r": 1.51,
+   "Z": 4.22,
+   "S": 5.12
+  },
+  {
+   "designation": "40.0 x 40.0 x 3.2",
+   "D": 40.0,
+   "t": 3.2,
+   "w": 3.49,
+   "a": 4.45,
+   "I": 9.72,
+   "r": 1.48,
+   "Z": 4.86,
+   "S": 6.01
+  },
+  {
+   "designation": "40.0 x 40.0 x 3.6",
+   "D": 40.0,
+   "t": 3.6,
+   "w": 3.85,
+   "a": 4.91,
+   "I": 10.45,
+   "r": 1.46,
+   "Z": 5.22,
+   "S": 6.53
+  },
+  {
+   "designation": "40.0 x 40.0 x 4.0",
+   "D": 40.0,
+   "t": 4.0,
+   "w": 4.2,
+   "a": 5.35,
+   "I": 11.07,
+   "r": 1.44,
+   "Z": 5.54,
+   "S": 7.01
+  },
+  {
+   "designation": "45.0 x 45.0 x 2.6",
+   "D": 45.0,
+   "t": 2.6,
+   "w": 3.32,
+   "a": 4.24,
+   "I": 12.47,
+   "r": 1.71,
+   "Z": 5.52,
+   "S": 6.64
+  },
+  {
+   "designation": "45.0 x 45.0 x 2.9",
+   "D": 45.0,
+   "t": 2.9,
+   "w": 3.66,
+   "a": 4.67,
+   "I": 13.45,
+   "r": 1.7,
+   "Z": 5.98,
+   "S": 7.25
+  },
+  {
+   "designation": "45.0 x 45.0 x 3.2",
+   "D": 45.0,
+   "t": 3.2,
+   "w": 3.99,
+   "a": 5.09,
+   "I": 14.41,
+   "r": 1.68,
+   "Z": 6.4,
+   "S": 7.83
+  },
+  {
+   "designation": "45.0 x 45.0 x 3.6",
+   "D": 45.0,
+   "t": 3.6,
+   "w": 4.42,
+   "a": 5.63,
+   "I": 15.57,
+   "r": 1.66,
+   "Z": 6.92,
+   "S": 8.55
+  },
+  {
+   "designation": "45.0 x 45.0 x 4.5",
+   "D": 45.0,
+   "t": 4.5,
+   "w": 5.31,
+   "a": 6.77,
+   "I": 17.74,
+   "r": 1.62,
+   "Z": 7.88,
+   "S": 9.99
+  },
+  {
+   "designation": "49.5 x 49.5 x 2.9",
+   "D": 49.5,
+   "t": 2.9,
+   "w": 4.07,
+   "a": 5.19,
+   "I": 18.37,
+   "r": 1.88,
+   "Z": 7.42,
+   "S": 8.93
+  },
+  {
+   "designation": "49.5 x 49.5 x 3.6",
+   "D": 49.5,
+   "t": 3.6,
+   "w": 4.93,
+   "a": 6.28,
+   "I": 21.42,
+   "r": 1.85,
+   "Z": 8.66,
+   "S": 10.6
+  },
+  {
+   "designation": "49.5 x 49.5 x 4.5",
+   "D": 49.5,
+   "t": 4.5,
+   "w": 5.95,
+   "a": 7.58,
+   "I": 24.64,
+   "r": 1.8,
+   "Z": 9.96,
+   "S": 12.47
+  },
+  {
+   "designation": "63.5 x 63.5 x 3.2",
+   "D": 63.5,
+   "t": 3.2,
+   "w": 5.85,
+   "a": 7.45,
+   "I": 44.35,
+   "r": 2.44,
+   "Z": 13.97,
+   "S": 16.65
+  },
+  {
+   "designation": "63.5 x 63.5 x 3.6",
+   "D": 63.5,
+   "t": 3.6,
+   "w": 6.51,
+   "a": 8.29,
+   "I": 48.55,
+   "r": 2.42,
+   "Z": 15.29,
+   "S": 18.36
+  },
+  {
+   "designation": "63.5 x 63.5 x 4.5",
+   "D": 63.5,
+   "t": 4.5,
+   "w": 7.93,
+   "a": 10.1,
+   "I": 57.0,
+   "r": 2.38,
+   "Z": 17.95,
+   "S": 21.93
+  },
+  {
+   "designation": "72.0 x 72.0 x 3.2",
+   "D": 72.0,
+   "t": 3.2,
+   "w": 6.71,
+   "a": 8.54,
+   "I": 66.32,
+   "r": 2.79,
+   "Z": 18.42,
+   "S": 21.8
+  },
+  {
+   "designation": "72.0 x 72.0 x 4.0",
+   "D": 72.0,
+   "t": 4.0,
+   "w": 8.22,
+   "a": 10.47,
+   "I": 79.03,
+   "r": 2.75,
+   "Z": 21.95,
+   "S": 26.32
+  },
+  {
+   "designation": "72.0 x 72.0 x 4.8",
+   "D": 72.0,
+   "t": 4.8,
+   "w": 9.66,
+   "a": 12.31,
+   "I": 90.31,
+   "r": 2.71,
+   "Z": 25.09,
+   "S": 30.49
+  },
+  {
+   "designation": "75.0 x 75.0 x 3.2",
+   "D": 75.0,
+   "t": 3.2,
+   "w": 7.01,
+   "a": 8.93,
+   "I": 75.53,
+   "r": 2.91,
+   "Z": 20.41,
+   "S": 23.79
+  },
+  {
+   "designation": "75.0 x 75.0 x 4.0",
+   "D": 75.0,
+   "t": 4.0,
+   "w": 8.59,
+   "a": 10.95,
+   "I": 90.19,
+   "r": 2.87,
+   "Z": 24.05,
+   "S": 28.76
+  },
+  {
+   "designation": "75.0 x 75.0 x 4.9",
+   "D": 75.0,
+   "t": 4.9,
+   "w": 10.3,
+   "a": 13.12,
+   "I": 104.82,
+   "r": 2.83,
+   "Z": 27.95,
+   "S": 33.92
+  },
+  {
+   "designation": "88.9 x 88.9 x 3.6",
+   "D": 88.9,
+   "t": 3.6,
+   "w": 9.38,
+   "a": 11.95,
+   "I": 142.83,
+   "r": 3.46,
+   "Z": 32.13,
+   "S": 37.85
+  },
+  {
+   "designation": "88.9 x 88.9 x 4.5",
+   "D": 88.9,
+   "t": 4.5,
+   "w": 11.52,
+   "a": 14.67,
+   "I": 170.97,
+   "r": 3.41,
+   "Z": 38.46,
+   "S": 45.85
+  },
+  {
+   "designation": "88.9 x 88.9 x 4.9",
+   "D": 88.9,
+   "t": 4.9,
+   "w": 12.44,
+   "a": 15.85,
+   "I": 182.57,
+   "r": 3.39,
+   "Z": 41.07,
+   "S": 49.23
+  },
+  {
+   "designation": "91.5 x 91.5 x 3.6",
+   "D": 91.5,
+   "t": 3.6,
+   "w": 9.67,
+   "a": 12.32,
+   "I": 156.49,
+   "r": 3.56,
+   "Z": 34.21,
+   "S": 40.24
+  },
+  {
+   "designation": "91.5 x 91.5 x 4.5",
+   "D": 91.5,
+   "t": 4.5,
+   "w": 11.88,
+   "a": 15.14,
+   "I": 187.57,
+   "r": 3.52,
+   "Z": 41.0,
+   "S": 48.79
+  },
+  {
+   "designation": "91.5 x 91.5 x 5.4",
+   "D": 91.5,
+   "t": 5.4,
+   "w": 14.01,
+   "a": 17.85,
+   "I": 215.68,
+   "r": 3.48,
+   "Z": 47.14,
+   "S": 56.77
+  },
+  {
+   "designation": "100.0 x 100.0 x 4.0",
+   "D": 100.0,
+   "t": 4.0,
+   "w": 11.73,
+   "a": 14.95,
+   "I": 226.35,
+   "r": 3.89,
+   "Z": 45.27,
+   "S": 53.3
+  },
+  {
+   "designation": "100.0 x 100.0 x 5.0",
+   "D": 100.0,
+   "t": 5.0,
+   "w": 14.41,
+   "a": 18.36,
+   "I": 271.1,
+   "r": 3.84,
+   "Z": 54.22,
+   "S": 64.59
+  },
+  {
+   "designation": "100.0 x 100.0 x 6.0",
+   "D": 100.0,
+   "t": 6.0,
+   "w": 16.98,
+   "a": 21.63,
+   "I": 311.47,
+   "r": 3.79,
+   "Z": 62.29,
+   "S": 75.1
+  },
+  {
+   "designation": "113.5 x 113.5 x 4.5",
+   "D": 113.5,
+   "t": 4.5,
+   "w": 14.99,
+   "a": 19.1,
+   "I": 372.88,
+   "r": 4.42,
+   "Z": 65.71,
+   "S": 77.33
+  },
+  {
+   "designation": "113.5 x 113.5 x 4.8",
+   "D": 113.5,
+   "t": 4.8,
+   "w": 15.92,
+   "a": 20.28,
+   "I": 393.31,
+   "r": 4.4,
+   "Z": 69.3,
+   "S": 81.81
+  },
+  {
+   "designation": "113.5 x 113.5 x 5.4",
+   "D": 113.5,
+   "t": 5.4,
+   "w": 17.74,
+   "a": 22.6,
+   "I": 432.58,
+   "r": 4.38,
+   "Z": 76.23,
+   "S": 90.55
+  },
+  {
+   "designation": "113.5 x 113.5 x 6.0",
+   "D": 113.5,
+   "t": 6.0,
+   "w": 19.53,
+   "a": 24.87,
+   "I": 469.81,
+   "r": 4.35,
+   "Z": 82.79,
+   "S": 98.96
+  },
+  {
+   "designation": "125.0 x 125.0 x 4.5",
+   "D": 125.0,
+   "t": 4.5,
+   "w": 16.62,
+   "a": 21.17,
+   "I": 505.83,
+   "r": 4.89,
+   "Z": 80.93,
+   "S": 94.84
+  },
+  {
+   "designation": "125.0 x 125.0 x 5.0",
+   "D": 125.0,
+   "t": 5.0,
+   "w": 18.33,
+   "a": 23.36,
+   "I": 552.62,
+   "r": 4.86,
+   "Z": 88.42,
+   "S": 104.1
+  },
+  {
+   "designation": "125.0 x 125.0 x 6.0",
+   "D": 125.0,
+   "t": 6.0,
+   "w": 21.69,
+   "a": 27.63,
+   "I": 640.89,
+   "r": 4.82,
+   "Z": 102.54,
+   "S": 121.87
+  },
+  {
+   "designation": "132.0 x 132.0 x 4.8",
+   "D": 132.0,
+   "t": 4.8,
+   "w": 18.71,
+   "a": 23.83,
+   "I": 634.39,
+   "r": 5.16,
+   "Z": 96.12,
+   "S": 112.69
+  },
+  {
+   "designation": "132.0 x 132.0 x 5.4",
+   "D": 132.0,
+   "t": 5.4,
+   "w": 20.88,
+   "a": 26.59,
+   "I": 700.11,
+   "r": 5.13,
+   "Z": 106.08,
+   "S": 125.02
+  },
+  {
+   "designation": "132.0 x 132.0 x 6.0",
+   "D": 132.0,
+   "t": 6.0,
+   "w": 23.01,
+   "a": 29.31,
+   "I": 762.98,
+   "r": 5.1,
+   "Z": 115.6,
+   "S": 136.98
+  },
+  {
+   "designation": "150.0 x 150.0 x 5.0",
+   "D": 150.0,
+   "t": 5.0,
+   "w": 22.26,
+   "a": 28.36,
+   "I": 982.12,
+   "r": 5.89,
+   "Z": 130.95,
+   "S": 152.98
+  },
+  {
+   "designation": "150.0 x 150.0 x 6.0",
+   "D": 150.0,
+   "t": 6.0,
+   "w": 26.4,
+   "a": 33.63,
+   "I": 1145.91,
+   "r": 5.84,
+   "Z": 152.79,
+   "S": 179.88
+  },
+  {
+   "designation": "180 x 180 x 4",
+   "D": 180.0,
+   "t": 4.0,
+   "w": 21.9,
+   "a": 27.9,
+   "I": 1434.0,
+   "r": 7.17,
+   "Z": 159.0,
+   "S": 184.0,
+   "source": "Amendment No. 2 (May 2005)"
+  },
+  {
+   "designation": "180 x 180 x 5",
+   "D": 180.0,
+   "t": 5.0,
+   "w": 27.2,
+   "a": 34.6,
+   "I": 1755.0,
+   "r": 7.12,
+   "Z": 195.0,
+   "S": 226.0,
+   "source": "Amendment No. 2 (May 2005)"
+  },
+  {
+   "designation": "180 x 180 x 6",
+   "D": 180.0,
+   "t": 6.0,
+   "w": 32.05,
+   "a": 40.83,
+   "I": 2036.0,
+   "r": 7.06,
+   "Z": 226.0,
+   "S": 280.0,
+   "source": "Amendment No. 2 (May 2005)"
+  },
+  {
+   "designation": "180 x 180 x 8",
+   "D": 180.0,
+   "t": 8.0,
+   "w": 42.5,
+   "a": 54.1,
+   "I": 2633.0,
+   "r": 6.98,
+   "Z": 293.0,
+   "S": 346.0,
+   "source": "Amendment No. 2 (May 2005)"
+  }
+ ],
+ "table_2_rectangular": [
+  {
+   "designation": "50.0 x 25.0 x 2.9",
+   "D": 50.0,
+   "B": 25.0,
+   "t": 2.9,
+   "w": 2.98,
+   "a": 3.8,
+   "Ixx": 10.93,
+   "Iyy": 3.6,
+   "rxx": 1.7,
+   "ryy": 0.97,
+   "Zxx": 4.37,
+   "Zyy": 2.88,
+   "Sxx": 5.72,
+   "Syy": 3.48
+  },
+  {
+   "designation": "50.0 x 25.0 x 3.2",
+   "D": 50.0,
+   "B": 25.0,
+   "t": 3.2,
+   "w": 3.24,
+   "a": 4.13,
+   "Ixx": 11.63,
+   "Iyy": 3.8,
+   "rxx": 1.68,
+   "ryy": 0.96,
+   "Zxx": 4.65,
+   "Zyy": 3.04,
+   "Sxx": 6.14,
+   "Syy": 3.73
+  },
+  {
+   "designation": "60.0 x 40.0 x 2.9",
+   "D": 60.0,
+   "B": 40.0,
+   "t": 2.9,
+   "w": 4.12,
+   "a": 5.25,
+   "Ixx": 24.74,
+   "Iyy": 13.11,
+   "rxx": 2.17,
+   "ryy": 1.58,
+   "Zxx": 8.25,
+   "Zyy": 6.56,
+   "Sxx": 10.25,
+   "Syy": 7.73
+  },
+  {
+   "designation": "66.0 x 33.0 x 2.9",
+   "D": 66.0,
+   "B": 33.0,
+   "t": 2.9,
+   "w": 4.07,
+   "a": 5.19,
+   "Ixx": 27.33,
+   "Iyy": 9.12,
+   "rxx": 2.29,
+   "ryy": 1.33,
+   "Zxx": 8.28,
+   "Zyy": 5.53,
+   "Sxx": 10.59,
+   "Syy": 6.49
+  },
+  {
+   "designation": "66.0 x 33.0 x 3.6",
+   "D": 66.0,
+   "B": 33.0,
+   "t": 3.6,
+   "w": 4.93,
+   "a": 6.28,
+   "Ixx": 31.87,
+   "Iyy": 10.52,
+   "rxx": 2.25,
+   "ryy": 1.29,
+   "Zxx": 9.66,
+   "Zyy": 6.37,
+   "Sxx": 12.56,
+   "Syy": 7.66
+  },
+  {
+   "designation": "66.0 x 33.0 x 4.5",
+   "D": 66.0,
+   "B": 33.0,
+   "t": 4.5,
+   "w": 5.95,
+   "a": 7.58,
+   "Ixx": 36.64,
+   "Iyy": 11.93,
+   "rxx": 2.2,
+   "ryy": 1.25,
+   "Zxx": 11.1,
+   "Zyy": 7.23,
+   "Sxx": 14.77,
+   "Syy": 8.94
+  },
+  {
+   "designation": "70.0 x 30.0 x 2.9",
+   "D": 70.0,
+   "B": 30.0,
+   "t": 2.9,
+   "w": 4.12,
+   "a": 5.25,
+   "Ixx": 29.82,
+   "Iyy": 7.72,
+   "rxx": 2.38,
+   "ryy": 1.21,
+   "Zxx": 8.52,
+   "Zyy": 5.14,
+   "Sxx": 11.07,
+   "Syy": 6.04
+  },
+  {
+   "designation": "70.0 x 30.0 x 3.2",
+   "D": 70.0,
+   "B": 30.0,
+   "t": 3.2,
+   "w": 4.5,
+   "a": 5.73,
+   "Ixx": 32.04,
+   "Iyy": 8.24,
+   "rxx": 2.37,
+   "ryy": 1.2,
+   "Zxx": 9.15,
+   "Zyy": 5.49,
+   "Sxx": 11.98,
+   "Syy": 6.51
+  },
+  {
+   "designation": "70.0 x 30.0 x 4.0",
+   "D": 70.0,
+   "B": 30.0,
+   "t": 4.0,
+   "w": 5.45,
+   "a": 6.95,
+   "Ixx": 37.23,
+   "Iyy": 9.42,
+   "rxx": 2.31,
+   "ryy": 1.16,
+   "Zxx": 10.64,
+   "Zyy": 6.28,
+   "Sxx": 14.2,
+   "Syy": 7.66
+  },
+  {
+   "designation": "80.0 x 40.0 x 2.9",
+   "D": 80.0,
+   "B": 40.0,
+   "t": 2.9,
+   "w": 5.03,
+   "a": 6.41,
+   "Ixx": 50.87,
+   "Iyy": 17.11,
+   "rxx": 2.82,
+   "ryy": 1.63,
+   "Zxx": 12.72,
+   "Zyy": 8.56,
+   "Sxx": 16.07,
+   "Syy": 9.88
+  },
+  {
+   "designation": "80.0 x 40.0 x 3.2",
+   "D": 80.0,
+   "B": 40.0,
+   "t": 3.2,
+   "w": 5.5,
+   "a": 7.01,
+   "Ixx": 54.94,
+   "Iyy": 18.41,
+   "rxx": 2.8,
+   "ryy": 1.62,
+   "Zxx": 13.74,
+   "Zyy": 9.21,
+   "Sxx": 17.46,
+   "Syy": 10.72
+  },
+  {
+   "designation": "80.0 x 40.0 x 4.0",
+   "D": 80.0,
+   "B": 40.0,
+   "t": 4.0,
+   "w": 6.71,
+   "a": 8.55,
+   "Ixx": 64.79,
+   "Iyy": 21.49,
+   "rxx": 2.75,
+   "ryy": 1.59,
+   "Zxx": 16.2,
+   "Zyy": 10.74,
+   "Sxx": 20.91,
+   "Syy": 12.77
+  },
+  {
+   "designation": "96.0 x 48.0 x 3.2",
+   "D": 96.0,
+   "B": 48.0,
+   "t": 3.2,
+   "w": 6.71,
+   "a": 8.54,
+   "Ixx": 98.61,
+   "Iyy": 33.28,
+   "rxx": 3.4,
+   "ryy": 1.97,
+   "Zxx": 20.54,
+   "Zyy": 13.87,
+   "Sxx": 25.85,
+   "Syy": 15.91
+  },
+  {
+   "designation": "96.0 x 48.0 x 4.0",
+   "D": 96.0,
+   "B": 48.0,
+   "t": 4.0,
+   "w": 8.22,
+   "a": 10.47,
+   "Ixx": 117.54,
+   "Iyy": 39.32,
+   "rxx": 3.55,
+   "ryy": 1.94,
+   "Zxx": 24.49,
+   "Zyy": 16.3,
+   "Sxx": 31.21,
+   "Syy": 19.14
+  },
+  {
+   "designation": "96.0 x 48.0 x 4.8",
+   "D": 96.0,
+   "B": 48.0,
+   "t": 4.8,
+   "w": 9.66,
+   "a": 12.31,
+   "Ixx": 134.35,
+   "Iyy": 44.55,
+   "rxx": 3.3,
+   "ryy": 1.9,
+   "Zxx": 27.99,
+   "Zyy": 18.56,
+   "Sxx": 36.13,
+   "Syy": 22.08
+  },
+  {
+   "designation": "100.0 x 50.0 x 3.2",
+   "D": 100.0,
+   "B": 50.0,
+   "t": 3.2,
+   "w": 7.01,
+   "a": 8.93,
+   "Ixx": 112.29,
+   "Iyy": 37.95,
+   "rxx": 3.55,
+   "ryy": 2.06,
+   "Zxx": 22.46,
+   "Zyy": 15.18,
+   "Sxx": 28.2,
+   "Syy": 17.37
+  },
+  {
+   "designation": "100.0 x 50.0 x 4.0",
+   "D": 100.0,
+   "B": 50.0,
+   "t": 4.0,
+   "w": 8.59,
+   "a": 10.95,
+   "Ixx": 134.14,
+   "Iyy": 44.95,
+   "rxx": 3.5,
+   "ryy": 2.03,
+   "Zxx": 26.83,
+   "Zyy": 17.98,
+   "Sxx": 34.1,
+   "Syy": 20.93
+  },
+  {
+   "designation": "122.0 x 61.0 x 3.6",
+   "D": 122.0,
+   "B": 61.0,
+   "t": 3.6,
+   "w": 9.67,
+   "a": 12.32,
+   "Ixx": 232.61,
+   "Iyy": 78.83,
+   "rxx": 4.34,
+   "ryy": 2.35,
+   "Zxx": 38.13,
+   "Zyy": 25.84,
+   "Sxx": 47.71,
+   "Syy": 29.42
+  },
+  {
+   "designation": "122.0 x 61.0 x 4.5",
+   "D": 122.0,
+   "B": 61.0,
+   "t": 4.5,
+   "w": 11.88,
+   "a": 15.14,
+   "Ixx": 278.94,
+   "Iyy": 93.78,
+   "rxx": 4.29,
+   "ryy": 2.49,
+   "Zxx": 45.73,
+   "Zyy": 30.75,
+   "Sxx": 57.85,
+   "Syy": 35.56
+  },
+  {
+   "designation": "122.0 x 61.0 x 5.4",
+   "D": 122.0,
+   "B": 61.0,
+   "t": 5.4,
+   "w": 14.01,
+   "a": 17.85,
+   "Ixx": 320.83,
+   "Iyy": 107.03,
+   "rxx": 4.24,
+   "ryy": 2.45,
+   "Zxx": 52.6,
+   "Zyy": 35.09,
+   "Sxx": 67.29,
+   "Syy": 41.22
+  },
+  {
+   "designation": "127.0 x 50.0 x 3.6",
+   "D": 127.0,
+   "B": 50.0,
+   "t": 3.6,
+   "w": 9.34,
+   "a": 11.89,
+   "Ixx": 227.08,
+   "Iyy": 52.05,
+   "rxx": 4.37,
+   "ryy": 2.09,
+   "Zxx": 35.76,
+   "Zyy": 20.82,
+   "Sxx": 45.95,
+   "Syy": 23.7
+  },
+  {
+   "designation": "127.0 x 50.0 x 4.6",
+   "D": 127.0,
+   "B": 50.0,
+   "t": 4.6,
+   "w": 11.69,
+   "a": 14.89,
+   "Ixx": 276.33,
+   "Iyy": 62.46,
+   "rxx": 4.31,
+   "ryy": 2.05,
+   "Zxx": 43.52,
+   "Zyy": 24.98,
+   "Sxx": 56.66,
+   "Syy": 29.04
+  },
+  {
+   "designation": "145.0 x 82.0 x 4.8",
+   "D": 145.0,
+   "B": 82.0,
+   "t": 4.8,
+   "w": 15.92,
+   "a": 20.28,
+   "Ixx": 555.16,
+   "Iyy": 228.5,
+   "rxx": 5.23,
+   "ryy": 3.36,
+   "Zxx": 76.57,
+   "Zyy": 55.73,
+   "Sxx": 94.93,
+   "Syy": 63.93
+  },
+  {
+   "designation": "145.0 x 82.0 x 5.4",
+   "D": 145.0,
+   "B": 82.0,
+   "t": 5.4,
+   "w": 17.74,
+   "a": 22.6,
+   "Ixx": 610.85,
+   "Iyy": 250.59,
+   "rxx": 5.2,
+   "ryy": 3.33,
+   "Zxx": 84.26,
+   "Zyy": 61.12,
+   "Sxx": 105.07,
+   "Syy": 70.66
+  },
+  {
+   "designation": "172.0 x 92.0 x 4.8",
+   "D": 172.0,
+   "B": 92.0,
+   "t": 4.8,
+   "w": 18.71,
+   "a": 23.83,
+   "Ixx": 917.13,
+   "Iyy": 346.91,
+   "rxx": 6.2,
+   "ryy": 3.82,
+   "Zxx": 106.64,
+   "Zyy": 75.41,
+   "Sxx": 132.08,
+   "Syy": 85.61
+  },
+  {
+   "designation": "172.0 x 92.0 x 5.4",
+   "D": 172.0,
+   "B": 92.0,
+   "t": 5.4,
+   "w": 20.88,
+   "a": 26.59,
+   "Ixx": 1012.47,
+   "Iyy": 381.74,
+   "rxx": 6.17,
+   "ryy": 3.79,
+   "Zxx": 117.73,
+   "Zyy": 82.99,
+   "Sxx": 146.55,
+   "Syy": 94.86
+  }
+ ]
+}
