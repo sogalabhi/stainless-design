@@ -672,13 +672,12 @@ export default function Stage3D({
         ))}
       </div>
       {explain ? <p className="stage3d-note">
-        <strong>The member deforms by its strain, drawn {STAGE_MAGNIFICATION} times larger so it shows.</strong>{" "}
+        <strong>The member deforms by its strain, drawn {STAGE_MAGNIFICATION} times larger so it shows (illustrative).</strong>{" "}
         {view.uniform
           ? view.press
             ? "Every fibre shortens by the same amount, so the cut face moves in from the unloaded outline."
             : "Every fibre lengthens by the same amount, so the cut face moves out past the unloaded outline."
-          : "The top fibres shorten and the bottom fibres lengthen, so the cut face turns about the neutral axis and the member curves."}{" "}
-        {MAGNIFICATION_RULE} {LENGTH_NOTE} The far end is held. {forceView === "resultants" ? (view.uniform ? "The arrow is the one force, σ A at the centroid; its length is its size against the largest of the slider." : "The two arrows are the compression and tension forces of the stress block, each at the centroid of its half (Gere eq. 10-8), one scale for the whole slider.") : forceView === "parts" ? "The stress volume is pulled apart: the elastic core, the yielded zone held at f_y, and the hardening above it, each with its force." : "Arrow length is the stress at that fibre."}
+          : "The top fibres shorten and the bottom fibres lengthen, so the cut face turns about the neutral axis and the member curves."}
       </p> : null}
     </div>
   );

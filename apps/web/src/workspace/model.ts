@@ -15,7 +15,7 @@ export const VIEWS_BY_CASE: Record<LoadCase, View[]> = {
   tension: ["stress", "3d", "material"],
   compression: ["stress", "3d", "material", "slenderness"],
   bending: ["stress", "3d", "material", "slenderness"],
-  combined: ["interaction"],
+  combined: ["interaction", "material"],
 };
 
 /** Everything the user types, in the form shapes the request builders already read. Empty by default. */

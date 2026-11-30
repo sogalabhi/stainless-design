@@ -4,6 +4,7 @@ import type { LoadCase, Project } from "../workspace/model";
 import { useMaterialModel } from "../workspace/queries";
 import { clipX, niceCeil, niceTicks, path, plainSymbols, tracePoints, xAtY, type Pt } from "./chart";
 import { svgSymbols } from "./svgText";
+import { useStore } from "../workspace/store";
 import { useStageData } from "./useStageData";
 
 const W = 960;
@@ -25,6 +26,10 @@ export function MaterialView({ project, loadCase }: { project: Project; loadCase
   const model = useMaterialModel(project.inputs, schematic ? "schematic" : "true_scale");
   const data = useStageData(project, loadCase);
   const hatch = useId().replace(/:/g, "");
+  const { step } = useStore();
+  // a Key values row that was clicked lights the quantity it stands for here: the strain limit (ε_csm) or its stress (f_csm)
+  const lightStrain = step !== null && /^ε_csm/.test(step);
+  const lightStress = step !== null && /^f_csm/.test(step);
   const answer = model.data;
   if (!answer) {
     return <p className="canvas-note">{model.isError ? model.error.message : "The curve appears once the material is given."}</p>;
@@ -111,8 +116,14 @@ export function MaterialView({ project, loadCase }: { project: Project; loadCase
 
         {limitX !== null && limitStress !== null && last ? (
           <g>
-            <path className="limit" d={`M${sx(limitX)} ${sy(limitStress)}V${M.top + ih}`} />
-            <text x={sx(limitX)} y={M.top + ih - 8} textAnchor="end" dx={-6} className="label">strain limit, {formatRatio(last.ratio)} × first yield</text>
+            <path className={`limit${lightStrain ? " lit" : ""}`} d={`M${sx(limitX)} ${sy(limitStress)}V${M.top + ih}`} />
+            <text x={sx(limitX)} y={M.top + ih - 8} textAnchor="end" dx={-6} className={`label${lightStrain ? " lit" : ""}`}>strain limit, {formatRatio(last.ratio)} × first yield</text>
+            {lightStress ? (
+              <g>
+                <path className="limit lit" d={`M${M.left} ${sy(limitStress)}H${sx(limitX)}`} />
+                <text x={M.left + 8} y={sy(limitStress) - 8} className="label lit">{svgSymbols(`f_csm = ${formatFixed(limitStress, 1)} N/mm²`)}</text>
+              </g>
+            ) : null}
           </g>
         ) : null}
         {nowX !== null && now !== null && data ? (

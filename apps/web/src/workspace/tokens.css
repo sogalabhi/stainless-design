@@ -44,6 +44,7 @@
   /* status and load colours */
   --color-ok: #2f7d4f;
   --color-warn: #b7791f;
+  --color-bad: var(--color-accent-700);
   --color-idle: var(--color-neutral-400);
   --color-compression: #b5703f;
   --color-compression-fill: #e7c2a6;

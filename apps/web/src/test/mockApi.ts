@@ -9,6 +9,12 @@ import compressionB15 from "./fixtures/compression_b15.json";
 import compressionBeyond from "./fixtures/compression_beyond_error.json";
 import compression from "./fixtures/compression.json";
 import compressionTemplate from "./fixtures/compression_template.json";
+import combinedChs from "./fixtures/combined_chs_b28.json";
+import combinedIB23 from "./fixtures/combined_i_b23.json";
+import combinedIOutside from "./fixtures/combined_i_outside.json";
+import combinedNOver from "./fixtures/combined_n_over.json";
+import combinedRhsB21 from "./fixtures/combined_rhs_b21.json";
+import combinedRhsB23 from "./fixtures/combined_rhs_b23.json";
 import comparison from "./fixtures/comparison.json";
 import comparisonTemplate from "./fixtures/comparison_template.json";
 import deformationTemplate from "./fixtures/deformation_template.json";
@@ -27,6 +33,9 @@ import tensionHolesError from "./fixtures/tension_holes_error.json";
 import tension from "./fixtures/tension.json";
 
 type Body = {
+  n_ed?: number;
+  m_y_ed?: number;
+  m_z_ed?: number;
   shape?: string;
   section_type?: string;
   lambda_lt?: number;
@@ -89,6 +98,14 @@ export function installMockApi() {
       const width = body?.geometry?.plates?.[0]?.width;
       if (width === 400) return json(bendingBeyondError, 422);
       return json(width === 250 ? bendingB19 : bendingB20);
+    }
+    if (path.endsWith("/combined")) {
+      // recorded: a circular tube (B.28); N_Ed 900 kN is n_csm above 1; M_y,Ed 45 kN m of the rolled I is outside B.23;
+      // M_z,Ed of 0 is one axis (B.21); an RHS with both moments is B.23; the rolled I with its moments is inside
+      if (body?.section_type === "circular hollow section") return json(combinedChs);
+      if ((body?.n_ed ?? 0) >= 900_000) return json(combinedNOver);
+      if (body?.section_type === "I-section") return json((body?.m_y_ed ?? 0) >= 40e6 ? combinedIOutside : combinedIB23);
+      return json(body?.m_z_ed === 0 ? combinedRhsB21 : combinedRhsB23);
     }
     if (path.endsWith("/compression")) {
       if (template) return json(compressionTemplate);

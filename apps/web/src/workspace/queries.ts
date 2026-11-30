@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { api } from "../api/client";
 import { useDebounced } from "../lib/hooks";
 import type { CustomPropertiesRequest, GraphView, SectionPropertiesRequest, SectionPropertiesResponse } from "../api/types";
@@ -37,10 +37,19 @@ export function hintsFrom(bending: RunRecord | undefined): EngineHints {
   return { neutralAxis };
 }
 
+/**
+ * The hint follows the last settled bending answer. While a request is in flight the record has neither data nor
+ * error; reading that as "no hint" would flip the request and loop, so the last settled value is kept.
+ */
 export function useHints(projectId: string): EngineHints {
   const { runs } = useStore();
   const bending = runs[projectId]?.bending;
-  return useMemo(() => hintsFrom(bending), [bending]);
+  const settled = bending !== undefined && (bending.data !== null || bending.error !== null);
+  const last = useRef<{ id: string; hints: EngineHints }>({ id: projectId, hints: noHints });
+  if (last.current.id !== projectId) last.current = { id: projectId, hints: noHints };
+  const next = settled ? hintsFrom(bending) : last.current.hints;
+  if (next.neutralAxis !== last.current.hints.neutralAxis) last.current = { id: projectId, hints: next };
+  return last.current.hints;
 }
 
 function useRunQuery(projectId: string, inputs: Inputs, pending: boolean, loadCase: LoadCase, hints: EngineHints) {

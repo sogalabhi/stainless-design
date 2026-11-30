@@ -117,7 +117,7 @@ h1, h2, h3 { font-family: var(--font-heading); margin: 0; font-weight: 600; }
 .headline .head-symbol { font-size: var(--text-lg); font-weight: 400; }
 .headline .badge { font-size: var(--text-xs); font-weight: 400; align-self: center; }
 .gain { color: var(--color-ok); }
-.gain.bad { color: var(--color-warn); }
+.gain.bad { color: var(--color-bad); }
 .gain p { margin: 2px 0 0; color: var(--color-text-muted); font-size: var(--text-sm); }
 .why { margin: 4px 0 0; font-size: var(--text-sm); color: var(--color-text-muted); }
 .why .link { font-size: var(--text-sm); }
@@ -192,3 +192,8 @@ h1, h2, h3 { font-family: var(--font-heading); margin: 0; font-weight: 600; }
 .empty-line { color: var(--color-text-muted); }
 .row { display: flex; gap: var(--space-3); align-items: center; }
 .sources { font-size: var(--text-sm); color: var(--color-text-muted); }
+.headline.verdict.ok { color: var(--color-ok); }
+.headline.verdict.bad { color: var(--color-bad); }
+.headline.verdict .head-symbol { color: var(--color-text); }
+.working-table .formula-cell .latex { display: inline-block; max-width: 100%; overflow-x: auto; vertical-align: top; }
+.working-table .formula-cell .katex { font-size: 1em; }

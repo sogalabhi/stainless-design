@@ -11,6 +11,8 @@ import { Canvas } from "../workspace/Canvas";
 import { useRuns } from "../workspace/queries";
 import { StoreProvider, useStore } from "../workspace/store";
 import { HARDENING_NOTE } from "./StressView";
+import combinedB24 from "../test/fixtures/combined_b24.json";
+import combinedChs from "../test/fixtures/combined_chs_b28.json";
 
 /** The rolled I of the worked example with every input the three load cases still ask for typed in, as a user would. */
 function completeInputs(): Inputs {
@@ -36,7 +38,15 @@ function Harness() {
   const project = projects[0];
   const loadCase = route.page === "workspace" ? route.loadCase : "tension";
   useRuns(project);
-  return <Canvas project={project} loadCase={loadCase} />;
+  const { selectStep } = useStore();
+  return (
+    <>
+      <Canvas project={project} loadCase={loadCase} />
+      <button type="button" hidden data-testid="pick-f_csm" onClick={() => selectStep("f_csm")} />
+      <button type="button" hidden data-testid="pick-eps_csm" onClick={() => selectStep("ε_csm/ε_y")} />
+      <button type="button" hidden data-testid="pick-other" onClick={() => selectStep("A")} />
+    </>
+  );
 }
 
 function mount() {
@@ -68,7 +78,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("view tabs", () => {
-  it("offers each load case the views that apply to it, and combined only the interaction", async () => {
+  it("offers each load case the views that apply to it; combined has the interaction and the material", async () => {
     open("tension", "stress", false);
     await screen.findByLabelText(/The section with its strain and stress/);
     expect(tabs()).toEqual(["Strain · stress", "3D", "Material"]);
@@ -78,8 +88,7 @@ describe("view tabs", () => {
     expect(tabs()).toEqual(["Strain · stress", "3D", "Material", "Slenderness"]);
     cleanup();
     open("combined", "interaction", false);
-    expect(tabs()).toEqual(["Interaction"]);
-    expect(screen.getByText(/The interaction curve is not built yet/)).toBeInTheDocument();
+    expect(tabs()).toEqual(["Interaction", "Material"]);
     expect(document.querySelector("#load-slider")).toBeNull();
   });
 
@@ -215,5 +224,120 @@ describe("the slenderness view", () => {
     expect(container.querySelector("circle.dot")).not.toBeNull();
     expect(screen.getByText(/first branch of the base curve|second branch of the base curve/)).toBeInTheDocument();
     expect(document.querySelector("#load-slider")).toBeNull(); // the slenderness is a property of the section, not of the load
+  });
+});
+
+/** The combined answer the next request of the mock returns, for the cases the mock does not pick on its own. */
+function answer(data: unknown) {
+  const plain = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) =>
+    String(input).endsWith("/combined")
+      ? new Response(JSON.stringify(data), { status: 200, headers: { "Content-Type": "application/json" } })
+      : plain(input, init)) as typeof fetch;
+}
+
+const points = (testId: string) => document.querySelector(`[data-testid="${testId}"]`) as SVGRectElement | null;
+
+describe("the interaction view", () => {
+  it("draws the engine's curve with the design point inside, in green, in kN and kN·m (rolled I, B.23)", async () => {
+    const { container } = open("combined", "interaction", false);
+    const chart = await screen.findByRole("img", { name: /About y-y/ });
+    expect(chart).toHaveTextContent("B.25");
+    expect(chart).toHaveTextContent("Axial force N, kN");
+    expect(chart).toHaveTextContent(/Moment resistance M_?N,y, kN·m/);
+    // N_Ed 200 kN and M_y,Ed 10 kN m are the example's; the dot stands at them and is inside
+    expect(points("design-point-y")!.getAttribute("data-inside")).toBe("true");
+    expect(points("design-point-contour")!.getAttribute("data-inside")).toBe("true");
+    expect(points("design-point-contour")!.getAttribute("class")).toContain("ok");
+    expect(container.querySelectorAll("path.curve").length).toBe(3); // y, z, and the B.23 contour
+    expect(screen.getByText(/Satisfied/)).toBeInTheDocument();
+    expect(screen.getByText(/Annex B criterion alone/)).toBeInTheDocument(); // not member buckling
+    expect(screen.getByText(/Formula used, B\.23/)).toBeInTheDocument();
+  });
+
+  it("puts the design point outside, in red, when the criterion is not met", async () => {
+    const inputs = completeInputs();
+    const project = newProject("p1", "Rolled I", 1, { ...inputs, combined: { ...inputs.combined, myEd: 45 } }, "rolled-i");
+    saveProjects([{ ...project, loadCase: "combined", view: "interaction" }]);
+    localStorage.setItem("stainless-csm.explain.v1", "off");
+    window.location.hash = "#/p/p1/combined/interaction";
+    mount();
+    await screen.findByRole("img", { name: /Biaxial bending/ });
+    expect(points("design-point-contour")!.getAttribute("data-inside")).toBe("false");
+    expect(points("design-point-contour")!.getAttribute("class")).toContain("bad");
+    expect(screen.getByText(/Not satisfied/)).toBeInTheDocument();
+  });
+
+  it("reads the nearest curve point on hover", async () => {
+    open("combined", "interaction", false);
+    const chart = await screen.findByRole("img", { name: /About y-y/ });
+    expect(screen.getByText("Hover a curve to read a point.")).toBeInTheDocument();
+    chart.getBoundingClientRect = () => ({ left: 0, top: 0, width: 440, height: 360, right: 440, bottom: 360, x: 0, y: 0, toJSON: () => ({}) });
+    fireEvent.mouseMove(chart, { clientX: 62, clientY: 40 }); // the left edge of the plot: N = 0
+    const readout = document.querySelector(".ix-readout")!.textContent!;
+    expect(readout).toMatch(/^B\.25: N = 0 kN, M_N,y = \d/);
+    fireEvent.mouseLeave(chart);
+    expect(screen.getByText("Hover a curve to read a point.")).toBeInTheDocument();
+  });
+
+  it("draws both curves of a circular tube and says which one is used (B.28 and B.29)", async () => {
+    answer(combinedChs);
+    const { container } = open("combined", "interaction", false);
+    const chart = await screen.findByRole("img", { name: /Axial force and moment/ });
+    expect(chart).toHaveTextContent("B.28, used");
+    expect(chart).toHaveTextContent("B.29");
+    expect(container.querySelectorAll("path.curve")).toHaveLength(1);
+    expect(container.querySelectorAll("path.classic")).toHaveLength(1);
+    expect(points("design-point-tube")!.getAttribute("data-inside")).toBe("true");
+  });
+
+  it("adds up the ratios where the engine returns no curve (B.24)", async () => {
+    answer(combinedB24);
+    open("combined", "interaction", false);
+    await screen.findByRole("img", { name: /ratios of the linear sum/ });
+    expect(screen.getByText(/returns no curve/)).toBeInTheDocument();
+    expect(points("design-point-sum")!.getAttribute("data-inside")).toBe("true");
+  });
+
+  it("shows the engine's reason where n_csm is 1 or more", async () => {
+    const over = (await import("../test/fixtures/combined_n_over.json")).default;
+    answer(over);
+    open("combined", "interaction", false);
+    expect(await screen.findByText(/alone reaches N_?csm,Rd|axial force alone reaches/)).toBeInTheDocument();
+    expect(screen.getByText(/Not satisfied/)).toBeInTheDocument();
+  });
+
+  it("says so while the combined case waits for inputs", () => {
+    const project = { ...newProject("p3", "Empty", 1), loadCase: "combined" as const, view: "interaction" as const };
+    saveProjects([project]);
+    window.location.hash = "#/p/p3/combined/interaction";
+    mount();
+    expect(screen.getByText(/appear when the combined load case is calculated/)).toBeInTheDocument();
+  });
+
+  it("offers the material curve for combined, without the strain slider", async () => {
+    const user = userEvent.setup();
+    open("combined", "interaction", false);
+    await screen.findByRole("img", { name: /About y-y/ });
+    await user.click(screen.getByRole("tab", { name: "Material" }));
+    expect(await screen.findByRole("img", { name: /Stress against strain/ })).toBeInTheDocument();
+    expect(document.querySelector("#load-slider")).toBeNull();
+  });
+});
+
+describe("a clicked key value lights its quantity on the material view", () => {
+  it("lights the strain limit for ε_csm and the stress for f_csm, and nothing for another value", async () => {
+    const { container } = open("tension", "material");
+    await screen.findByRole("img", { name: /Stress against strain/ });
+    await waitFor(() => expect(container.querySelector("circle.dot")).not.toBeNull());
+    expect(container.querySelector(".lit")).toBeNull();
+    fireEvent.click(screen.getByTestId("pick-eps_csm"));
+    expect(container.querySelector("path.limit.lit")).not.toBeNull();
+    expect(container.querySelectorAll("text.lit")).toHaveLength(1);
+    fireEvent.click(screen.getByTestId("pick-f_csm"));
+    expect(container.querySelectorAll("path.limit.lit")).toHaveLength(1); // the horizontal line at f_csm; the strain limit is no longer lit
+    expect(container.textContent).toMatch(/f_?csm = [\d.]+ N\/mm²/);
+    fireEvent.click(screen.getByTestId("pick-other"));
+    expect(container.querySelector(".lit")).toBeNull();
   });
 });

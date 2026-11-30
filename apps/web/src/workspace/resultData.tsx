@@ -61,10 +61,11 @@ export function headlineOf(loadCase: LoadCase, data: Result): Headline | null {
       };
     }
     case "combined": {
+      // B.6.4 gives a verdict, not a resistance: the headline is the verdict, with the criterion beside it
       const d = data as CombinedResponse;
       const verdict = { text: d.satisfied ? "Satisfied" : "Not satisfied", good: d.satisfied, note: d.verdict_label ?? "" };
-      if (d.criterion === null || d.criterion === undefined) return typeof d.n_csm === "number" ? { value: threeFigures(d.n_csm), unit: "", symbol: <>n<sub>csm</sub></>, gain: null, verdict, comparison: null } : null;
-      return { value: threeFigures(d.criterion), unit: "", symbol: <>criterion</>, gain: null, verdict, comparison: null };
+      const measure = d.criterion !== null && d.criterion !== undefined ? <>criterion {threeFigures(d.criterion)} (limit 1)</> : <>n<sub>csm</sub> {threeFigures(d.n_csm)} (limit 1)</>;
+      return { value: verdict.text, unit: "", symbol: measure, gain: null, verdict, comparison: null };
     }
   }
 }
@@ -110,7 +111,7 @@ const KEY_STEPS: Record<LoadCase, RegExp[]> = {
   tension: [/^C₁ε_u\/ε_y$/, /^ε_csm,t\/ε_y$/, /^ε_csm,t$/, /^f_csm,t$/, /^N_csm,t,Rd$/],
   compression: [/^λ_cs$/, /^min\(Ω/, /^ε_csm\/ε_y$/, /^ε_csm$/, /^f_csm$/, /^N_csm,Rd$/],
   bending: [/^λ_cs$/, /^ε_csm\/ε_y$/, /^ε_csm,max/, /^α$/, /^M_el/, /^M_pl/, /^M_c,Rd/, /^M_csm,c,Rd/, /^M_csm,int,Rd/],
-  combined: [/^n_csm$/, /^a_w$/, /^a_f$/, /^a$/, /^α_csm/, /^M_N/, /^criterion/],
+  combined: [/^n_csm$/, /^a_w$/, /^a_f$/, /^a$/, /^M_N/, /^α_csm/, /^criterion/],
 };
 
 export function keyRows(loadCase: LoadCase, data: Result | null, explain: boolean): KeyRow[] {
@@ -118,11 +119,20 @@ export function keyRows(loadCase: LoadCase, data: Result | null, explain: boolea
   const trace = data.trace ?? [];
   const rows: KeyRow[] = [];
   for (const pattern of KEY_STEPS[loadCase]) {
-    const step = trace.find((s) => pattern.test(s.symbol) && !rows.some((r) => r.step === s.symbol));
-    if (!step) continue;
-    const { value, unit } = showValue(step);
-    const plate = step.symbol === "λ_cs" && "slenderness" in data ? (data as CompressionResponse | BendingResponse).slenderness?.governing_label : null;
-    rows.push({ key: step.symbol, symbol: step.symbol, name: plate ? `${step.description} (${plate})` : step.description, value, unit, clause: step.clause, step: step.symbol });
+    // combined has one M_N and one alpha per axis: every step that matches; the other load cases take the first
+    const found = loadCase === "combined" ? trace.filter((s) => pattern.test(s.symbol)) : [trace.find((s) => pattern.test(s.symbol))];
+    for (const step of found) {
+      if (!step || rows.some((r) => r.step === step.symbol)) continue;
+      const { value, unit } = showValue(step);
+      const plate = step.symbol === "λ_cs" && "slenderness" in data ? (data as CompressionResponse | BendingResponse).slenderness?.governing_label : null;
+      rows.push({ key: step.symbol, symbol: step.symbol, name: plate ? `${step.description} (${plate})` : step.description, value, unit, clause: step.clause, step: step.symbol });
+    }
+  }
+  if (loadCase === "combined") {
+    const d = data as CombinedResponse;
+    const at = rows.findIndex((r) => r.symbol.startsWith("criterion"));
+    const used: KeyRow = { key: "formula", symbol: "formula", name: "Criterion used", value: d.formula_label, unit: "", clause: trace.find((s) => s.symbol.startsWith("criterion"))?.clause ?? "", step: null };
+    rows.splice(at < 0 ? rows.length : at + 1, 0, used);
   }
   const gain = headlineOf(loadCase, data)?.gain;
   if (gain) {

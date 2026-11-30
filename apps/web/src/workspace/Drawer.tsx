@@ -1,6 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { DRAWER_TABS, drawerTabName, whyForClause } from "../explain/content";
+import { Latex } from "../components/Latex";
 import { renderSymbols } from "../components/Symbols";
 import { SOURCE_LABELS } from "../components/Working";
 import type { DecisionStepOut, TraceStepOut } from "../api/types";
@@ -69,9 +70,15 @@ function WorkingRows({ trace }: { trace: TraceStepOut[] }) {
               <td className="num">{i + 1}</td>
               <td className="sym">{renderSymbols(t.symbol)}</td>
               <td>{renderSymbols(t.description)} <span className="badge">{t.clause}</span></td>
-              <td>
-                {t.formula && t.formula !== "input" ? <span className="sym">{renderSymbols(t.formula)}</span> : null}
-                {t.substituted && t.substituted !== t.formula ? <> {t.formula && t.formula !== "input" ? "= " : ""}<span>{t.substituted}</span></> : null}
+              <td className="formula-cell">
+                {t.latex ? (
+                  <Latex tex={t.latex} display={false} />
+                ) : (
+                  <>
+                    {t.formula && t.formula !== "input" ? <span className="sym">{renderSymbols(t.formula)}</span> : null}
+                    {t.substituted && t.substituted !== t.formula ? <> {t.formula && t.formula !== "input" ? "= " : ""}<span>{t.substituted}</span></> : null}
+                  </>
+                )}
               </td>
               <td className="num">{shown.value} {shown.unit}</td>
               <td className="source">

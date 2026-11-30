@@ -1,5 +1,6 @@
 import "../views/views.css";
 import { VIEW_NAMES, viewName } from "../explain/content";
+import { InteractionView } from "../views/InteractionView";
 import { MaterialView } from "../views/MaterialView";
 import { SlendernessView } from "../views/SlendernessView";
 import { StrainSlider } from "../views/StrainSlider";
@@ -30,9 +31,9 @@ export function Canvas({ project, loadCase }: { project: Project; loadCase: Load
         {view === "3d" ? <View3D project={project} loadCase={loadCase} /> : null}
         {view === "material" ? <MaterialView project={project} loadCase={loadCase} /> : null}
         {view === "slenderness" && (loadCase === "compression" || loadCase === "bending") ? <SlendernessView project={project} loadCase={loadCase} /> : null}
-        {view === "interaction" ? <p className="canvas-note">The interaction curve is not built yet.</p> : null}
+        {view === "interaction" && loadCase === "combined" ? <InteractionView project={project} loadCase={loadCase} /> : null}
       </div>
-      {SLIDER_VIEWS.includes(view) ? <StrainSlider project={project} loadCase={loadCase} /> : <div className="slider-row empty" aria-hidden="true" />}
+      {SLIDER_VIEWS.includes(view) && loadCase !== "combined" ? <StrainSlider project={project} loadCase={loadCase} /> : <div className="slider-row empty" aria-hidden="true" />}
     </section>
   );
 }

@@ -65,9 +65,9 @@ export function ResultHeader({ project, loadCase }: { project: Project; loadCase
   return (
     <div className={`result-header${busy ? " busy" : ""}`} aria-busy={busy}>
       <div className="rh-main">
-        <div className="question">{explain ? LOAD_CASE_QUESTIONS[loadCase] : "Design resistance"}</div>
+        <div className="question">{explain ? LOAD_CASE_QUESTIONS[loadCase] : loadCase === "combined" ? "Combined criterion, B.6.4" : "Design resistance"}</div>
         {shown ? (
-          <div className="headline" aria-label="Headline value">
+          <div className={`headline${shown.verdict ? (shown.verdict.good ? " verdict ok" : " verdict bad") : ""}`} aria-label="Headline value">
             {shown.value}
             {shown.unit ? <span className="head-unit"> {shown.unit}</span> : null}
             <span className="head-symbol sym">{shown.symbol}</span>
@@ -83,8 +83,8 @@ export function ResultHeader({ project, loadCase }: { project: Project; loadCase
           {shown.gain ? <div className="gain">{renderSymbols(gainText(shown.gain, explain))}</div> : null}
           {shown.verdict ? (
             <div className={`gain${shown.verdict.good ? "" : " bad"}`}>
-              {shown.verdict.text}
               {shown.verdict.note ? <p>{shown.verdict.note}</p> : null}
+              {data && "reason" in data && data.reason ? <p>{renderSymbols(data.reason as string)}</p> : null}
             </div>
           ) : null}
           {shown.comparison ? <ComparisonBar comparison={shown.comparison} /> : null}

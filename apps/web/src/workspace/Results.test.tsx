@@ -10,6 +10,10 @@ import bending from "../test/fixtures/result_bending.json";
 import compression from "../test/fixtures/result_compression.json";
 import summary from "../test/fixtures/result_summary.json";
 import tension from "../test/fixtures/result_tension.json";
+import combinedChs from "../test/fixtures/combined_chs_b28.json";
+import combinedIB23 from "../test/fixtures/combined_i_b23.json";
+import combinedIOutside from "../test/fixtures/combined_i_outside.json";
+import combinedNOver from "../test/fixtures/combined_n_over.json";
 import oldTension from "../test/fixtures/tension.json";
 import { installMockApi } from "../test/mockApi";
 import { Drawer } from "./Drawer";
@@ -139,7 +143,8 @@ describe("status block", () => {
   });
 
   it("waiting lists what is still to give", async () => {
-    mount("combined", { summary });
+    const inputs = completeInputs();
+    mount("combined", { summary }, true, { ...inputs, combined: { ...inputs.combined, nEd: null, myEd: null } });
     expect(await screen.findByText("Waiting for inputs")).toBeInTheDocument();
     expect(header()).toHaveTextContent(/Still to give: .+/);
   });
@@ -228,7 +233,7 @@ describe("drawer", () => {
     const rows = within(screen.getByRole("tabpanel")).getAllByRole("row");
     expect(rows).toHaveLength(tension.trace.length + 1); // and the head
     const last = rows.at(-1)!;
-    expect(last).toHaveTextContent(String(tension.trace.at(-1)!.substituted));
+    expect(last).toHaveTextContent(tension.trace.at(-1)!.latex); // KaTeX keeps the TeX in its MathML annotation
     expect(last).toHaveTextContent(tension.trace.at(-1)!.source.citation);
   });
 
@@ -241,5 +246,72 @@ describe("drawer", () => {
     const picked = document.querySelector('tr[aria-current="true"]')!;
     expect(picked).toHaveTextContent("f_csm,t".replace("_", ""));
     expect(picked).toHaveClass("picked");
+  });
+});
+
+describe("the combined load case", () => {
+  it("shows the verdict instead of a resistance, with the criterion and no traditional bar", async () => {
+    mount("combined", { runs: { combined: done(combinedIB23) } });
+    const head = await screen.findByLabelText("Headline value");
+    expect(head).toHaveTextContent("Satisfied");
+    expect(head).toHaveTextContent(/criterion 0\.0786 \(limit 1\)/);
+    expect(head).toHaveClass("ok");
+    expect(header()).toHaveTextContent(/Annex B criterion alone/);
+    expect(header()).toHaveTextContent(/Member buckling \(8\.3\) is outside Annex B/);
+    expect(document.querySelector(".cmp")).toBeNull();
+  });
+
+  it("says not satisfied in the warning colour when the criterion is above 1", async () => {
+    mount("combined", { runs: { combined: done(combinedIOutside) } });
+    const head = await screen.findByLabelText("Headline value");
+    expect(head).toHaveTextContent("Not satisfied");
+    expect(head).toHaveClass("bad");
+    expect(head).toHaveTextContent(/criterion 1\.24/);
+  });
+
+  it("gives the engine's reason where n_csm is 1 or more, with n_csm as the measure", async () => {
+    mount("combined", { runs: { combined: done(combinedNOver) } });
+    const head = await screen.findByLabelText("Headline value");
+    expect(head).toHaveTextContent("Not satisfied");
+    expect(head).toHaveTextContent(/ncsm 1\.5/);
+    expect(header()).toHaveTextContent(/axial force alone reaches/);
+  });
+
+  it("lists n_csm, a, both M_N values, both alphas, the criterion used and the criterion in Key values", async () => {
+    const user = userEvent.setup();
+    mount("combined", { runs: { combined: done(combinedIB23) } });
+    await user.click(await screen.findByRole("tab", { name: "Key values" }));
+    const grid = screen.getByRole("table", { name: "Key values" });
+    const symbols = within(grid).getAllByRole("row").map((r) => r.querySelector(".kv-symbol")!.textContent);
+    expect(symbols).toEqual(["ncsm", "a", "MN,csm,y,Rd", "MN,csm,z,Rd", "αcsm,y", "αcsm,z", "criterion (B.23)", "formula"]);
+    expect(within(grid).getByText("B.23", { selector: ".kv-value" })).toBeInTheDocument();
+  });
+
+  it("lists the tube's values for a circular hollow section (B.28)", async () => {
+    const user = userEvent.setup();
+    mount("combined", { runs: { combined: done(combinedChs) } });
+    await user.click(await screen.findByRole("tab", { name: "Key values" }));
+    const grid = screen.getByRole("table", { name: "Key values" });
+    const symbols = within(grid).getAllByRole("row").map((r) => r.querySelector(".kv-symbol")!.textContent);
+    expect(symbols).toEqual(["ncsm", "MN,csm,Rd", "criterion (B.28)", "formula"]);
+  });
+
+  it("shows the decision path of the response and ends in the verdict", async () => {
+    const user = userEvent.setup();
+    mount("combined", { runs: { combined: done(combinedIB23) } });
+    await user.click(await screen.findByRole("tab", { name: "How the rule was chosen" }));
+    expect(document.querySelectorAll(".chain-step").length).toBe(combinedIB23.decision_path.length + 1);
+    expect(document.querySelector(".chain-step.result")).toHaveTextContent("Satisfied");
+  });
+
+  it("renders the formulas of the full working with KaTeX and falls back to the text where there is no latex", async () => {
+    const user = userEvent.setup();
+    const bare = { ...combinedIB23, trace: combinedIB23.trace.map((t, i) => (i === combinedIB23.trace.length - 1 ? { ...t, latex: "" } : t)) };
+    mount("combined", { runs: { combined: done(bare) } });
+    await user.click(await screen.findByRole("tab", { name: "Full working" }));
+    const rows = within(screen.getByRole("tabpanel")).getAllByRole("row");
+    expect(rows[1].querySelector(".katex")).not.toBeNull();
+    expect(rows.at(-1)!.querySelector(".katex")).toBeNull();
+    expect(rows.at(-1)).toHaveTextContent(/criterion/);
   });
 });
