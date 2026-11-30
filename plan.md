@@ -36,6 +36,7 @@ Rules that stay in force (from the README and the project notes):
 | B.6.4.1 | B.21 to B.24 | Combined loading, rectangular hollow sections | DONE 2026-11-29 (engine, service, `POST /api/v1/combined`; no UI fields yet; section 9, "Decided 2026-11-29 (B.6.4.1)") |
 | B.6.4.2 | B.25 to B.27, plus B.23 and B.24 with I-section values | Combined loading, I-sections | DONE 2026-11-29 (engine, service, `POST /api/v1/combined`; no UI fields yet; section 9, "Decided 2026-11-29 (B.6.4.2)") |
 | B.6.4.3 | B.28, B.29 | Combined loading, circular hollow sections | DONE 2026-11-29 (engine, service, `POST /api/v1/combined`; no UI fields yet; section 9, "Decided 2026-11-29 (B.6.4.3)") |
+| 7.4.3.5 | 7.7 to 7.12, Table 9.1 | CSM strain limits for plastic zone analysis | DONE 2026-11-29 (backend: `services.run_plastic_zone`, `POST /api/v1/plastic-zone-strain-limits`; no UI fields yet) |
 
 ## 2. Formula sheet (verified against the page images)
 

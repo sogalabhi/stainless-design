@@ -343,6 +343,69 @@
       "why": "B.2 applies Annex B where λ̄ does not exceed λ̄0 of Table 8.3, so that buckling can be ignored. Without it that check is reported as not checked.",
       "where": "Member design (8.3.2.1), from the elastic critical force N_cr. It is outside Annex B, so you work it out and give it here.",
       "source": "Outside EN 1993-1-4: you provide it"
+    },
+    "plasticZoneSection": {
+      "name": "Section for the plastic zone strain limits",
+      "what": "Whether the section is a doubly symmetric I-section or a rectangular hollow section.",
+      "why": "The plastic zone strain limits of 7.4.3.5 apply only to these two shapes. Any other shape is reported as not applicable, with the reason.",
+      "where": "7.4.3.5(1). Choose the shape of the section in your plastic zone analysis.",
+      "source": "In EN 1993-1-4 (7.4.3.5(1))"
+    },
+    "materialModel": {
+      "name": "Material model of the analysis",
+      "what": "The stress-strain model your plastic zone analysis uses: the bilinear model or the two-stage Ramberg–Osgood model.",
+      "why": "The bilinear model gives ε_csm from Formula B.6 with the limit 1,0. The two-stage model uses Formula (7.9), with n from Table 9.1 and σ.",
+      "where": "7.4.3.3 for the bilinear model, 7.4.3.4 for the two-stage model. It must match the model of your analysis.",
+      "source": "In EN 1993-1-4 (7.4.3.3, 7.4.3.4)"
+    },
+    "epsEd": {
+      "name": "Design strain ε_Ed",
+      "what": "The maximum longitudinal compressive strain from your plastic zone analysis, as a strain and not a multiple of ε_y.",
+      "why": "Formula (7.8) compares it with ε_csm, and Formula (7.10) with ρ_csm ε_csm. It is the first check of 7.4.3.5.",
+      "where": "7.4.3.5(4) and (5): averaged over the buckling length L_b,cs. You type the value; it is not computed here.",
+      "source": "Outside EN 1993-1-4: you provide it"
+    },
+    "sigmaMax": {
+      "name": "Maximum compressive stress σ",
+      "what": "The highest compressive stress in your plastic zone analysis, in N/mm².",
+      "why": "Only Formula (7.9) for the two-stage model uses it, through (σ/f_y)^n. The bilinear model does not need it.",
+      "where": "From your plastic zone analysis, the maximum compressive stress. You type the value; it is not computed here.",
+      "source": "Outside EN 1993-1-4: you provide it"
+    },
+    "vEd": {
+      "name": "Design shear force V_Ed",
+      "what": "The design shear force on the section from your analysis, in N.",
+      "why": "With V_pl,Rd it gives ρ and ρ_csm, which reduce the strain limit in Formulae (7.10) to (7.12). Give both or neither.",
+      "where": "7.4.3.5(6). From your analysis; without it the shear check is reported as not checked.",
+      "source": "Outside EN 1993-1-4: you provide it"
+    },
+    "vPlRd": {
+      "name": "Plastic shear resistance V_pl,Rd",
+      "what": "The plastic shear resistance of the section, in N.",
+      "why": "With V_Ed it gives ρ and ρ_csm (Formulae 7.10 to 7.12). Give both or neither.",
+      "where": "Typed from your own shear resistance calculation; the shear resistance formulas are outside this tool.",
+      "source": "Outside EN 1993-1-4: you provide it"
+    },
+    "fD": {
+      "name": "Design action F_d",
+      "what": "The design action on the structure from your analysis, in the same unit as F_Rk.",
+      "why": "Formula (7.7) checks F_d against F_Rd = F_Rk / γ_M1. Give F_d, F_Rk and γ_M1 together, or none.",
+      "where": "7.4.3.5(2). From your analysis; typed, never estimated, and the check is not made without all three.",
+      "source": "Outside EN 1993-1-4: you provide it"
+    },
+    "fRk": {
+      "name": "Characteristic resistance F_Rk",
+      "what": "The characteristic resistance of the structure, in the same unit as F_d.",
+      "why": "Formula (7.7) divides it by γ_M1 to give F_Rd. Give F_Rk, γ_M1 and F_d together, or none.",
+      "where": "7.4.3.5(2). From your structural design; typed, the tool does not derive it.",
+      "source": "Outside EN 1993-1-4: you provide it"
+    },
+    "gammaM1": {
+      "name": "Partial factor γM1",
+      "what": "The partial safety factor applied to the resistance of the structure.",
+      "why": "Formula (7.7) uses it to turn F_Rk into F_Rd = F_Rk / γ_M1. Give it with F_d and F_Rk, or none.",
+      "where": "7.4.3.5(2). From your design standard or National Annex; typed, no default is given here.",
+      "source": "Outside EN 1993-1-4: you provide it"
     }
   }
 }

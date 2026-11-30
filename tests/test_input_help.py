@@ -18,6 +18,8 @@ DOCK_KEYS = {
     "naDepth", "elasticAxis", "plasticAxis", "designAxisMethod", "symmetricAboutAxis",
     "nEd", "myEd", "mzEd", "mEd", "iB", "iTf",
     "memberType", "lambdaMember",
+    "plasticZoneSection", "materialModel", "epsEd", "sigmaMax", "vEd", "vPlRd",
+    "fD", "fRk", "gammaM1",
 }  # fmt: skip
 
 PARTS = ("what", "why", "where", "source")

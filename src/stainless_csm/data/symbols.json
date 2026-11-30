@@ -1874,6 +1874,132 @@
       ],
       "detail": "The λ̄ you give for the axis is compared with λ̄0 of Table 8.3 for your member type and steel family. Not above the limit: buckling may be ignored and Annex B covers the member. Above it: buckling governs and Annex B alone does not cover the member (use 8.3.2).",
       "diagram": "section"
+    },
+    {
+      "group": "Plastic zone strain limits (7.4.3.5)",
+      "symbol": "λ_p,cs,max",
+      "latex": "\\bar\\lambda_{p,cs,\\max}",
+      "name": "Upper slenderness limit of the plastic zone route",
+      "meaning": "The largest cross-section slenderness λ_p,cs the plastic zone strain limits accept: 1.0.",
+      "unit": "-",
+      "clause": "7.4.3.5",
+      "topics": [
+        "bending"
+      ],
+      "detail": "7.4.3.5(3) lowers the upper slenderness limit of Annex B to 1,0 when the strain limits are used for plastic zone analysis. A section above it is refused, with the reason, and the cross-section resistance of 8.2 applies instead.",
+      "diagram": "base_curve"
+    },
+    {
+      "group": "Plastic zone strain limits (7.4.3.5)",
+      "symbol": "n",
+      "latex": "n",
+      "name": "Strain hardening exponent",
+      "meaning": "Exponent of the two-stage Ramberg–Osgood curve: 14 ferritic, 7 austenitic, 8 duplex (Table 9.1).",
+      "unit": "-",
+      "clause": "7.4.3.5",
+      "topics": [
+        "bending"
+      ],
+      "detail": "n sets how sharply the stress-strain curve bends over after the proof strength in the two-stage Ramberg–Osgood model of 7.4.3.4. Table 9.1 gives it by steel family, so the tool looks it up from the material; it is not typed. It appears only in Formula (7.9).",
+      "diagram": "csm_curve"
+    },
+    {
+      "group": "Plastic zone strain limits (7.4.3.5)",
+      "symbol": "σ",
+      "latex": "\\sigma",
+      "name": "Maximum compressive stress",
+      "meaning": "The largest compressive stress in your analysis, in N/mm²; an input, used by Formula (7.9) only.",
+      "unit": "N/mm²",
+      "clause": "7.4.3.5",
+      "topics": [
+        "bending"
+      ],
+      "detail": "σ is the highest compressive stress the member reaches in your plastic zone analysis, typed in N/mm². Formula (7.9) uses it through (σ/f_y)^n to add the hardening part of the strain limit for the two-stage Ramberg–Osgood model. The bilinear model does not use it.",
+      "diagram": "csm_curve"
+    },
+    {
+      "group": "Plastic zone strain limits (7.4.3.5)",
+      "symbol": "ε_Ed/ε_csm",
+      "latex": "\\varepsilon_{Ed}/\\varepsilon_{csm}",
+      "name": "Strain check",
+      "meaning": "Design strain over the CSM strain limit (7.8); satisfied when it is 1.0 or less.",
+      "unit": "-",
+      "clause": "7.4.3.5",
+      "topics": [
+        "bending"
+      ],
+      "detail": "Formula (7.8) compares the strain ε_Ed from your plastic zone analysis with the CSM strain limit ε_csm. A value of 1.0 or less is satisfied. ε_Ed is the maximum longitudinal compressive strain, averaged over the buckling length L_b,cs as 7.4.3.5 requires; it is typed, not computed here.",
+      "diagram": "base_curve"
+    },
+    {
+      "group": "Plastic zone strain limits (7.4.3.5)",
+      "symbol": "ρ",
+      "latex": "\\rho",
+      "name": "Shear reduction parameter",
+      "meaning": "Shear ratio term (2V_Ed/V_pl,Rd − 1)²; zero at half the plastic shear resistance, 1 at the full one.",
+      "unit": "-",
+      "clause": "7.4.3.5",
+      "topics": [
+        "bending"
+      ],
+      "detail": "ρ measures how far the design shear force V_Ed goes beyond half the plastic shear resistance V_pl,Rd, in Formula (7.12): ρ = (2V_Ed/V_pl,Rd − 1)². It is zero at half the shear resistance and 1 at the full resistance. It feeds only the strain limit reduction of Formula (7.11).",
+      "diagram": "bending"
+    },
+    {
+      "group": "Plastic zone strain limits (7.4.3.5)",
+      "symbol": "ρ_csm",
+      "latex": "\\rho_{csm}",
+      "name": "Strain limit reduction for shear",
+      "meaning": "Bending–shear factor on the CSM strain limit (7.11); 1.0 when V_Ed is at most half V_pl,Rd.",
+      "unit": "-",
+      "clause": "7.4.3.5",
+      "topics": [
+        "bending"
+      ],
+      "detail": "ρ_csm = 0,5 / (0,5 + ρ) is Formula (7.11). It scales the CSM strain limit down when the shear force is more than half the plastic shear resistance, which makes the bending–shear criterion of 7.10 stricter. At or below half the resistance it is 1.0 and the limit is unchanged.",
+      "diagram": "bending"
+    },
+    {
+      "group": "Plastic zone strain limits (7.4.3.5)",
+      "symbol": "ε_Ed/(ρ_csm ε_csm)",
+      "latex": "\\varepsilon_{Ed}/(\\rho_{csm}\\varepsilon_{csm})",
+      "name": "Bending–shear strain check",
+      "meaning": "Design strain over the shear-reduced CSM strain limit (7.10); satisfied when it is 1.0 or less.",
+      "unit": "-",
+      "clause": "7.4.3.5",
+      "topics": [
+        "bending"
+      ],
+      "detail": "Formula (7.10) is the strain check of 7.8 with the strain limit reduced for shear, ρ_csm ε_csm. It is checked only when V_Ed and V_pl,Rd are both typed; without them it is reported as not checked. A value of 1.0 or less is satisfied.",
+      "diagram": "bending"
+    },
+    {
+      "group": "Plastic zone strain limits (7.4.3.5)",
+      "symbol": "F_Rd",
+      "latex": "F_{Rd}",
+      "name": "Design resistance of the structure",
+      "meaning": "The characteristic resistance F_Rk divided by the partial factor γ_M1; the value F_d is checked against.",
+      "unit": "as F_d",
+      "clause": "7.4.3.5",
+      "topics": [
+        "bending"
+      ],
+      "detail": "F_Rd is the design resistance used in the check of Formula (7.7): the characteristic resistance F_Rk divided by the partial factor γ_M1. F_Rk and γ_M1 are typed from your analysis, and the tool takes them as given. The unit is that of F_d.",
+      "diagram": "bending"
+    },
+    {
+      "group": "Plastic zone strain limits (7.4.3.5)",
+      "symbol": "F_d/F_Rd",
+      "latex": "F_d/F_{Rd}",
+      "name": "Resistance check",
+      "meaning": "Design action F_d over the design resistance F_Rd (7.7); satisfied when it is 1.0 or less.",
+      "unit": "-",
+      "clause": "7.4.3.5",
+      "topics": [
+        "bending"
+      ],
+      "detail": "Formula (7.7) checks the design action F_d against the design resistance F_Rd. A value of 1.0 or less is satisfied. It is checked only when F_d, F_Rk and γ_M1 are all typed; with any one missing it is reported as not checked.",
+      "diagram": "bending"
     }
   ]
 }

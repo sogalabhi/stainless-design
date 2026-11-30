@@ -27,6 +27,7 @@ Internal units are always **N, mm, N/mm²**. Conversion to kN happens only when 
 | B.6.4.1 | Combined bending and axial compression, rectangular hollow sections, Formulae B.21 to B.24 (B.21 or B.22 for one axis, B.23 for biaxial bending, B.24 for λ_p,cs above 0.60) | done 2026-11-29 (backend; website not yet): `POST /api/v1/combined` runs B.5 and B.6.2 in compression and B.5 and B.6.3 about each axis with a moment, then the criterion. N_Ed (compression only), M_y,Ed and M_z,Ed are typed; n_csm of 1 or more is "not satisfied" with the reason. b, h and t come from the template, the detected custom section, or typed values. **B.6.4 is the one place where a verdict (satisfied or not satisfied) is shown, and it is the Annex B criterion alone, not member buckling (8.3).** The response also carries the points of the interaction curves |
 | B.6.4.2 | Combined loading, I-sections: B.25 (major axis), B.26 and B.27 (minor axis), B.23 with α_csm,y = 2 and α_csm,z = 5 n_csm (not below 1), B.24 for λ_p,cs above 0.60 | done 2026-11-29 (backend; website not yet): the same `POST /api/v1/combined` with `section_type` "I-section". The flange width b and thickness t_f of a = (A − 2 b t_f) / A come from the template, or a drawn I with equal flanges, or are typed (`i_b`, `i_t_f`); for unequal flanges the tool asks you to type them, because the standard does not say which flange. B.25 is applied as a cap at M_csm,y,Rd (the standard prints "<"); n_csm of 1 or more (where B.27 gives zero) is "not satisfied" with the reason. Same verdict label: the Annex B criterion alone |
 | B.6.4.3 | Combined loading, circular hollow sections: B.28 (λ_c,cs up to 0.27, the boundary included) and B.29 (above it) | done 2026-11-29 (backend; website not yet): the same `POST /api/v1/combined` with `section_type` "circular hollow section". λ_c,cs is the tube slenderness of B.5.2 of the section in compression (the B.5 result behind N_csm,Rd, which is also N_csm,c,Rd), and M_csm,c,Rd is the design bending resistance of the tube (B.18 carries through), the same about every axis. Give the single moment `m_ed`, or `m_y_ed` and `m_z_ed`, whose resultant √(M_y,Ed² + M_z,Ed²) is used as M_Ed: **this resultant is not printed in Annex B**; it follows from the rotational symmetry of the tube, and the working says so. Both forms at once are refused. n_csm of 1 or more under B.28 is "not satisfied" with the reason; B.29 is linear. The response carries the B.28 curve and the B.29 line. **The whole of B.6.4 is now built.** Channels, T-sections and angles are outside B.6.4 (EN 1993-1-1, 8.2.9) |
+| 7.4.3.5 | CSM strain limits for plastic zone analysis, Formulae 7.7–7.12 and Table 9.1 | done (backend; no website fields yet). The cap is min(Ω, C₁ε_u/ε_y) on both routes; ε_Ed, σ, V_Ed, V_pl,Rd, F_d, F_Rk and γ_M1 are typed from the user's analysis |
 
 ### Inputs from outside Annex B (never assumed)
 
@@ -277,6 +278,20 @@ generated from it (`python -m stainless_csm.symbols`) and a test keeps the two i
 | λ_c,cs vs 0.60 | Tube slenderness against the B.5 limit: The check that a circular hollow section is slender enough for B.5.1 to apply (B.2); working step. | - | B.2(1), B.5.1 |
 | λ_LT vs 0.4 | Lateral-torsional slenderness against 0.4: The check that lateral-torsional buckling may be ignored (B.2); working step. | - | 8.3.3(3), cited in B.2 as 8.3.3.1(3) |
 | λ̄ vs λ̄0 | Member slenderness against Table 8.3: The check that flexural buckling may be ignored about one axis (B.2); working step. | - | 8.3.2.1(3), Table 8.3 |
+
+**Plastic zone strain limits (7.4.3.5)**
+
+| Symbol | Meaning | Unit | Clause |
+|---|---|---|---|
+| λ_p,cs,max | Upper slenderness limit of the plastic zone route: The largest cross-section slenderness λ_p,cs the plastic zone strain limits accept: 1.0. | - | 7.4.3.5 |
+| n | Strain hardening exponent: Exponent of the two-stage Ramberg–Osgood curve: 14 ferritic, 7 austenitic, 8 duplex (Table 9.1). | - | 7.4.3.5 |
+| σ | Maximum compressive stress: The largest compressive stress in your analysis, in N/mm²; an input, used by Formula (7.9) only. | N/mm² | 7.4.3.5 |
+| ε_Ed/ε_csm | Strain check: Design strain over the CSM strain limit (7.8); satisfied when it is 1.0 or less. | - | 7.4.3.5 |
+| ρ | Shear reduction parameter: Shear ratio term (2V_Ed/V_pl,Rd − 1)²; zero at half the plastic shear resistance, 1 at the full one. | - | 7.4.3.5 |
+| ρ_csm | Strain limit reduction for shear: Bending–shear factor on the CSM strain limit (7.11); 1.0 when V_Ed is at most half V_pl,Rd. | - | 7.4.3.5 |
+| ε_Ed/(ρ_csm ε_csm) | Bending–shear strain check: Design strain over the shear-reduced CSM strain limit (7.10); satisfied when it is 1.0 or less. | - | 7.4.3.5 |
+| F_Rd | Design resistance of the structure: The characteristic resistance F_Rk divided by the partial factor γ_M1; the value F_d is checked against. | as F_d | 7.4.3.5 |
+| F_d/F_Rd | Resistance check: Design action F_d over the design resistance F_Rd (7.7); satisfied when it is 1.0 or less. | - | 7.4.3.5 |
 <!-- symbols:end -->
 
 ## Layout
@@ -477,6 +492,7 @@ The API port is 8100 (8000 is often taken by other dev servers); change it with
 | POST | `/api/v1/summary` | B.1 to B.3: one material and the inputs of each load case (as their own endpoints take them, without the material), optional `member_type` and `member_lambda_major` / `member_lambda_minor`. Returns `cases` (each *computed* with its resistances named as B.3(1), or *not_applicable* / *waiting* / *invalid*, with `reason`, `missing` and `decision_path`), the combined `verdict` as B.3(2), and `scope` (checks with status, reason and clause, the B.3(3) notes, and their working). Missing inputs never become defaults |
 | GET | `/api/v1/member-types` | Table 8.3: the member types and λ̄0 by axis and steel family |
 | POST | `/api/v1/section-comparison` | B.5 and B.4 for the section made thicker and thinner (t_w, t_f and t are multiplied; c is derived again at each point) |
+| POST | `/api/v1/plastic-zone-strain-limits` | 7.4.3.5, Formulae 7.7 to 7.12 and Table 9.1; ε_Ed, σ, V_Ed, V_pl,Rd, F_d, F_Rk and γ_M1 are typed |
 
 Domain errors come back as HTTP 422 with a plain message and an `error_type`. Interactive docs are
 served at `/docs`. After changing the schemas, regenerate the TypeScript types:
