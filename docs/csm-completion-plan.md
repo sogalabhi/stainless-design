@@ -4,7 +4,7 @@ Written 2026-11-30. Scope: EN 1993-1-4:2025 Annex B and the clauses that use the
 not in the standard is a typed input or a cited source; every number names its clause; one commit per step; time
 and tokens in `docs/clause-timing.md`.
 
-## What is left in the engine
+## What is left in the engine (first draft; the order below supersedes it)
 
 | # | Item | Size | Model |
 |---|---|---|---|
