@@ -31,6 +31,22 @@ catalogue exposes raw dimensions only):
   thickness. This is slightly conservative.
 * Channel: b = B (from the back of the web to the tip, as drawn), d = h - 2 tf.
 * Equal angle: b = d = leg length A (Fig. 2A draws both legs full), t = leg thickness.
+* Square and rectangular hollow sections (IS 4923, "SHS" / "RHS"): Fig. 2A draws b and d for
+  a rectangular hollow section between the inner faces of the walls, with no corner radius
+  deducted: b = B - 2t (flat width of the flange walls) and d = D - 2t (clear depth of the
+  webs). This is read from the drawing; the IS 4923 outer radius is 2t and the flat part of
+  the wall is B - 4t, so using B - 2t is slightly conservative. Table 2 ii names the "web of
+  I, channel, H, box or RHS" and has no separate row for the flange of a box. The wall that
+  lies parallel to the neutral axis (the compression flange, an internal element under
+  uniform compression) is therefore classified with the axial-compression limits of row ii
+  (27 / 33 / 37 epsilon); the wall perpendicular to the neutral axis uses the non-uniform
+  stress, neutral axis at mid-depth limits (70 / 80 / 117 epsilon) in bending and the axial
+  limits in compression. For minor-axis bending the roles of the two wall pairs swap. Class 4:
+  every compression wall wider than 37 eps t (b in Fig. 2C) keeps an effective width 37 eps t,
+  split half to each end; the same idealised sharp-cornered box as ``sections.py`` is used
+  for the effective modulus, scaled to the printed IS 4923 Z. Plastic moduli are the printed
+  S. Shear area from 15.4.1.1 b); combined N + M from 16.3.1.2 d) and Table 17 iii.
+  Slender webs (d/t > 67 eps, 15.4.2) raise NotImplementedError; no IS 4923 row reaches it.
 * Thickness for the yield stress band: the largest plate thickness of the section (flange or
   web, or the angle thickness), which gives the lowest fy of the section.
 * Where the geometry of an effective section is needed (Class 4 modulus, 10.7.1 b), the same
@@ -62,6 +78,12 @@ _WEB_BENDING: _Limits = (
     80.0,
     117.0,
     "Table 2 ii, web, non-uniform stress, neutral axis at mid-depth",
+)
+_BOX_UNIFORM: _Limits = (
+    27.0,
+    33.0,
+    37.0,
+    "Table 2 ii (box or RHS), wall under uniform compression, inside width / t",
 )
 _ANGLE_BENDING: _Limits = (8.7, 9.7, 14.5, "Table 2 iii, angle in bending")
 _ANGLE_AXIAL_LEG: _Limits = (None, None, 14.5, "Table 2 iv, single angle in compression")
@@ -161,6 +183,12 @@ class _Dims:
 
 
 def _dims(s: CatalogueSection) -> _Dims:
+    if s.is_hollow:
+        assert s.h is not None and s.b is not None and s.t is not None
+        # b_class and out_geom: clear inside width B - 2t (Fig. 2A), see the module docstring.
+        return _Dims(
+            s.shape, s.b, s.h, s.t, s.t, s.h - 2 * s.t, s.b - 2 * s.t, s.b - 2 * s.t, 0, s.t
+        )
     if s.shape == "equal_angle":
         assert s.leg is not None and s.t is not None
         return _Dims("equal_angle", 0, 0, 0, 0, 0, s.leg, s.leg, s.leg, s.t)
@@ -270,6 +298,55 @@ def _major_flanges(
     return [one(0.0, dm.tf, reduce_bot), one(dm.h - dm.tf, dm.h, reduce_top)]
 
 
+def _hollow_effective_modulus(
+    s: CatalogueSection, eps: float, axis: Literal["major", "minor"], include_web: bool
+) -> float:
+    """Effective modulus of a hollow section, mm3 (10.7.1 b, Fig. 2C).
+
+    Idealised sharp-cornered box dd x bb (dd along the bending plane; the box is transposed for
+    minor-axis bending). The compression flange (and the tension flange too when ``include_web``
+    marks axial compression) keeps an effective width 37 eps t split half to each end; the
+    webs are reduced the same way only when ``include_web``. Modulus to the compression fibre,
+    scaled by printed Ze / idealised Ze, never above the printed Ze.
+    """
+    dm = _dims(s)
+    t = dm.t
+    dd, bb = (dm.h, dm.big_b) if axis == "major" else (dm.big_b, dm.h)
+    half = _B_WEB * eps * t / 2
+    flange_slender = (bb - 2 * t) / t > _B_WEB * eps
+    web_slender = (dd - 2 * t) / t > _B_WEB * eps
+
+    def flange(y0: float, y1: float, reduce: bool) -> list[_Rect]:
+        if reduce and flange_slender:
+            return [(0.0, t + half, y0, y1), (bb - t - half, bb, y0, y1)]
+        return [(0.0, bb, y0, y1)]
+
+    def web(x0: float, x1: float) -> list[_Rect]:
+        if include_web and web_slender:
+            hw = min(half, (dd - 2 * t) / 2)
+            return [(x0, x1, t, t + hw), (x0, x1, dd - t - hw, dd - t)]
+        return [(x0, x1, t, dd - t)]
+
+    gross: list[_Rect] = [
+        (0.0, bb, 0.0, t),
+        (0.0, bb, dd - t, dd),
+        (0.0, t, t, dd - t),
+        (bb - t, bb, t, dd - t),
+    ]
+    rects = [
+        *flange(0.0, t, include_web),
+        *flange(dd - t, dd, True),
+        *web(0.0, t),
+        *web(bb - t, bb),
+    ]
+    _, c_g, i_g, _, hi_g = _props(gross, "y")
+    _, c_e, i_e, _, hi_e = _props(rects, "y")
+    z_gross = i_g / (hi_g - c_g)
+    z_eff = i_e / (hi_e - c_e)
+    w_el = s.w_el_major if axis == "major" else s.w_el_minor
+    return min(w_el, w_el * z_eff / z_gross)
+
+
 def _effective_modulus(
     s: CatalogueSection,
     eps: float,
@@ -282,6 +359,8 @@ def _effective_modulus(
     Section modulus of the effective rectangles to the extreme compression fibre of the gross
     section, lowest over the two senses of the moment, scaled by printed Ze / idealised Ze.
     """
+    if s.is_hollow:
+        return _hollow_effective_modulus(s, eps, axis, include_web)
     coord: Literal["x", "y"] = "y" if axis == "major" or s.shape == "equal_angle" else "x"
     w_el = s.w_el_major if axis == "major" else s.w_el_minor
     gross = _gross_rects(s)
@@ -386,6 +465,22 @@ def classify(
             elements.append(_element("leg b", "b/t", dm.leg / dm.t, eps, _ANGLE_BENDING))
             elements.append(_element("leg d", "d/t", dm.leg / dm.t, eps, _ANGLE_BENDING))
             notes.append("Table 2 iii: both criteria must be satisfied.")
+    elif section.is_hollow:
+        wide, deep = dm.b_class, dm.d  # B - 2t and D - 2t
+        if action == "compression":
+            elements.append(_element("flange walls", "b/t", wide / dm.t, eps, _BOX_UNIFORM))
+            elements.append(_element("web walls", "d/t", deep / dm.t, eps, _BOX_UNIFORM))
+        elif action == "bending_major":
+            elements.append(_element("flange walls", "b/t", wide / dm.t, eps, _BOX_UNIFORM))
+            elements.append(_element("web walls", "d/t", deep / dm.t, eps, _WEB_BENDING))
+        else:
+            elements.append(_element("side walls", "d/t", deep / dm.t, eps, _BOX_UNIFORM))
+            elements.append(_element("top and bottom walls", "b/t", wide / dm.t, eps, _WEB_BENDING))
+            notes.append("Minor axis: the wall pairs swap roles (flange walls become the webs).")
+        notes.append(
+            "Hollow section: b = B - 2t, d = D - 2t (Fig. 2A, no corner radius deducted); the "
+            "compression flange uses the row ii axial limits (no separate box flange row)."
+        )
     else:
         elements.append(_element("flange outstand", "b/tf", dm.b_class / dm.tf, eps, _FLANGE))
         if action == "compression":
@@ -503,6 +598,16 @@ def _effective_area(section: CatalogueSection, eps: float) -> tuple[float, float
                     "Fig. 2C, Table 2 iv",
                 )
             )
+    elif section.is_hollow:
+        e = _B_WEB * eps * dm.t
+        for label, width in (("flange walls", dm.b_class), ("web walls", dm.d)):
+            if width / dm.t > _B_WEB * eps:
+                ded = 2 * (width - e) * dm.t
+                deduction += ded
+                rows.append(_row(f"b_eff ({label})", "37 eps t per wall", e, "mm", "Fig. 2C"))
+                rows.append(
+                    _row(f"dA ({label})", "2 (width - b_eff) t", ded, "mm2", "10.7.1 b) 1)")
+                )
     else:
         n_out = 4 if section.shape == "I" else 2
         if dm.b_class / dm.tf > _A_FLANGE * eps:
@@ -579,6 +684,16 @@ def _guard_shear_buckling(section: CatalogueSection, eps: float) -> None:
         )
 
 
+def _guard_hollow_web(section: CatalogueSection, eps: float, axis: str) -> None:
+    dm = _dims(section)
+    web = dm.d if axis == "major" else dm.b_class
+    if web / dm.t > _SHEAR_BUCKLING_D_TW * eps:
+        raise NotImplementedError(
+            f"{section.designation}: web d/t = {web / dm.t:.1f} exceeds 67 eps; shear buckling "
+            "(15.4.2) is not implemented"
+        )
+
+
 def _bending(
     section: CatalogueSection,
     grade: Is800Grade,
@@ -588,17 +703,24 @@ def _bending(
     include_web: bool = False,
 ) -> Is800Resistance:
     cls = classify(section, grade, "bending_major" if axis == "major" else "bending_minor")
-    if axis == "major" or section.shape == "equal_angle":
+    if section.is_hollow:
+        _guard_hollow_web(section, cls.epsilon, axis)
+    elif axis == "major" or section.shape == "equal_angle":
         _guard_shear_buckling(section, cls.epsilon)
     section_class = max(cls.governing_class, class_override or 0)
     zp = section.w_pl_major if axis == "major" else section.w_pl_minor
     ze = section.w_el_major if axis == "major" else section.w_el_minor
     fy = cls.fy
     cap = 1.2 if beam_type == "simply_supported" else 1.5
+    if section.is_hollow:
+        zp_source, ze_source = "printed plastic modulus S (IS 4923)", "printed Z (IS 4923)"
+    else:
+        zp_source = "plastic modulus, idealised section (sections.py)"
+        ze_source = "elastic modulus (SP 6(1) printed)"
     trace: list[TraceRow] = [
         *cls.trace,
-        _row("Z_p", "plastic modulus, idealised section (sections.py)", zp, "mm3", "15.2.1.2"),
-        _row("Z_e", "elastic modulus (SP 6(1) printed)", ze, "mm3", "15.2.1.2"),
+        _row("Z_p", zp_source, zp, "mm3", "15.2.1.2"),
+        _row("Z_e", ze_source, ze, "mm3", "15.2.1.2"),
         _row("gamma_m0", "partial factor, yielding", GAMMA_M0, "-", "Table 5 i"),
     ]
     notes: list[str] = []
@@ -630,6 +752,11 @@ def _bending(
         )
         if section.shape == "equal_angle":
             notes.append("Angle Class 4: both legs reduced to 14.5 eps t, lowest sense of moment.")
+        if section.is_hollow:
+            notes.append(
+                "Hollow Class 4: compression flange reduced to an effective width 37 eps t "
+                "(Fig. 2C), sharp-cornered box scaled to the printed Z."
+            )
     md = z_used * fy / GAMMA_M0
     trace.append(_row("M_d", "Z_used f_y / gamma_m0", md, "N mm", clause))
     return Is800Resistance(
@@ -662,9 +789,11 @@ def bending_resistance_minor(
 def shear_resistance(
     section: CatalogueSection, grade: Is800Grade, axis: Literal["major", "minor"] = "major"
 ) -> Is800Resistance:
-    """V_d = A_v f_yw / (sqrt(3) gamma_m0) (15.4, 15.4.1), I and channel, hot rolled.
+    """V_d = A_v f_yw / (sqrt(3) gamma_m0) (15.4, 15.4.1), I and channel (hot rolled), hollow.
 
-    A_v = h tw (major axis) or 2 b tf (minor axis) from 15.4.1.1 a). Angles are not covered by
+    A_v = h tw (major axis) or 2 b tf (minor axis) from 15.4.1.1 a); for a rectangular hollow
+    section A h / (b + h) (loaded parallel to the depth) or A b / (b + h) (parallel to the
+    width) from 15.4.1.1 b), with the printed area. Angles are not covered by
     15.4.1.1 and raise ValueError; webs with d/tw > 67 eps raise NotImplementedError.
     """
     if section.shape == "equal_angle":
@@ -672,6 +801,19 @@ def shear_resistance(
     dm = _dims(section)
     fy = grade.fy_at(_governing_thickness(section))
     eps = math.sqrt(250.0 / fy)
+    if section.is_hollow:
+        _guard_hollow_web(section, eps, axis)
+        if axis == "major":
+            av, expr = section.area_mm2 * dm.h / (dm.big_b + dm.h), "A h / (b + h)"
+        else:
+            av, expr = section.area_mm2 * dm.big_b / (dm.big_b + dm.h), "A b / (b + h)"
+        vd = av * fy / (math.sqrt(3.0) * GAMMA_M0)
+        trace = (
+            _row("A_v", expr, av, "mm2", "15.4.1.1 b)"),
+            _row("f_yw", grade.name, fy, "MPa", "Table 1 viii"),
+            _row("V_d", "A_v f_yw / (sqrt(3) gamma_m0)", vd, "N", "15.4, 15.4.1"),
+        )
+        return Is800Resistance(f"shear_{axis}", vd, "N", "15.4.1", 0, False, fy, trace, ())
     if axis == "major":
         _guard_shear_buckling(section, eps)
         av, expr = dm.h * dm.tw, "h tw"
@@ -750,12 +892,50 @@ def _interaction(
             )
         )
         return value, "16.3.1.1, 16.3.1.2 c), Table 17", rows
+    if cls <= 2 and section.is_hollow and n_r < 1.0:
+        return _hollow_interaction(section, n_r, m_maj, md_maj, m_min, md_min, rows)
     value = n_r + r_min + r_maj
     clause = "16.3.1.3" if cls == 3 else "16.3.1.1 (conservative linear form)"
     if cls == 4:
         clause = "16.3.1.3 applied to effective properties (reading of the standard)"
     rows.append(_row("U", "N/N_d + M_y/M_dy + M_z/M_dz", value, "-", clause))
     return value, clause, rows
+
+
+def _hollow_interaction(
+    section: CatalogueSection,
+    n_r: float,
+    m_maj: float,
+    md_maj: float,
+    m_min: float,
+    md_min: float,
+    rows: list[TraceRow],
+) -> tuple[float, str, list[TraceRow]]:
+    """16.3.1.1 with 16.3.1.2 d) and Table 17 iii for a Class 1 or 2 rectangular hollow section."""
+    dm = _dims(section)
+    area = section.area_mm2
+    a_f = min(0.5, (area - 2 * dm.h * dm.tw) / area)
+    a_w = min(0.5, (area - 2 * dm.big_b * dm.tf) / area)
+    mndy = min(md_min, md_min * (1.0 - n_r) / (1.0 - 0.5 * a_f))
+    mndz = min(md_maj, md_maj * (1.0 - n_r) / (1.0 - 0.5 * a_w))
+    denom = 1.0 - 1.13 * n_r**2
+    alpha = 6.0 if denom <= 0 else min(6.0, 1.66 / denom)
+    t_min = m_min / mndy if m_min > 0 else 0.0
+    t_maj = m_maj / mndz if m_maj > 0 else 0.0
+    rows.append(_row("M_ndy", "min(M_dy, M_dy (1-n)/(1-0.5 a_f))", mndy, "N mm", "16.3.1.2 d)"))
+    rows.append(_row("M_ndz", "min(M_dz, M_dz (1-n)/(1-0.5 a_w))", mndz, "N mm", "16.3.1.2 d)"))
+    rows.append(
+        _row("alpha_1 = alpha_2", "min(6, 1.66/(1 - 1.13 n^2))", alpha, "-", "Table 17 iii")
+    )
+    if t_min == 0.0 or t_maj == 0.0:
+        # One term only: report the base ratio (pass/fail identical to term <= 1).
+        value = max(t_min, t_maj)
+        formula = "(M/M_nd)^alpha <= 1 (single term: base ratio)"
+    else:
+        value = t_min**alpha + t_maj**alpha
+        formula = "(M_y/M_ndy)^alpha_1 + (M_z/M_ndz)^alpha_2"
+    rows.append(_row("U", formula, value, "-", "16.3.1.1"))
+    return value, "16.3.1.1, 16.3.1.2 d), Table 17 iii", rows
 
 
 def check(
@@ -892,7 +1072,7 @@ def _tension_nd(tens: Is800Resistance | None) -> float:
 def _reduce_for_shear(
     section: CatalogueSection, grade: Is800Grade, v_ed: float, md: float, section_class: int
 ) -> tuple[float, list[str]]:
-    """M_dv of 16.2 for V_Ed > 0.6 V_d (I and channel, major axis, Class 1 to 3)."""
+    """M_dv of 16.2 for V_Ed > 0.6 V_d (I and channel, major axis, Class 1 to 3; hollow Class 3)."""
     vres = shear_resistance(section, grade, "major")
     if v_ed <= 0.6 * vres.value:
         return md, ["V_Ed <= 0.6 V_d: no moment reduction (16.2.1)."]
@@ -902,6 +1082,11 @@ def _reduce_for_shear(
     ze = section.w_el_major
     if section_class == 3:
         return ze * fy / GAMMA_M0, ["V_Ed > 0.6 V_d: M_dv = Z_e f_y / gamma_m0 (16.2.2 b)."]
+    if section.is_hollow:
+        raise NotImplementedError(
+            "high shear (V_Ed > 0.6 V_d) with a Class 1 or 2 hollow section: M_fd of 16.2.2 a) "
+            "for the area outside the shear area is not implemented"
+        )
     dm = _dims(section)
     mfd = dm.big_b * dm.tf * (dm.h - dm.tf) * fy / GAMMA_M0
     beta = (2.0 * v_ed / vres.value - 1.0) ** 2

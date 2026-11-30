@@ -22,7 +22,11 @@ from stainless_csm.comparison.is800 import (
     classify,
     shear_resistance,
 )
-from stainless_csm.comparison.sections import CatalogueSection, load_catalogue
+from stainless_csm.comparison.sections import (
+    CatalogueSection,
+    load_catalogue,
+    load_hollow_catalogue,
+)
 
 G = 1.10  # Table 5 i
 
@@ -334,3 +338,164 @@ def test_every_trace_row_has_five_strings_and_a_clause() -> None:
         for row in res.trace:
             assert len(row) == 5 and all(isinstance(x, str) for x in row)
             assert row[4], row
+
+
+# ----------------------------------------------------------------------------------------------
+# IS 4923 hollow sections (Fig. 2A: b = B - 2t, d = D - 2t; Table 2 ii; 15.4.1.1 b); 16.3.1.2 d))
+# ----------------------------------------------------------------------------------------------
+
+
+def _hs(designation: str) -> CatalogueSection:
+    (s,) = [x for x in load_hollow_catalogue() if x.designation == designation]
+    return s
+
+
+def test_hollow_classification_100x50x3_2() -> None:
+    # t = 3.2 -> fy 250, eps = 1. Flange walls b/t = (50 - 6.4)/3.2 = 13.625; web walls
+    # d/t = (100 - 6.4)/3.2 = 29.25.
+    # Compression (Table 2 ii axial 27 / 33 / 37): flange Class 1, web 27 < 29.25 <= 33 Class 2.
+    # Major bending: flange 13.625 <= 27 Class 1; web (mid-depth, 70) 29.25 <= 70 Class 1.
+    # Minor bending: side walls (D - 2t)/t = 29.25 axial row Class 2; top and bottom walls
+    # 13.625 <= 70 Class 1.
+    s = _hs("100.0 x 50.0 x 3.2")
+    comp = classify(s, E250, "compression")
+    assert [e.ratio for e in comp.elements] == [pytest.approx(13.625), pytest.approx(29.25)]
+    assert [e.element_class for e in comp.elements] == [1, 2]
+    assert comp.governing_class == 2
+    maj = classify(s, E250, "bending_major")
+    assert [e.element_class for e in maj.elements] == [1, 1]
+    assert maj.governing_class == 1
+    mnr = classify(s, E250, "bending_minor")
+    assert mnr.governing_class == 2
+    assert [e.element_class for e in mnr.elements] == [2, 1]
+    assert comp.governing_thickness == 3.2 and comp.fy == 250.0
+
+
+def test_hollow_class_3_and_4_boundaries() -> None:
+    # 180 x 180 x 5: (180 - 10)/5 = 34 -> 33 < 34 <= 37 Class 3 (all actions, uniform walls).
+    # 180 x 180 x 4: (180 - 8)/4 = 43 > 37 -> Class 4.
+    # 127 x 50 x 3.6: web (127 - 7.2)/3.6 = 33.28 > 33 -> Class 3 in compression, but only
+    # 33.28 <= 70 in bending, flange (50 - 7.2)/3.6 = 11.9 -> Class 1.
+    s5, s4, rh = _hs("180 x 180 x 5"), _hs("180 x 180 x 4"), _hs("127.0 x 50.0 x 3.6")
+    for action in ("compression", "bending_major", "bending_minor"):
+        assert classify(s5, E250, action).governing_class == 3  # type: ignore[arg-type]
+        assert classify(s4, E250, action).governing_class == 4  # type: ignore[arg-type]
+    assert classify(rh, E250, "compression").governing_class == 3
+    assert classify(rh, E250, "bending_major").governing_class == 1
+
+
+def test_all_88_hollow_sections_classify_and_resist() -> None:
+    sections = load_hollow_catalogue()
+    assert len(sections) == 88
+    for s in sections:
+        for action in ("compression", "bending_major", "bending_minor"):
+            c = classify(s, E250, action)  # type: ignore[arg-type]
+            assert c.governing_class in (1, 2, 3, 4), s.designation
+        assert axial_tension_resistance(s, E250).value > 0
+        assert axial_compression_resistance(s, E250).value > 0
+        for res in (bending_resistance_major(s, E250), bending_resistance_minor(s, E250)):
+            assert res.value > 0
+        assert shear_resistance(s, E250, "major").value > 0
+        assert shear_resistance(s, E250, "minor").value > 0
+    classes = [classify(s, E250, "compression").governing_class for s in sections]
+    assert classes.count(4) == 1 and classes.count(3) == 3
+    assert max(classes) == 4 and set(classes) <= {1, 2, 3, 4}
+
+
+def test_hollow_tension_compression_and_bending_100x50x3_2() -> None:
+    # A = 893 mm2, fy 250, gamma_m0 1.1.
+    # Tension / compression (Class 2, gross area): 893 x 250 / 1.1 = 202 954.5 N.
+    s = _hs("100.0 x 50.0 x 3.2")
+    assert axial_tension_resistance(s, E250).value == pytest.approx(893 * 250 / G)
+    comp = axial_compression_resistance(s, E250)
+    assert comp.value == pytest.approx(893 * 250 / G)
+    assert comp.slender_reduction_used is False
+    # Major bending, Class 1: Zp = 28 200 > 1.2 Ze = 1.2 x 22 460 = 26 952, so Md uses 1.2 Ze:
+    # 26 952 x 250 / 1.1 = 6 125 454.5 N mm. Cantilever / other: cap 1.5 Ze = 33 690 > Zp,
+    # so Zp governs: 28 200 x 250 / 1.1 = 6 409 090.9 N mm.
+    maj = bending_resistance_major(s, E250)
+    assert maj.section_class == 1
+    assert maj.value == pytest.approx(1.2 * 22460 * 250 / G)
+    assert bending_resistance_major(s, E250, "other").value == pytest.approx(28200 * 250 / G)
+    # Minor, Class 2: Zp = 17 370, 1.2 Ze = 18 216 -> Zp: 17 370 x 250 / 1.1 = 3 947 727 N mm.
+    mnr = bending_resistance_minor(s, E250)
+    assert mnr.section_class == 2
+    assert mnr.value == pytest.approx(17370 * 250 / G)
+
+
+def test_hollow_shear_15_4_1_1_b() -> None:
+    # Av = A h/(b + h) = 893 x 100 / 150 = 595.33 mm2 (parallel to depth);
+    # A b/(b + h) = 893 x 50 / 150 = 297.67 mm2 (parallel to width). Vd = Av fy / (sqrt 3 x 1.1).
+    s = _hs("100.0 x 50.0 x 3.2")
+    assert shear_resistance(s, E250, "major").value == pytest.approx(
+        893 * 100 / 150 * 250 / (math.sqrt(3) * G)
+    )
+    assert shear_resistance(s, E250, "minor").value == pytest.approx(
+        893 * 50 / 150 * 250 / (math.sqrt(3) * G)
+    )
+
+
+def test_hollow_class_3_bending_uses_elastic_modulus() -> None:
+    # 180 x 180 x 5: Class 3, Md = Ze fy / gamma_m0 with the printed Z of the row (159 000 mm3).
+    s = _hs("180 x 180 x 5")
+    r = bending_resistance_major(s, E250)
+    assert r.section_class == 3
+    assert r.value == pytest.approx(s.w_el_major * 250 / G)
+
+
+def test_hollow_class_4_180x180x4() -> None:
+    # (180 - 8)/4 = 43 > 37, effective width b_eff = 37 x 4 = 148 mm per wall (Fig. 2C).
+    # Compression: four walls, deduction 4 x (172 - 148) x 4 = 384 mm2, so
+    # Ne = (2790 - 384) x 250 / 1.1 = 546 818 N (printed area 2790 mm2).
+    s = _hs("180 x 180 x 4")
+    assert s.area_mm2 == pytest.approx(2790.0)
+    comp = axial_compression_resistance(s, E250)
+    assert comp.section_class == 4 and comp.slender_reduction_used
+    assert comp.value == pytest.approx((2790 - 384) * 250 / G)
+    # Bending: compression flange reduced to two strips, each t + 74 = 78 mm wide, at y 176 to 180,
+    # sharp-cornered box 180 x 180 x 4. Effective area 2720 mm2, centroid 86.894 mm,
+    # I = 13.7758e6 mm4, Z to the compression fibre = I / (180 - 86.894) = 147 958 mm3.
+    # Gross idealised Z = (180^4 - 172^4) / 12 / 90 = 161 617.5 mm3; scaled by printed
+    # Z = 159 000: 159 000 x 147 958 / 161 617.5 = 145 562 mm3.
+    bend = bending_resistance_major(s, E250)
+    assert bend.section_class == 4
+    assert bend.value == pytest.approx(145562.0 * 250 / G, rel=1e-4)
+    assert bend.value < s.w_el_major * 250 / G
+
+
+def test_hollow_check_cases() -> None:
+    s = _hs("100.0 x 50.0 x 3.2")
+    nd = 893 * 250 / G
+    assert check(s, E250, t_ed=100e3).utilisation == pytest.approx(100e3 / nd)
+    assert check(s, E250, n_ed=100e3).case == "pure compression"
+    md = 1.2 * 22460 * 250 / G
+    r = check(s, E250, m_ed_major=3e6)
+    assert r.utilisation == pytest.approx(3e6 / md)
+    assert r.section_class == 1
+    v = check(s, E250, v_ed_major=50e3)
+    vd = 893 * 100 / 150 * 250 / (math.sqrt(3) * G)
+    assert v.case == "shear" and v.shear_utilisation == pytest.approx(50e3 / vd)
+    # Combined N + Mz + My, Class 2 (16.3.1.1, 16.3.1.2 d), Table 17 iii), hand calculation:
+    # n = 50e3 / 202 954.5 = 0.24636; a_f = (893 - 2 x 100 x 3.2)/893 = 0.28332,
+    # a_w = (893 - 2 x 50 x 3.2)/893 = 0.6417 -> 0.5;
+    # Mdy = 17 370 x 250 / 1.1, Mndy = Mdy (1 - n)/(1 - 0.5 a_f) (capped at Mdy);
+    # Mdz = md, Mndz = Mdz (1 - n)/(1 - 0.25) capped at Mdz;
+    # alpha = 1.66/(1 - 1.13 n^2) = 1.7822;  U = (My/Mndy)^alpha + (Mz/Mndz)^alpha.
+    n = 50e3 / nd
+    a_f = (893 - 2 * 100 * 3.2) / 893
+    mdy = 17370 * 250 / G
+    mndy = min(mdy, mdy * (1 - n) / (1 - 0.5 * a_f))
+    mndz = min(md, md * (1 - n) / (1 - 0.5 * 0.5))
+    alpha = 1.66 / (1 - 1.13 * n**2)
+    c = check(s, E250, n_ed=50e3, m_ed_major=2e6, m_ed_minor=1e6)
+    assert c.section_class == 2
+    assert c.utilisation == pytest.approx((1e6 / mndy) ** alpha + (2e6 / mndz) ** alpha)
+    # Class 3 combined: linear 16.3.1.3.
+    s5 = _hs("180 x 180 x 5")
+    c3 = check(s5, E250, n_ed=100e3, m_ed_major=5e6)
+    ncap = s5.area_mm2 * 250 / G
+    assert c3.section_class == 3
+    assert c3.utilisation == pytest.approx(100e3 / ncap + 5e6 / (s5.w_el_major * 250 / G))
+    # High shear on a Class 1 or 2 hollow section is not implemented.
+    with pytest.raises(NotImplementedError):
+        check(s, E250, m_ed_major=1e6, v_ed_major=0.9 * vd)
