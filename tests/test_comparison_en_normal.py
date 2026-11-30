@@ -10,6 +10,7 @@ import math
 import pytest
 
 from stainless_csm.comparison import en_normal as en
+from stainless_csm.comparison.design import make_plate_box
 from stainless_csm.comparison.sections import (
     CatalogueSection,
     load_catalogue,
@@ -407,20 +408,236 @@ def test_gamma_is_required_and_validated() -> None:
 # --- cross-section check ---
 
 
-def test_check_linear_interaction_hand_numbers() -> None:
+def test_check_single_actions_and_the_cap_of_formula_8_48() -> None:
     s = section("ISMB 300")
-    # N_Rd = 1 074 054.5 N, M_y,Rd = 641 276.8 x 210 / 1.1 = 122 425 571 N mm.
-    # 200 kN: 0.18622; 50 kN m: 0.40841; sum 0.59463.
+    # N_pl,Rd = 5626 x 210 / 1.1 = 1 074 054.5 N, M_pl,y,Rd = 641 276.8 x 210 / 1.1 = 122 425 571
+    # N mm. h_w = 300 - 2 x 12.4 = 275.2: 0,5 h_w t_w f_y / gamma = 0,5 x 275.2 x 7.5 x 210 / 1.1 =
+    # 197 018 N; a = (5626 - 2 x 140 x 12.4) / 5626 = 0.38287.
+    # N = 200 kN > 197 018 N, so (8.46) fails and (8.48) applies: n = 0.18622,
+    # (1 - n) / (1 - 0,5 a) = 0.81378 / 0.80857 = 1.0064 > 1, capped at M_pl: M_N,y,Rd = M_pl.
     r = en.check(s, G1, GAMMA, n_ed=200e3, m_ed_major=50e6)
     assert r.utilisation_n == pytest.approx(0.18622, abs=1e-5)
-    assert r.utilisation_m_major == pytest.approx(0.40841, abs=1e-5)
-    assert r.utilisation == pytest.approx(0.59463, abs=1e-5)
-    assert r.passes and r.governing_class == 1
-    assert not en.check(s, G1, GAMMA, n_ed=900e3, m_ed_major=50e6).passes
-    # Tension (negative N_Ed) uses the gross-section resistance.
+    assert r.utilisation_m_major == pytest.approx(0.40841, abs=1e-5)  # 50e6 / 122 425 571
+    assert r.m_n_rd_major == pytest.approx(122_425_571, rel=1e-6)
+    assert r.utilisation == pytest.approx(0.40841, abs=1e-5)  # max(0.18622, 0.40841): no sum
+    assert r.passes and r.governing_class == 1 and r.criterion == "8.43"
+    # N = 900 kN: n = 0.83796; (1 - n) / (1 - 0,5 a) = 0.16204 / 0.80857 = 0.20041;
+    # M_N,y,Rd = 24.534e6 N mm, 50e6 / 24.534e6 = 2.038: fails.
+    r2 = en.check(s, G1, GAMMA, n_ed=900e3, m_ed_major=50e6)
+    assert not r2.passes
+    assert r2.utilisation == pytest.approx(50e6 / (122_425_571 * 0.20041), rel=1e-3)
+    # Tension (negative N_Ed) alone uses the gross-section resistance, as before.
     t = en.check(s, G1, GAMMA, n_ed=-300e3)
     assert t.utilisation == pytest.approx(300e3 / 1_074_054.5, abs=1e-6)
+    assert t.criterion == "8.2.3"
     assert "no member buckling" in t.label
+    # Compression alone and bending alone: N_c,Rd and M_c,Rd as before.
+    assert en.check(s, G1, GAMMA, n_ed=500e3).utilisation == pytest.approx(
+        500e3 / (5626 * 210 / 1.1), rel=1e-12
+    )
+    pure = en.check(s, G1, GAMMA, m_ed_major=61.2127855e6)
+    assert pure.utilisation == pytest.approx(0.5, rel=1e-6)  # 61.2127855e6 = M_pl / 2
+    assert pure.criterion == "8.2.4"
+
+
+def test_class_1_2_i_section_m_n_rd_at_0_25_50_percent_of_n_pl() -> None:
+    s = section("ISMB 300")
+    n_pl = 5626 * 210 / 1.1  # 1 074 054.5 N
+    m_pl = 641_276.8 * 210 / 1.1  # 122 425 571 N mm
+    # a = 0.38287, 1 - 0,5 a = 0.80857.
+    # n = 0: (8.45) and (8.46) hold (0 <= 0,25 N_pl and <= 197 018 N): M_N,y,Rd = M_pl.
+    # n = 0.25: N = 268 514 N > 197 018 N, (8.46) fails; (8.48): 0.75 / 0.80857 = 0.92757.
+    # n = 0.5: (8.48): 0.5 / 0.80857 = 0.61838.
+    # (At N = 0 the check is pure bending, 8.2.4: u = M / M_pl.)
+    assert en.check(s, G1, GAMMA, m_ed_major=1e6).utilisation == pytest.approx(1e6 / m_pl)
+    for n, factor, note in (
+        (1e-9, 1.0, "8.45/8.46"),
+        (0.25, 0.927566, "8.48"),
+        (0.5, 0.618378, ""),
+    ):
+        r = en.check(s, G1, GAMMA, n_ed=n * n_pl, m_ed_major=1e6)
+        assert r.criterion == "8.43", note
+        assert r.m_n_rd_major == pytest.approx(factor * m_pl, rel=1e-5), (n, note)
+        assert r.utilisation_m_major == pytest.approx(1e6 / (factor * m_pl), rel=1e-5)
+    # n = 0.1397 (150 kN): both neglect conditions hold, M_N,y,Rd = M_pl although
+    # 0.86 / 0.80857 would be above 1 anyway; trace names the limit of (8.45), (8.46).
+    low = en.check(s, G1, GAMMA, n_ed=150e3, m_ed_major=1e6)
+    assert low.m_n_rd_major == pytest.approx(m_pl, rel=1e-9)
+    assert any(c.symbol == "N_lim,y" for c in low.trace)
+    assert any("8.2.9.1" in c.clause for c in low.trace)
+
+
+def test_class_1_2_i_section_neglect_conditions_and_cap_on_a() -> None:
+    # Constructed I 300 x 100, tf = 10, tw = 20 (no radii): A = 7600, a_raw = (7600 - 2000) / 7600 =
+    # 0.7368, capped at 0,5. h_w = 280; 0,5 h_w t_w f_y / gamma = 534 545 N (not binding);
+    # 0,25 N_pl,Rd = 0,25 x 7600 x 210 / 1.1 = 362 727 N is the lower limit ((8.45) governs).
+    # W_pl = 100 x 10 x 290 + 20 x 280^2 / 4 = 682 000, M_pl = 130.2e6 N mm.
+    s = i_section(300, 100, 10, 20)
+    n_pl = 7600 * 210 / 1.1
+    m_pl = 682_000 * 210 / 1.1
+    assert m_pl == pytest.approx(130.2e6, rel=1e-9)
+    at_limit = en.check(s, G1, GAMMA, n_ed=0.25 * n_pl, m_ed_major=1e6)
+    assert at_limit.m_n_rd_major == pytest.approx(m_pl, rel=1e-9)  # neglected at exactly 0,25
+    # n = 0.26: (8.48) with a = 0,5: 0.74 / 0.75 = 0.98667.
+    above = en.check(s, G1, GAMMA, n_ed=0.26 * n_pl, m_ed_major=1e6)
+    assert above.m_n_rd_major == pytest.approx(0.74 / 0.75 * m_pl, rel=1e-6)
+    # n = 0.5: 0.5 / 0.75 = 0.66667.
+    half = en.check(s, G1, GAMMA, n_ed=0.5 * n_pl, m_ed_major=1e6)
+    assert half.m_n_rd_major == pytest.approx(2 / 3 * m_pl, rel=1e-6)
+
+
+def test_class_1_2_i_section_minor_axis_and_biaxial_hand_numbers() -> None:
+    s = section("ISMB 300")
+    m_pl_z = 125_390 * 210 / 1.1  # 23 938 091
+    # Minor axis, N = 500 kN: n = 0.46553 > a = 0.38287 and N > h_w t_w f_y / gamma (394 036 N, so
+    # (8.47) fails): (8.50) M_N,z,Rd = M_pl,z (1 - ((n - a) / (1 - a))^2) =
+    # M_pl,z (1 - (0.08266 / 0.61713)^2) = 0.98206 M_pl,z = 23 508 629 N mm.
+    r = en.check(s, G1, GAMMA, n_ed=500e3, m_ed_minor=1e6)
+    assert r.m_n_rd_major is None
+    assert r.m_n_rd_minor == pytest.approx(23_508_629, rel=1e-6)
+    # N = 300 kN <= 394 036 N: (8.47) holds, M_N,z,Rd = M_pl,z.
+    r = en.check(s, G1, GAMMA, n_ed=300e3, m_ed_minor=1e6)
+    assert r.m_n_rd_minor == pytest.approx(m_pl_z, rel=1e-9)
+    # Bi-axial, N = 300 kN: n = 0.27932; M_N,y,Rd = M_pl,y x 0.72068 / 0.80857 = 109 119 196;
+    # u_y = 50e6 / 109 119 196 = 0.45821; u_z = 5e6 / 23 938 091 = 0.20887; alpha_y = 2,
+    # alpha_z = max(5 x 0.27932, 1) = 1.39658: 0.45821^2 + 0.20887^1.39658 = 0.2100 + 0.1122.
+    b = en.check(s, G1, GAMMA, n_ed=300e3, m_ed_major=50e6, m_ed_minor=5e6)
+    assert b.criterion == "8.56"
+    assert b.m_n_rd_major == pytest.approx(109_119_196, rel=1e-6)
+    assert b.utilisation_m_major == pytest.approx(0.45821, abs=1e-5)
+    assert b.utilisation_m_minor == pytest.approx(0.20887, abs=1e-5)
+    assert b.utilisation == pytest.approx(0.32220, abs=2e-5)
+
+
+def test_class_1_2_rhs_and_plate_box_hollow_section_formula() -> None:
+    # RHS 172 x 92 x 4.8 in 1.4301 (Class 1 in compression and both bending axes): A = 2383,
+    # N_pl = 454 936 N, W_pl,y = 132 080, W_pl,z = 85 610 mm3 (IS 4923): M_pl,y = 25 215 273,
+    # M_pl,z = 16 343 727 N mm. a_w = (2383 - 2 x 92 x 4.8) / 2383 = 0.6294 -> 0,5;
+    # a_f = (2383 - 2 x 172 x 4.8) / 2383 = 0.30709. n = 0.4 (N = 181 975 N):
+    # (8.51) M_N,y = M_pl,y x 0.6 / 0.75 = 0.8 M_pl,y = 20 172 218;
+    # (8.52) M_N,z = M_pl,z x 0.6 / (1 - 0.15355) = 0.70884 M_pl,z = 11 585 078.
+    s = hollow("172 x 92 x 4.8")
+    n_pl = 2383 * 210 / 1.1
+    r = en.check(s, G1, GAMMA, n_ed=0.4 * n_pl, m_ed_major=1e6, m_ed_minor=0.0)
+    assert r.criterion == "8.43" and r.governing_class == 1
+    assert r.m_n_rd_major == pytest.approx(20_172_218, rel=1e-6)
+    r = en.check(s, G1, GAMMA, n_ed=0.4 * n_pl, m_ed_minor=1e6)
+    assert r.m_n_rd_minor == pytest.approx(11_585_078, rel=1e-6)
+    # Bi-axial, rectangular hollow: alpha = 1.66 / (1 - 1.13 x 0.16) = 2.02637; M_y = 0.5 M_N,y,
+    # M_z = 0.4 M_N,z: 0.5^2.02637 + 0.4^2.02637 = 0.24 + 0.1565 -> 0.40165.
+    b = en.check(
+        s, G1, GAMMA, n_ed=0.4 * n_pl, m_ed_major=0.5 * 20_172_218, m_ed_minor=0.4 * 11_585_078
+    )
+    assert b.criterion == "8.56"
+    assert b.utilisation == pytest.approx(0.40165, abs=1e-4)
+    # Plate box 200 x 100 x 10 (welded), A = 2 x 10 x (300 - 20) = 5600, N_pl = 1 069 091 N,
+    # W_pl,y = 100 x 10 x 190 + 10 x 180^2 / 2 = 352 000 -> M_pl,y = 67.2e6 N mm.
+    # a_w = (5600 - 2 x 100 x 10) / 5600 = 0.64 -> 0,5. n = 0.5: M_N,y = 0.5 / 0.75 M_pl = 44.8e6.
+    box = make_plate_box(200, 100, 10)
+    n_box = 5600 * 210 / 1.1
+    c = en.check(box, G1, GAMMA, n_ed=0.5 * n_box, m_ed_major=1e6, welded=True)
+    assert c.governing_class == 1
+    assert c.m_n_rd_major == pytest.approx(2 / 3 * 67.2e6, rel=1e-9)
+    # SHS 100 x 100 x 6 (A = 2163, W_pl = 75 100): a_w = (2163 - 1200) / 2163 = 0.44521;
+    # n = 0.5: 0.5 / (1 - 0.22261) = 0.64318; M_pl = 75 100 x 210 / 1.1 = 14 337 273.
+    shs = hollow("100 x 100 x 6")
+    d = en.check(shs, G1, GAMMA, n_ed=0.5 * 2163 * 210 / 1.1, m_ed_major=1e6)
+    assert d.m_n_rd_major == pytest.approx(0.643176 * 14_337_273, rel=1e-5)
+
+
+def test_class_1_2_channel_and_angle_raise_where_no_formula_exists() -> None:
+    c = channel(h=200, b=75, tf=10, tw=8)
+    assert en.classify(c, G1, action="compression").section_class <= 2
+    with pytest.raises(NotImplementedError, match=r"8\.2\.9\.1"):
+        en.check(c, G1, GAMMA, n_ed=0.5 * 3000 * 210 / 1.1, m_ed_major=1e6)
+    with pytest.raises(NotImplementedError, match=r"8\.2\.9\.1"):
+        en.check(c, G1, GAMMA, n_ed=50e3, m_ed_minor=1e5)
+    # small N: (8.45) and (8.46) hold for a channel about y-y, so M_N = M_pl is allowed.
+    ok = en.check(c, G1, GAMMA, n_ed=20e3, m_ed_major=1e6)
+    assert ok.m_n_rd_major is not None and ok.criterion == "8.43"
+
+
+def test_class_3_stress_criterion_8_57() -> None:
+    # ISLB 300 in 1.4301: compression Class 3, bending Class 1 -> governing Class 3. Formula
+    # (8.57): sigma = N / A + M / W_el = 300e3 / 4808 + 60e6 / 488 900 = 62.396 + 122.724 =
+    # 185.12 N/mm2 against f_y / gamma = 210 / 1.1 = 190.91: utilisation 0.96968.
+    s = section("ISLB 300")
+    r = en.check(s, G1, GAMMA, n_ed=300e3, m_ed_major=60e6)
+    assert r.governing_class == 3 and r.criterion == "8.57"
+    assert r.sigma_x_ed == pytest.approx(185.12, abs=0.01)
+    assert r.utilisation == pytest.approx(0.96968, abs=1e-5)
+    assert r.passes
+    assert not en.check(s, G1, GAMMA, n_ed=300e3, m_ed_major=63e6).passes  # 62.396 + 128.9 > 190.9
+    assert any(c.symbol == "sigma_x,Ed" and "8.57" in c.clause for c in r.trace)
+    # Tension with bending, Class 1 section: n < 0 is treated as |N| by (8.43).
+    t = en.check(section("ISMB 300"), G1, GAMMA, n_ed=-500e3, m_ed_major=1e6)
+    assert t.criterion == "8.43"
+    # n = 500e3 / 1 074 054.5 = 0.46553: M_N = M_pl (1 - 0.46553) / (1 - 0,5 a) = 0.66102 M_pl
+    assert t.m_n_rd_major == pytest.approx(122_425_571 * 0.534474 / 0.808567, rel=1e-5)
+
+
+def test_class_4_stress_criterion_8_58_with_shift_of_neutral_axis() -> None:
+    c = channel(h=300, b=100, tf=12, tw=3)  # Class 4 in compression (web c/t = 92)
+    n, m = 100e3, 2e6
+    eff = en.effective_section(c, G1, action="compression")
+    assert eff.e_n_minor is not None and abs(eff.e_n_minor) > 0
+    r = en.check(c, G1, GAMMA, n_ed=n, m_ed_minor=m)
+    assert r.governing_class == 4 and r.criterion == "8.58"
+    # (8.58) with effective properties: sigma = N / A_eff + (M + N e_N) / W_eff against f_y / gamma.
+    w_eff = en.effective_section(c, G1, action="bending_minor").w_eff
+    assert w_eff is not None
+    f = 210 / 1.1
+    sigma = n / eff.area_eff + (m + n * abs(eff.e_n_minor)) / w_eff
+    assert r.sigma_x_ed == pytest.approx(sigma, rel=1e-9)
+    assert r.utilisation == pytest.approx(sigma / f, rel=1e-9)
+    assert r.delta_m_minor == pytest.approx(n * abs(eff.e_n_minor), rel=1e-12)
+    # SHS 180 x 180 x 4 in 1.4462 (Class 4, A_eff = 1884.7 mm2, e_N = 0): the shift moment is 0.
+    s = hollow("180 x 180 x 4")
+    q = en.check(s, G2, GAMMA, n_ed=100e3, m_ed_major=5e6)
+    assert q.governing_class == 4 and q.criterion == "8.58" and q.delta_m_major == 0.0
+    w_major = en.effective_section(s, G2, action="bending_major").w_eff
+    assert w_major is not None
+    expected = (100e3 / 1884.7 + 5e6 / w_major) / (450 / 1.1)
+    assert q.utilisation == pytest.approx(expected, rel=1e-4)
+
+
+def test_moment_resistance_never_rises_with_axial_force_and_endpoints() -> None:
+    cases = [
+        (section("ISMB 300"), G1, False, "major"),
+        (section("ISMB 300"), G1, False, "minor"),
+        (i_section(300, 100, 10, 20), G1, False, "major"),
+        (hollow("172 x 92 x 4.8"), G1, False, "major"),
+        (hollow("172 x 92 x 4.8"), G1, False, "minor"),
+        (make_plate_box(200, 100, 10), G2, True, "major"),
+    ]
+    for s, g, welded, axis in cases:
+        n_pl = en.axial_compression_resistance(s, g, GAMMA, welded=welded).value
+        m_pl = (en.bending_resistance_major if axis == "major" else en.bending_resistance_minor)(
+            s, g, GAMMA, welded=welded
+        )
+        previous = math.inf
+        for k in range(0, 101):
+            n = k / 100
+            kwargs = {"m_ed_major" if axis == "major" else "m_ed_minor": 1.0}
+            r = en.check(s, g, GAMMA, n_ed=max(n * n_pl, 1e-6), welded=welded, **kwargs)
+            mn = r.m_n_rd_major if axis == "major" else r.m_n_rd_minor
+            assert mn is not None and mn <= previous + 1e-6, (s.designation, axis, n)
+            assert mn <= m_pl.value * (1 + 1e-12)
+            previous = mn
+        # endpoints: no axial force gives M_pl,Rd; N = N_pl,Rd leaves no moment resistance
+        zero = en.check(s, g, GAMMA, n_ed=0.0, m_ed_major=1.0, welded=welded)
+        assert zero.criterion == "8.2.4"
+        r0 = en.check(s, g, GAMMA, n_ed=1e-6, welded=welded, **kwargs)
+        mn0 = r0.m_n_rd_major if axis == "major" else r0.m_n_rd_minor
+        assert mn0 == pytest.approx(m_pl.value, rel=1e-9)
+        end = en.check(s, g, GAMMA, n_ed=n_pl, welded=welded, **kwargs)
+        mn_end = end.m_n_rd_major if axis == "major" else end.m_n_rd_minor
+        assert mn_end == pytest.approx(0.0, abs=1e-6)
+        assert en.check(s, g, GAMMA, n_ed=n_pl, welded=welded).utilisation == pytest.approx(1.0)
+        assert en.check(
+            s, g, GAMMA, m_ed_major=m_pl.value if axis == "major" else 0.0,
+            m_ed_minor=m_pl.value if axis == "minor" else 0.0, welded=welded,
+        ).utilisation == pytest.approx(1.0)  # fmt: skip
 
 
 def test_check_class_4_compression_adds_shift_moment_for_channel() -> None:

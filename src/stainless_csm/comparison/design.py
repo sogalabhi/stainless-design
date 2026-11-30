@@ -16,7 +16,7 @@ Materials
 * Stainless steel: grade designations "1.4301", "1.4404", "1.4162", "1.4462" from
   ``GradeRepository`` (Table 5.1, sheet and plate f_y: 210 or 450 N/mm2, never the lower hot-rolled
   footnote value), gamma_M0 = 1.10 (EN 1993-1-4:2025, 8.1(1) NOTE), normal method by
-  ``en_normal.check`` (linear N-M interaction, see that module).
+  ``en_normal.check`` (N-M interaction of EN 1993-1-1:2022, 8.2.9, see that module).
 * Densities (kg/m3): 7850 mild steel (IS 800:2026, 9.2.4.1 a), unit mass of steel); stainless
   from the SCI Design Manual (4th ed.) Table 2.7: 7900 for 1.4301, 8000 for 1.4404, 7700 for
   1.4162 and 7800 for 1.4462. The printed mass of a catalogue row is for 7850 kg/m3
@@ -393,7 +393,7 @@ def evaluate(
         "A": "8.2.3(1), Formula (8.7)",
         "B": "8.2.4(1), Formula (8.8)",
         "C": "8.2.1(1), form of Formula (8.7)",
-        "D": "8.2.3(1), 8.2.4(1), linear interaction of N and M (study)",
+        "D": "8.2.3(1), 8.2.4(1), 8.2.9 (Formulas 8.43, 8.57, 8.58)",
     }[requirement.case]
     return DesignResult(
         section.designation,
@@ -515,18 +515,16 @@ def _plate_boxes(
 def _cannot_pass(section: CatalogueSection, material: Material, req: Requirement) -> bool:
     """Sound necessary conditions: gross resistances N <= A f_y / g, M <= W_pl f_y / g.
 
-    For stainless the linear interaction adds N/N_gross + M/M_gross <= 1 (class 4 only lowers the
-    resistances, and the e_N moment only raises the demand). IS 800 interaction forms are not
-    linear, so only the two separate bounds are used there.
+    Only the two separate bounds are used. The stainless interaction (EN 1993-1-1:2022, 8.2.9:
+    M_N,Rd of Formulas (8.48), (8.51), (8.52) lies above the linear line N/N_pl + M/M_pl = 1) and
+    the IS 800 forms are not linear, so a linear-sum bound would drop sections that pass.
     """
     t = _thickness(section) or 1.0
     fy = material.fy_at(t)
     n_max = section.area_mm2 * fy / material.gamma_m0
     m_max = section.w_pl_major * fy / material.gamma_m0
     n, m = req.n_ed, req.m_ed
-    if n > n_max or m > m_max:
-        return True
-    return material.is_stainless and (n / n_max + m / m_max) > 1.0
+    return n > n_max or m > m_max
 
 
 def lightest_plate_box(

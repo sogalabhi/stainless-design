@@ -247,7 +247,9 @@ def test_envelope_endpoints_and_interior(material: d.Material) -> None:
             u = en_normal.check(
                 s, material.grade, 1.1, n_ed=n, m_ed_major=m, welded=True
             ).utilisation
-            assert n / n_rd + m / m_rd == pytest.approx(1.0, abs=1e-6)  # linear form
+            # EN 1993-1-1:2022, 8.2.9 (changed from the earlier linear sum): M_N,Rd of Formula
+            # (8.51) lies above the linear line, so the boundary is on or outside n + m = 1.
+            assert n / n_rd + m / m_rd >= 1.0 - 1e-6
         assert u == pytest.approx(1.0, abs=1e-6)
     ns = [n for n, _ in env]
     assert ns == sorted(ns, reverse=True)
@@ -285,6 +287,13 @@ def test_combined_case_d_hand() -> None:
     assert r.utilisation > 0 and math.isfinite(r.utilisation)
     assert r.passes == (r.utilisation <= 1.0)
     rs = d.evaluate(s, S1, d.Requirement("D", 200))
-    # stainless: linear sum N/N_Rd + M/M_Rd
+    # stainless 1.4301 (fy = 210), EN 1993-1-1:2022, 8.2.9.1(6): A = 2736, N_pl,Rd = 2736 x 210 /
+    # 1.1 = 522 327 N, n = 200e3 / 522 327 = 0.38289; W_pl = 120 x 6 x 114 + 6 x 108^2 / 2 =
+    # 117 072, M_pl,Rd = 22 350 109 N mm; a_w = (2736 - 2 x 120 x 6) / 2736 = 0.47368 (< 0,5);
+    # M_N,y,Rd = M_pl (1 - 0.38289) / (1 - 0.5 x 0.47368) = 0.80862 M_pl = 18 073 000 N mm;
+    # utilisation 20e6 / 18.073e6 = 1.1066 (the linear sum used before gave 1.28).
     assert rs.m_rd is not None and rs.n_rd is not None
-    assert rs.utilisation >= 200e3 / rs.n_rd + 20e6 / rs.m_rd - 1e-9
+    assert rs.n_rd == pytest.approx(522_327.3, rel=1e-6)
+    assert rs.m_rd == pytest.approx(22_350_109, rel=1e-6)
+    assert rs.utilisation == pytest.approx(1.1066, abs=1e-3)
+    assert rs.utilisation < 200e3 / rs.n_rd + 20e6 / rs.m_rd  # below the old linear sum

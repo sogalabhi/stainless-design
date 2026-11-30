@@ -406,7 +406,9 @@ def test_published_comparison_numbers(grid: tuple[list[c.GainRow], float]) -> No
     key = ("1.4301", "B", 100.0, "catalogue")
     assert by[key].normal_section == "ISLB 300" and by[key].csm_section == "ISMB 250"
     key = ("1.4462", "D", 500.0, "plate box")
-    assert by[key].normal_section == "PB 180x90x7" and by[key].csm_section == "PB 160x80x6"
+    # EN 1993-1-1:2022, 8.2.9 interaction (M_N,Rd above the old linear sum): the normal method
+    # now needs PB 160x80x7 (was PB 180x90x7); the CSM design is unchanged.
+    assert by[key].normal_section == "PB 160x80x7" and by[key].csm_section == "PB 160x80x6"
 
 
 def test_invalid_plate_box_is_skipped_not_raised() -> None:

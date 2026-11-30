@@ -13,6 +13,8 @@ Sources
 * Resistances: 8.2.3 Formula (8.7) (compression), 8.2.4 Formula (8.8) (bending). Tension:
   8.2.1(1) sends tension to EN 1993-1-1 (not available here); A f_y / gamma_M0 is used, the same
   form as Formula (8.7).
+* Combined N and M: EN 1993-1-1:2022, 8.2.9.1 to 8.2.9.3, Formulas (8.43) to (8.58), read from
+  the TS EN 1993-1-1:2022-12 edition (English text); 8.2.1(1) of EN 1993-1-4:2025 applies it.
 * gamma_M0 is a required argument. 8.1(1) NOTE gives the recommended value 1,10 unless the
   National Annex differs, and the repository has no national-annex value, so the caller types
   it.
@@ -45,11 +47,34 @@ Choices that are the study's, not the standard's
   sqrt(k_sigma)), the web lies on the neutral axis and is taken as Class 1. Channel minor-axis
   bending and every angle use the (conservative) uniform-compression limits. Angles: Table 7.4
   only has Class 3, so an angle is Class 3 at best.
-* Combined N and M: EN 1993-1-4:2025 8.2 has no combined-action formula (B.3(2) sends it to EN
-  1993-1-1:2022, 8.2.9, not available). ``check`` uses the linear sum of the utilisations, a
-  conservative bound, with the additional moment N_Ed e_N for Class 4 compression (e_N, the
-  shift of the neutral axis of the effective area, SCI manual 5.4.1). The class used for all
-  resistances is the worst class of the actions present.
+* Combined N and M: EN 1993-1-4:2025, 8.2.1(1) applies EN 1993-1-1:2022, 8.2.9 to stainless
+  steel (8.2.4 keeps W_pl f_y for Class 1 and 2, W_el f_y for Class 3, W_eff f_y for Class 4;
+  8.2.1(3) excludes the semi-compact Annex B of EN 1993-1-1, so Class 3 uses (8.57) only). The
+  class used for all resistances is the worst class of the actions present (the study's choice;
+  the standard classifies the web under the combined stress). ``check`` then applies:
+
+  - Class 1 and 2: Formula (8.43), M_Ed / M_N,Rd <= 1. M_N,Rd for doubly symmetric I-sections
+    about y-y: M_pl,y,Rd if N_Ed <= 0,25 N_pl,Rd and N_Ed <= 0,5 h_w t_w f_y / gamma_M0
+    ((8.45), (8.46)), else (8.48); about z-z: M_pl,z,Rd if N_Ed <= h_w t_w f_y / gamma_M0 (8.47),
+    else (8.49) and (8.50). Rectangular hollow sections and welded boxes of uniform thickness
+    (the plate box): (8.51) and (8.52). Bi-axial bending: (8.56) with alpha_y, alpha_z of
+    8.2.9.1(9) (I-sections and rectangular hollow sections). A channel about the major axis uses
+    the neglect conditions only; a channel about the minor axis, or about the major axis when
+    they fail, raises NotImplementedError (8.2.9.1 has no formula). Angles are Class 3 at best.
+    The utilisation is the larger of N_Ed / N_pl,Rd and the bending criterion, so the axial
+    force alone stays within N_pl,Rd.
+  - Class 3: Formula (8.57), sigma_x,Ed = |N_Ed| / A + |M_y,Ed| / W_el,y + |M_z,Ed| / W_el,z
+    against f_y / gamma_M0 (W_el is the printed elastic modulus to the extreme fibre).
+  - Class 4: Formula (8.58) with the effective properties, sigma_x,Ed = N_Ed / A_eff +
+    (|M_y,Ed| + N_Ed e_N,y) / W_eff,y + (|M_z,Ed| + N_Ed e_N,z) / W_eff,z (e_N, the shift of
+    the neutral axis of the effective area, 8.2.2.5; the SCI manual 5.4.1). Moments and e_N
+    terms are added in absolute value (the signs are not tracked), which is conservative.
+    For tension with bending the bending part uses W_eff, also conservative.
+  - Tension or compression alone and pure bending give N_Rd and M_Rd of 8.2.3 and 8.2.4.
+  Not implemented: the interaction with shear (EN 1993-1-1:2022, 8.2.10; V_Ed is not an input),
+  the simplified Class 4 Formula (8.59), the Annex B elasto-plastic Class 3 alternative
+  (excluded by EN 1993-1-4:2025, 8.2.1(3)), fastener holes, and M_N,Rd for rectangular solid,
+  circular and elliptical sections (Formulas (8.44), (8.53) to (8.55); not in the catalogue).
 * Class 4 bending: the stress ratio psi of every plate is recomputed from the neutral axis of
   the current effective section and the calculation is repeated until the neutral axis moves
   less than 1e-6 of the section depth (at most 100 passes, damped after 20). Both bending senses
@@ -271,7 +296,7 @@ class Resistance:
 
 @dataclass(frozen=True)
 class CrossSectionCheck:
-    """Cross-section check with the linear interaction (see module docstring)."""
+    """Cross-section check with the EN 1993-1-1:2022, 8.2.9 interaction (see module docstring)."""
 
     designation: str
     grade: str
@@ -294,6 +319,10 @@ class CrossSectionCheck:
     trace: tuple[CalcStep, ...]
     notes: tuple[str, ...]
     label: str = LABEL
+    criterion: str = ""  # "8.43", "8.56", "8.57", "8.58", or "8.2.3" / "8.2.4" for one action
+    m_n_rd_major: float | None = None  # M_N,y,Rd (Class 1 and 2, N and M present)
+    m_n_rd_minor: float | None = None
+    sigma_x_ed: float | None = None  # N/mm2, Class 3 and 4 with N and M present
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1340,6 +1369,197 @@ def bending_resistance_minor(
     return _bending(section, grade, gamma_m0, welded, fy, "minor", None)
 
 
+_NEGLECT_TOL = 1e-9
+
+
+def _ratio(m_ed: float, m_rd: float | None) -> float:
+    if m_rd is None or m_rd <= 0:
+        return math.inf if m_ed > 0 else 0.0
+    return m_ed / m_rd
+
+
+def _biaxial_alpha(section: CatalogueSection, n: float) -> tuple[float, float, str]:
+    """alpha_y, alpha_z of Formula (8.56), 8.2.9.1(9), for I-sections and rectangular hollows."""
+    if section.is_hollow:
+        alpha = 6.0 if n > 0.8 else min(1.66 / (1.0 - 1.13 * n**2), 6.0)
+        return alpha, alpha, f"rectangular hollow section, n = {n:.4f}, alpha = {alpha:.4f}"
+    if section.shape == "I":
+        return 2.0, max(5.0 * n, 1.0), f"I-section, alpha_y = 2, alpha_z = max(5 n, 1), n = {n:.4f}"
+    raise NotImplementedError(
+        f"EN 1993-1-1:2022, 8.2.9.1(9), Formula (8.56) gives alpha only for I- and H-sections "
+        f"and hollow sections; {section.shape} sections are not covered."
+    )
+
+
+def _m_n_rd(
+    section: CatalogueSection,
+    axis: Literal["major", "minor"],
+    n_ed: float,
+    n_pl: float,
+    m_pl: float,
+    fy: float,
+    gamma_m0: float,
+    n: float,
+) -> tuple[float, list[CalcStep]]:
+    """M_N,Rd for a Class 1 or 2 section, EN 1993-1-1:2022, 8.2.9.1(4) to (6).
+
+    ``n_ed`` is |N_Ed| and ``n_pl`` N_pl,Rd (A f_y / gamma_M0), both in N; ``m_pl`` the plastic
+    resistance about the axis. Returns the value (never above M_pl,Rd, never below zero) and the
+    trace steps. Rectangular solid (8.44), circular and elliptical sections are not in the
+    catalogue; channels and angles have no formula (NotImplementedError), except that a channel
+    about the major axis may use the neglect conditions (8.45) and (8.46).
+    """
+    sym = "y" if axis == "major" else "z"
+    steps: list[CalcStep] = []
+    a_area = section.area_mm2
+
+    def add(
+        symbol: str, desc: str, clause: str, formula: str, sub: str, value: float, unit: str
+    ) -> None:
+        steps.append(_step(symbol, desc, clause, formula, sub, value, unit, code(clause)))
+
+    shape = section.shape
+    flanged = shape in ("I", "channel")
+    if flanged:
+        assert section.h and section.b and section.tf and section.tw
+        h_w = section.h - 2 * section.tf
+        n_web = h_w * section.tw * fy / gamma_m0
+        add(
+            "N_web",
+            "Axial resistance of the web, h_w t_w f_y / gamma_M0",
+            "8.2.9.1(4)",
+            "h_w t_w f_y / gamma_M0",
+            f"{h_w:.6g} x {section.tw:g} x {fy:g} / {gamma_m0:g}",
+            n_web,
+            units.FORCE,
+        )
+    if flanged and axis == "major":
+        c1 = 0.25 * n_pl
+        c2 = 0.5 * n_web
+        neglect = n_ed <= c1 * (1 + _NEGLECT_TOL) and n_ed <= c2 * (1 + _NEGLECT_TOL)
+        add(
+            "N_lim,y",
+            "Limit of Formulas (8.45) and (8.46), smaller of 0,25 N_pl,Rd and 0,5 h_w t_w f_y / "
+            "gamma_M0",
+            "8.2.9.1(4), Formulas (8.45), (8.46)",
+            "min(0,25 N_pl,Rd, 0,5 h_w t_w f_y / gamma_M0)",
+            f"min({c1:.6g}, {c2:.6g}), N_Ed = {n_ed:.6g}",
+            min(c1, c2),
+            units.FORCE,
+        )
+        if neglect:
+            add(
+                "M_N,y,Rd",
+                "Axial force neglected: M_N,y,Rd = M_pl,y,Rd",
+                "8.2.9.1(4)",
+                "M_pl,y,Rd",
+                f"{m_pl:.6g}",
+                m_pl,
+                units.MOMENT,
+            )
+            return m_pl, steps
+        if shape != "I":
+            raise NotImplementedError(
+                "EN 1993-1-1:2022, 8.2.9.1 gives no M_N,Rd formula for a channel when "
+                "Formulas (8.45) and (8.46) are not satisfied (Formula (8.48) is for doubly "
+                "symmetric I- and H-sections)."
+            )
+    if shape == "I":
+        assert section.b and section.tf
+        a_raw = (a_area - 2 * section.b * section.tf) / a_area
+        a = min(a_raw, 0.5)
+        add(
+            "a",
+            "Web area ratio, (A - 2 b t_f) / A but a <= 0,5",
+            "8.2.9.1(5)",
+            "min((A - 2 b t_f) / A, 0,5)",
+            f"min(({a_area:.6g} - 2 x {section.b:g} x {section.tf:g}) / {a_area:.6g}, 0,5)",
+            a,
+            units.DIMENSIONLESS,
+        )
+        if axis == "major":
+            raw = m_pl * (1 - n) / (1 - 0.5 * a)
+            value = min(max(raw, 0.0), m_pl)
+            add(
+                "M_N,y,Rd",
+                "Plastic moment reduced by the axial force, I-section",
+                "8.2.9.1(5), Formula (8.48)",
+                "M_pl,y,Rd (1 - n) / (1 - 0,5 a) but <= M_pl,y,Rd",
+                f"{m_pl:.6g} x (1 - {n:.4f}) / (1 - 0,5 x {a:.4f})",
+                value,
+                units.MOMENT,
+            )
+            return value, steps
+        if n_ed <= n_web * (1 + _NEGLECT_TOL):
+            add(
+                "M_N,z,Rd",
+                "Formula (8.47) satisfied: axial force neglected, M_N,z,Rd = M_pl,z,Rd",
+                "8.2.9.1(4), Formula (8.47)",
+                "M_pl,z,Rd",
+                f"{m_pl:.6g}",
+                m_pl,
+                units.MOMENT,
+            )
+            return m_pl, steps
+        if n <= a:
+            value = m_pl
+            clause = "8.2.9.1(5), Formula (8.49)"
+            sub = f"n = {n:.4f} <= a = {a:.4f}: {m_pl:.6g}"
+        else:
+            value = max(m_pl * (1 - ((n - a) / (1 - a)) ** 2), 0.0)
+            clause = "8.2.9.1(5), Formula (8.50)"
+            sub = f"{m_pl:.6g} x (1 - (({n:.4f} - {a:.4f}) / (1 - {a:.4f}))^2)"
+        add(
+            "M_N,z,Rd",
+            "Plastic moment reduced by the axial force, I-section",
+            clause,
+            "M_pl,z,Rd for n <= a; M_pl,z,Rd (1 - ((n - a) / (1 - a))^2) for n > a",
+            sub,
+            value,
+            units.MOMENT,
+        )
+        return value, steps
+    if section.is_hollow:
+        assert section.b and section.h and section.t
+        # Overall width b and depth h; a_w from the webs (major axis), a_f from the flanges
+        # (minor axis). Same expression for hollow sections and welded boxes of uniform t.
+        if axis == "major":
+            a_raw = (a_area - 2 * section.b * section.t) / a_area
+            name, formula_no = "a_w", "8.51"
+            sub_a = f"({a_area:.6g} - 2 x {section.b:g} x {section.t:g}) / {a_area:.6g}"
+        else:
+            a_raw = (a_area - 2 * section.h * section.t) / a_area
+            name, formula_no = "a_f", "8.52"
+            sub_a = f"({a_area:.6g} - 2 x {section.h:g} x {section.t:g}) / {a_area:.6g}"
+        a = min(a_raw, 0.5)
+        add(
+            name,
+            "Area ratio of the walls parallel to the axis, but <= 0,5",
+            "8.2.9.1(6)",
+            "min((A - 2 b t) / A, 0,5)" if axis == "major" else "min((A - 2 h t) / A, 0,5)",
+            f"min({sub_a}, 0,5)",
+            a,
+            units.DIMENSIONLESS,
+        )
+        raw = m_pl * (1 - n) / (1 - 0.5 * a)
+        value = min(max(raw, 0.0), m_pl)
+        add(
+            f"M_N,{sym},Rd",
+            "Plastic moment reduced by the axial force, rectangular hollow section / box",
+            f"8.2.9.1(6), Formula ({formula_no})",
+            f"M_pl,{sym},Rd (1 - n) / (1 - 0,5 {name}) but <= M_pl,{sym},Rd",
+            f"{m_pl:.6g} x (1 - {n:.4f}) / (1 - 0,5 x {a:.4f})",
+            value,
+            units.MOMENT,
+        )
+        return value, steps
+    raise NotImplementedError(
+        f"EN 1993-1-1:2022, 8.2.9.1 gives M_N,Rd only for rectangular solid, I- and H-, "
+        f"rectangular and circular hollow, and welded box sections (Formulas (8.44) to (8.55)); "
+        f"a {shape} section about the {axis} axis is not covered."
+    )
+
+
 def check(
     section: CatalogueSection,
     grade: Grade,
@@ -1353,10 +1573,11 @@ def check(
 ) -> CrossSectionCheck:
     """Cross-section check. N_Ed in N (positive compression, negative tension), moments in N mm.
 
-    Utilisation is the linear sum N_Ed / N_Rd + (|M_y,Ed| + N_Ed e_N,y) / M_y,Rd +
-    (|M_z,Ed| + N_Ed e_N,z) / M_z,Rd (the e_N terms only for Class 4 compression). It is a
-    conservative stand-in for EN 1993-1-1:2022, 8.2.9, which is not available (see the module
-    docstring).
+    Follows EN 1993-1-1:2022, 8.2.9 (see the module docstring): ``criterion`` names the formula
+    used ("8.43", "8.56", "8.57", "8.58"; "8.2.3" or "8.2.4" when only one action is present).
+    ``utilisation`` is the left-hand side of that criterion divided by its limit (the larger of
+    N_Ed / N_pl,Rd and the bending criterion for Class 1 and 2). Raises NotImplementedError where
+    8.2.9.1 gives no M_N,Rd formula (channels, angles).
     """
     _require_gamma(gamma_m0)
     m_major, m_minor = abs(m_ed_major), abs(m_ed_minor)
@@ -1395,8 +1616,11 @@ def check(
         )
     governing = max(c for _, c in classes)
     notes = [
-        "Linear interaction of the utilisations (conservative); EN 1993-1-1:2022, 8.2.9 not "
-        "available.",
+        "Combined N and M follows EN 1993-1-1:2022, 8.2.9 (applied to stainless steel by "
+        "EN 1993-1-4:2025, 8.2.1(1)): Class 1 and 2 Formula (8.43) with M_N,Rd, Class 3 Formula "
+        "(8.57), Class 4 Formula (8.58). Not implemented: shear interaction (8.2.10, V_Ed is not "
+        "an input), the Annex B elasto-plastic Class 3 alternative (excluded for stainless "
+        "steel by 8.2.1(3)), the simplified Class 4 Formula (8.59).",
         f"All resistances use the worst class of the actions present (Class {governing}).",
     ]
     trace: list[CalcStep] = []
@@ -1422,24 +1646,189 @@ def check(
     res_minor = _bending(section, grade, gamma_m0, welded, fy, "minor", governing)
     u_major = (m_major + dm_major) / res_major.value
     u_minor = (m_minor + dm_minor) / res_minor.value
-    if m_major > 0 or dm_major > 0:
+    has_major = m_major > 0 or dm_major > 0
+    has_minor = m_minor > 0 or dm_minor > 0
+    if has_major:
         trace.extend(res_major.trace)
-    if m_minor > 0 or dm_minor > 0:
+    if has_minor:
         trace.extend(res_minor.trace)
-    total = u_n + u_major + u_minor
-    interaction = Source(SourceKind.DERIVED, "linear sum of utilisations; see module docstring")
-    trace.append(
-        _step(
-            "utilisation",
-            "Linear interaction of N and M",
-            "8.2",
-            "N/N_Rd + (M_y + dM_y)/M_y,Rd + (M_z + dM_z)/M_z,Rd",
-            f"{u_n:.4f} + {u_major:.4f} + {u_minor:.4f}",
-            total,
-            units.DIMENSIONLESS,
-            interaction,
+    combined = n_ed != 0 and (has_major or has_minor)
+    f_y = res_major.fy
+    mn_major: float | None = None
+    mn_minor: float | None = None
+    sigma: float | None = None
+    if not combined:
+        total = u_n + u_major + u_minor
+        criterion = "8.2.3" if n_ed != 0 else ("8.2.4" if (has_major or has_minor) else "8.2.3")
+        trace.append(
+            _step(
+                "utilisation",
+                "Single action: N / N_Rd or M / M_Rd",
+                "8.2.3(1)" if n_ed != 0 else "8.2.4(1)",
+                "N_Ed / N_Rd + M_Ed / M_Rd (only one term is non-zero, apart from e_N)",
+                f"{u_n:.4f} + {u_major:.4f} + {u_minor:.4f}",
+                total,
+                units.DIMENSIONLESS,
+                code("8.2.3(1), 8.2.4(1)"),
+            )
         )
-    )
+    elif governing >= 3:
+        # Formulas (8.57) and (8.58): maximum longitudinal stress, N/A + M/W (+ N e_N / W for
+        # Class 4), against f_y / gamma_M0. Class 3 uses A and W_el, Class 4 A_eff and W_eff
+        # (compression) or the gross A (tension).
+        limit = f_y / gamma_m0
+        sigma_n = u_n * limit
+        sigma_my = u_major * limit
+        sigma_mz = u_minor * limit
+        sigma = sigma_n + sigma_my + sigma_mz
+        total = sigma / limit
+        criterion = "8.57" if governing == 3 else "8.58"
+        formula_note = (
+            "A and W_el (Class 3)"
+            if governing == 3
+            else "A_eff, W_eff and the shift moments N_Ed e_N (Class 4)"
+        )
+        clause = f"8.2.9.{governing - 1}(1), Formula ({criterion})"
+        trace.extend(
+            (
+                _step(
+                    "sigma_N",
+                    "Stress from the axial force",
+                    clause,
+                    "|N_Ed| / A (A_eff for Class 4 compression)",
+                    f"{u_n:.4f} x {limit:.6g}",
+                    sigma_n,
+                    units.STRESS,
+                    code(clause),
+                ),
+                _step(
+                    "sigma_M,y",
+                    "Stress from the major-axis moment (with N_Ed e_N,y for Class 4)",
+                    clause,
+                    "(|M_y,Ed| + N_Ed e_N,y) / W_y",
+                    f"{u_major:.4f} x {limit:.6g}",
+                    sigma_my,
+                    units.STRESS,
+                    code(clause),
+                ),
+                _step(
+                    "sigma_M,z",
+                    "Stress from the minor-axis moment (with N_Ed e_N,z for Class 4)",
+                    clause,
+                    "(|M_z,Ed| + N_Ed e_N,z) / W_z",
+                    f"{u_minor:.4f} x {limit:.6g}",
+                    sigma_mz,
+                    units.STRESS,
+                    code(clause),
+                ),
+                _step(
+                    "sigma_x,Ed",
+                    f"Maximum longitudinal stress, {formula_note}",
+                    clause,
+                    "sigma_N + sigma_M,y + sigma_M,z",
+                    f"{sigma_n:.6g} + {sigma_my:.6g} + {sigma_mz:.6g}",
+                    sigma,
+                    units.STRESS,
+                    code(clause),
+                ),
+                _step(
+                    "utilisation",
+                    f"Criterion ({criterion}): sigma_x,Ed / (f_y / gamma_M0)",
+                    clause,
+                    "sigma_x,Ed / (f_y / gamma_M0)",
+                    f"{sigma:.6g} / {limit:.6g}",
+                    total,
+                    units.DIMENSIONLESS,
+                    code(clause),
+                ),
+            )
+        )
+        notes.append(
+            f"Class {governing}: Formula ({criterion}) with the stresses added in absolute value "
+            "(the signs of the e_N moments are not tracked, so the sum is conservative)."
+        )
+    else:
+        assert n_rd is not None
+        n_pl = n_rd
+        n_ratio = abs(n_ed) / n_pl
+        notes.append(
+            "Class 1 and 2: Formula (8.43), M_Ed / M_N,Rd <= 1, with M_N,Rd from 8.2.9.1(4) to "
+            "(6); the axial force is also kept within N_pl,Rd (utilisation is the larger of "
+            "N_Ed / N_pl,Rd and the bending criterion)."
+        )
+        trace.append(
+            _step(
+                "n",
+                "Axial force ratio",
+                "8.2.9.1(5)",
+                "|N_Ed| / N_pl,Rd",
+                f"{abs(n_ed):.6g} / {n_pl:.6g}",
+                n_ratio,
+                units.DIMENSIONLESS,
+                code("8.2.9.1(5)"),
+            )
+        )
+        if m_major > 0:
+            mn_major, steps = _m_n_rd(
+                section, "major", abs(n_ed), n_pl, res_major.value, f_y, gamma_m0, n_ratio
+            )
+            trace.extend(steps)
+        if m_minor > 0:
+            mn_minor, steps = _m_n_rd(
+                section, "minor", abs(n_ed), n_pl, res_minor.value, f_y, gamma_m0, n_ratio
+            )
+            trace.extend(steps)
+        u_my = _ratio(m_major, mn_major) if mn_major is not None else 0.0
+        u_mz = _ratio(m_minor, mn_minor) if mn_minor is not None else 0.0
+        u_major, u_minor = u_my, u_mz
+        if mn_major is not None and mn_minor is not None:
+            criterion = "8.56"
+            alpha_y, alpha_z, alpha_note = _biaxial_alpha(section, n_ratio)
+            bending = u_my**alpha_y + u_mz**alpha_z
+            trace.append(
+                _step(
+                    "bi-axial",
+                    f"Bi-axial criterion, {alpha_note}",
+                    "8.2.9.1(9), Formula (8.56)",
+                    "(M_y,Ed / M_N,y,Rd)^alpha_y + (M_z,Ed / M_N,z,Rd)^alpha_z",
+                    f"({u_my:.4f})^{alpha_y:.4g} + ({u_mz:.4f})^{alpha_z:.4g}",
+                    bending,
+                    units.DIMENSIONLESS,
+                    code("8.2.9.1(9), Formula (8.56)"),
+                )
+            )
+            notes.append(
+                "Bi-axial bending: the utilisation is the left-hand side of (8.56), which is not "
+                "proportional to the load (the exponents alpha are above 1)."
+            )
+        else:
+            criterion = "8.43"
+            bending = max(u_my, u_mz)
+            trace.append(
+                _step(
+                    "M_Ed / M_N,Rd",
+                    "Criterion (8.43)",
+                    "8.2.9.1(2), Formula (8.43)",
+                    "M_Ed / M_N,Rd <= 1,0",
+                    f"{bending:.4f}",
+                    bending,
+                    units.DIMENSIONLESS,
+                    code("8.2.9.1(2), Formula (8.43)"),
+                )
+            )
+        total = max(u_n, bending)
+        trace.append(
+            _step(
+                "utilisation",
+                "Governing of N_Ed / N_pl,Rd and the bending criterion",
+                "8.2.9.1(2), 8.2.3(1)",
+                "max(N_Ed / N_pl,Rd, criterion)",
+                f"max({u_n:.4f}, {bending:.4f})",
+                total,
+                units.DIMENSIONLESS,
+                code("8.2.9.1(2)"),
+            )
+        )
     return CrossSectionCheck(
         section.designation,
         grade.designation,
@@ -1461,4 +1850,8 @@ def check(
         total <= 1.0 + 1e-12,
         tuple(trace),
         tuple(notes),
+        criterion=criterion,
+        m_n_rd_major=mn_major,
+        m_n_rd_minor=mn_minor,
+        sigma_x_ed=sigma,
     )
