@@ -1,0 +1,32 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Validation against the SCI Design Manual</title>
+<style>
+body{font-family:"DejaVu Sans",Arial,sans-serif;font-size:10.5pt;color:#111;margin:0}
+h1{font-size:16pt;margin:0 0 4pt}
+p{margin:4pt 0 8pt;line-height:1.4}
+table{border-collapse:collapse;width:100%;font-size:9pt}
+th,td{border:1px solid #999;padding:4pt 5pt;vertical-align:top;text-align:left}
+th{background:#e8e8e8}
+.s{font-size:9pt;color:#333}
+</style></head><body>
+<h1>Normal-method module checked against the SCI Design Manual</h1>
+<p class="s">EN 1993-1-4:2025 module (<i>en_normal.py</i>) against the worked examples of the SCI Design Manual for Structural Stainless Steel, 4th ed. (based on EN 1993-1-4:2006+A1). Source of every row: <i>tests/test_comparison_en_normal_sci.py</i>.</p>
+<table>
+<tr><th>#</th><th>Quantity</th><th>SCI manual</th><th>Ours</th><th>Difference</th><th>Why this is not an error</th></tr>
+<tr><td>All</td><td>k<sub>&sigma;</sub>, Tables 5.3 and 5.4</td><td>table values</td><td>same</td><td>0</td><td>The same EN 1993-1-5 table.</td></tr>
+<tr><td>All</td><td>&lambda;<sub>p</sub></td><td>28.4&middot;&epsilon;-based</td><td>27.7-based</td><td>&le; 0.056%</td><td>Same quantity; 27.7 against 28.4&middot;&radic;(200/210) is rounding.</td></tr>
+<tr><td>2</td><td>&rho;, welded I 200&times;200&times;6 (1.4401)</td><td>0.93</td><td>0.9283 (welded=False)</td><td>&minus;0.002</td><td>The manual prints &rho; and &epsilon; rounded.</td></tr>
+<tr><td>2</td><td>A<sub>eff</sub> / W<sub>eff</sub></td><td>3370 mm&sup2; / 246.1 cm&sup3;</td><td>3368 mm&sup2; / 245.7 cm&sup3;</td><td>&minus;0.05% / &minus;0.2%</td><td>Same rounding.</td></tr>
+<tr><td>2</td><td>&rho;, welded=True</td><td>0.93</td><td>0.7705</td><td>&minus;17%</td><td>The 2025 welded formula (8.2) is stricter than the 2006 single formula.</td></tr>
+<tr><td>2</td><td>A<sub>eff</sub> / W<sub>eff</sub>, welded=True</td><td>3370 / 246.1</td><td>&minus;10.6% / &minus;12.1%</td><td></td><td>Follows from the &rho; change.</td></tr>
+<tr><td>3</td><td>&rho;, sheet flange (1.4003)</td><td>0.901</td><td>matches</td><td>&asymp; 0</td><td></td></tr>
+<tr><td>7, 8</td><td>A<sub>eff</sub> / W<sub>eff</sub> (plate girder)</td><td>printed</td><td>&minus;0.7% / &minus;0.1% (welded=False)</td><td>up to &minus;2.1% / &minus;1.5% (welded=True)</td><td>Same &rho; change.</td></tr>
+<tr><td>7, 8</td><td>Web &psi;</td><td>&minus;1 (gross section)</td><td>&minus;0.92 (iterated on the effective section)</td><td>k<sub>&sigma;</sub> 23.9 against 21.9</td><td>The standard iterates &psi; on the effective section; the manual starts from the gross value.</td></tr>
+<tr><td>7</td><td>Welded flange class</td><td>Class 3</td><td>Class 4</td><td>one class</td><td>The 2025 welded limit is 11.5&epsilon;, and we take no weld-throat deduction.</td></tr>
+<tr><td>9</td><td>&lambda;<sub>p</sub> / &rho; (cold-formed channel)</td><td>0.830 / 0.932</td><td>0.8341 / agrees</td><td>A<sub>eff</sub> &minus;0.12%, M<sub>c,Rd</sub> &minus;0.22%</td><td>The manual rounds &epsilon; to 0.97 (unrounded 0.9657).</td></tr>
+<tr><td>11</td><td>&rho;, flange (CP500)</td><td>0.728</td><td>&minus;0.002</td><td>&minus;0.3%</td><td>The internal-element &rho; constant differs by 0.001/&lambda;<sub>p</sub>&sup2; between editions.</td></tr>
+<tr><td>12</td><td>Internal flange class</td><td>Class 2</td><td>Class 1</td><td>one class</td><td>The 2025 &epsilon; is 2.5% larger and the section is on the boundary (23.12 against 23.59).</td></tr>
+<tr><td>10, 13, 14</td><td>RHS and lipped classification</td><td>printed class</td><td>same</td><td>0</td><td></td></tr>
+</table>
+<p><b>Summary.</b> What is the same in both editions (k<sub>&sigma;</sub>, &lambda;<sub>p</sub>, class limits as multiples of &epsilon;, resistance formulas) matches to rounding. Each remaining difference is one of four edition changes: the welded &rho;, the &epsilon; constant, the &psi; iteration, the internal-element &rho; constant.</p>
+<p class="s">Not checked: the manual's printed numbers were not re-derived by hand; the table is taken from the test file.</p>
+</body></html>
