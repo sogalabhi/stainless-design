@@ -17,6 +17,10 @@ Status: decided 2026-11-29, building. Built after the CSM clauses, before the we
 - Standing rule kept: every number cites its source; values the standards do not give are inputs of the study
   file, never silent defaults.
 
+**Update 2026-11-30 (user): the mild steel against stainless comparison is not shown.** The study is built and kept
+(`docs/comparison/results/`), but the paper, deck and report show the normal method against the CSM only. See
+`docs/handoff.md`.
+
 ## 1. Why
 
 The project's purpose (`docs/ui-redesign-plan.md`, section 0) is to show why stainless steel is worth

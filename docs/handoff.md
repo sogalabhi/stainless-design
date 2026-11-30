@@ -2,6 +2,19 @@
 
 Read this first in a new session. Then `git log --oneline -25` on branch `annex-b-complete` (not merged, not pushed).
 
+## DECISION (user, 2026-11-30, later): what is shown
+
+**The mild steel against stainless comparison is NOT shown** (paper, deck, report). The results say stainless is not
+cheaper in general, and the cost basis decides the answer. The code, data and results stay in the repo
+(`docs/comparison/results/`, cost data), marked "not for presentation".
+**What is shown: the normal method against the CSM** (EN 1993-1-4:2025, 8.2 against Annex B), for the same sections
+and loads: mass and resistance saving, where it comes from (strain hardening, stocky sections), where it vanishes
+(slender sections, the 24 of 160 fall-back rows, pure CSM heavier than the normal method in some duplex cases).
+So remaining work 1 to 4 below changes: the report and figures cover normal vs CSM only (mass vs load with the CSM
+dotted lines, saving vs slenderness, class sketches, N-M envelopes, one worked calculation per method, the fall-back
+note, limits). Drop the cost figures, the mild-steel curves, and the duplex price sweep from the report. A mild steel
+comparison may return later as a separate topic; do not delete anything.
+
 ## Where things stand
 
 - **Backend:** every CSM clause of EN 1993-1-4:2025 is built except the finite strip route (deferred). 7.4.3.5 is
