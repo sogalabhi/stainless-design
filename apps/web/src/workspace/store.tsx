@@ -4,6 +4,8 @@ import type { DrawerTab } from "../explain/content";
 import { defaultView, newProject, type Inputs, type LoadCase, type Project, type View } from "./model";
 import { loadExplain, loadProjects, saveExplain, saveProjects } from "./persist";
 import { navigate, useRoute, type Route } from "./route";
+import type { SummaryResponse } from "../api/types";
+import type { RunRecord } from "./status";
 
 type Action =
   | { type: "add"; project: Project }
@@ -36,6 +38,11 @@ export type Store = {
   toggleDrawer: (tab: DrawerTab) => void;
   slider: number; // 0 to 1 along the load range; the views read it
   setSlider: (value: number) => void;
+  /** The latest answer of the engine per project and load case (not saved with the project) */
+  runs: Record<string, Partial<Record<LoadCase, RunRecord>>>;
+  setRun: (projectId: string, loadCase: LoadCase, run: RunRecord) => void;
+  summaries: Record<string, SummaryResponse | null>;
+  setSummary: (projectId: string, summary: SummaryResponse | null) => void;
   createProject: () => string;
   openExample: (exampleId: string) => string | null;
   openProject: (id: string) => void;
@@ -63,6 +70,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [explain, setExplainState] = useState<boolean>(() => loadExplain());
   const [drawer, setDrawer] = useState<DrawerTab | null>(null);
   const [slider, setSlider] = useState(0);
+  const [runs, setRuns] = useState<Store["runs"]>({});
+  const [summaries, setSummaries] = useState<Store["summaries"]>({});
   const route = useRoute();
 
   useEffect(() => saveProjects(projects), [projects]);
@@ -70,6 +79,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const setExplain = useCallback((on: boolean) => {
     setExplainState(on);
     saveExplain(on);
+  }, []);
+  const setRun = useCallback((projectId: string, loadCase: LoadCase, run: RunRecord) => {
+    setRuns((all) => {
+      const before = all[projectId]?.[loadCase];
+      if (before && before.data === run.data && before.error === run.error && before.fetching === run.fetching) return all;
+      return { ...all, [projectId]: { ...all[projectId], [loadCase]: run } };
+    });
+  }, []);
+  const setSummary = useCallback((projectId: string, summary: SummaryResponse | null) => {
+    setSummaries((all) => (all[projectId] === summary ? all : { ...all, [projectId]: summary }));
   }, []);
   const toggleDrawer = useCallback((tab: DrawerTab) => setDrawer((cur) => (cur === tab ? null : tab)), []);
 
@@ -84,6 +103,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       toggleDrawer,
       slider,
       setSlider,
+      runs,
+      setRun,
+      summaries,
+      setSummary,
       createProject: () => {
         const project = newProject(makeId(), "New project", Date.now());
         dispatch({ type: "add", project });
@@ -127,7 +150,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         navigate({ page: "workspace", projectId: id, loadCase, view: next });
       },
     };
-  }, [projects, route, explain, setExplain, drawer, toggleDrawer, slider]);
+  }, [projects, route, explain, setExplain, drawer, toggleDrawer, slider, runs, setRun, summaries, setSummary]);
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;
 }

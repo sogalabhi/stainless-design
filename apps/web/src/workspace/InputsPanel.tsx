@@ -1,30 +1,43 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { PlateRoleKey } from "../lib/sectionTemplates";
+import { InputHelpProvider } from "../components/FieldHelp";
+import { renderSymbols } from "../components/Symbols";
 import { STEP_HINTS, LOAD_CASE_STEP_TITLES } from "../explain/content";
-import { dimensionFields } from "../lib/sectionTemplates";
-import { dimsOf } from "../lib/geometry";
-import type { LoadCase, Project } from "./model";
-import { missingBySection, type StepKey } from "./status";
+import type { MissingItem } from "../lib/inputs";
+import { placeError } from "./errors";
+import { CaseHelp } from "./inputs/CaseHelp";
+import { BendingInputs, CombinedInputs, CompressionInputs, FactorInputs, MemberInputs, TensionInputs } from "./inputs/CaseInputs";
+import { FieldErrorsContext } from "./inputs/fields";
+import { MaterialInputs } from "./inputs/MaterialInputs";
+import { GeometryRefContext, SectionInputs, geometryRef } from "./inputs/SectionInputs";
+import type { Inputs, LoadCase, Project } from "./model";
+import { useHints, useProperties } from "./queries";
+import { missingBySection, type StepKey } from "./requests";
+import { emptyRun } from "./status";
 import { useStore } from "./store";
 
-const DASH = "–";
-
-/** One field row: name, a right-aligned value and the unit. Read-only until the input panel is wired (M2). */
-function Field({ name, value, unit }: { name: ReactNode; value: string | number | null; unit?: string }) {
-  const empty = value === null || value === "";
+function Step({
+  n,
+  id,
+  title,
+  hint,
+  state,
+  open,
+  onToggle,
+  children,
+}: {
+  n: number;
+  id: StepKey;
+  title: string;
+  hint?: string;
+  state: "done" | "next" | "optional";
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
   return (
-    <div className="field">
-      <span>{name}</span>
-      <span className={`value${empty ? " empty" : ""}`}>{empty ? DASH : value}</span>
-      <span className="unit">{unit ?? ""}</span>
-    </div>
-  );
-}
-
-function Step({ n, title, hint, state, children, open: initial = true }: { n: number; title: string; hint?: string; state: "done" | "next" | "optional"; children: ReactNode; open?: boolean }) {
-  const [open, setOpen] = useState(initial);
-  return (
-    <section className="step">
-      <button type="button" className="step-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+    <section className="step" data-step={id}>
+      <button type="button" className="step-head" aria-expanded={open} onClick={onToggle}>
         <span className={`step-num ${state}`} aria-hidden="true">{state === "done" ? "✓" : n}</span>
         {title}
       </button>
@@ -38,67 +51,111 @@ function Step({ n, title, hint, state, children, open: initial = true }: { n: nu
   );
 }
 
-function caseFields(project: Project, loadCase: LoadCase): ReactNode {
-  const { tension, bending } = project.inputs;
-  switch (loadCase) {
-    case "tension":
-      return <Field name="Area A" value={tension.area} unit="mm²" />;
-    case "compression":
-      return <p className="note">The plate stress ratios k<sub>σ</sub> are entered per plate of the section.</p>;
-    case "bending":
-      return (
-        <>
-          <Field name="Axis" value={bending.axis === "major" ? "y-y" : bending.axis === "minor" ? "z-z" : null} />
-          <Field name="Elastic modulus W_el" value={bending.wEl} unit="mm³" />
-          <Field name="Plastic modulus W_pl" value={bending.wPl} unit="mm³" />
-          <Field name="Slenderness λ_LT" value={bending.lambdaLT} />
-          <p className="note">Shown only when they apply: M<sub>c,Rd</sub> for 0.2 &lt; λ̄<sub>LT</sub> ≤ 0.4, and the B.6.3.3 inputs for a section without a mirror axis about the bending axis.</p>
-        </>
-      );
-    case "combined":
-      return <p className="note">The loads N<sub>Ed</sub> and M<sub>Ed</sub> are entered here once the combined inputs are connected.</p>;
-  }
-}
+const ALL_STEPS: StepKey[] = ["material", "section", "case", "factors", "member"];
 
 export function InputsPanel({ project, loadCase }: { project: Project; loadCase: LoadCase }) {
-  const { explain } = useStore();
-  const { material, deformation, tension, member } = project.inputs;
-  const missing = missingBySection(project.inputs, loadCase);
-  const states = (k: StepKey): "done" | "next" => (missing[k].length === 0 ? "done" : "next");
+  const store = useStore();
+  const { explain } = store;
+  const inputs = project.inputs;
+  const hints = useHints(project.id);
+  const missing = missingBySection(inputs, loadCase, hints);
+  const run = store.runs[project.id]?.[loadCase] ?? emptyRun;
+  const propertiesState = useProperties(inputs.deformation);
+  const update = (change: (i: Inputs) => Inputs) => store.setInputs(project.id, change);
+
+  // The engine's refusal belongs on the field it names; a rule that does not apply is a status, not an input error.
+  const total = missing.material.length + missing.section.length + missing.case.length + missing.factors.length;
+  const placed = useMemo(() => {
+    if (!run.error || run.error.errorType === "NotApplicableError" || total > 0) return { fields: {}, general: null };
+    return placeError(run.error, loadCase);
+  }, [run.error, loadCase, total]);
+
+  const [open, setOpen] = useState<Record<StepKey, boolean>>({ material: true, section: true, case: true, factors: true, member: false });
+  const root = useRef<HTMLElement>(null);
+  const [focusRequest, setFocusRequest] = useState<{ field: string; nonce: number } | null>(null);
+  const goTo = (item: MissingItem) => {
+    const step = ALL_STEPS.find((k) => missing[k].includes(item)) ?? "case";
+    setOpen((o) => ({ ...o, [step]: true }));
+    setFocusRequest((p) => ({ field: item.field, nonce: (p?.nonce ?? 0) + 1 }));
+  };
+  useEffect(() => {
+    if (!focusRequest) return;
+    const target = root.current?.querySelector<HTMLElement>(`[data-field="${focusRequest.field}"] input, [data-field="${focusRequest.field}"] select`);
+    target?.focus();
+    target?.scrollIntoView?.({ block: "center" });
+  }, [focusRequest]);
+
   const firstOpen = (["material", "section", "case", "factors"] as StepKey[]).find((k) => missing[k].length > 0);
-  const stateOf = (k: StepKey): "done" | "next" | "optional" => (states(k) === "done" ? "done" : k === firstOpen ? "next" : "optional");
-  const dims = dimsOf(deformation);
-  const sectionFields = dimensionFields(deformation.shape, deformation.fabrication);
+  const stateOf = (k: StepKey): "done" | "next" | "optional" => (missing[k].length === 0 ? "done" : k === firstOpen ? "next" : "optional");
   const title = LOAD_CASE_STEP_TITLES[loadCase][explain ? "plain" : "technical"];
+
+  // From the engine's latest answer: the flat widths, the plate that governs, the detection, the symmetry used
+  const answer = run.data as null | {
+    slenderness?: { plates: { role?: PlateRoleKey | null; width: number; governing: boolean }[] };
+    detected_section?: import("../api/types").DetectedSectionOut | null;
+    symmetry_used?: boolean | null;
+    symmetry_source?: string | null;
+  };
+  const answerFresh = answer !== null && !run.fetching && total === 0;
+  const plates = answerFresh ? (answer.slenderness?.plates ?? []) : [];
+  const cValues = plates.some((p) => p.role) ? (Object.fromEntries(plates.flatMap((p) => (p.role ? [[p.role, p.width]] : []))) as Partial<Record<PlateRoleKey, number>>) : null;
+  const governing: PlateRoleKey | "tube" | null =
+    inputs.deformation.kind === "chs" ? (answerFresh ? "tube" : null) : (plates.find((p) => p.governing)?.role ?? null);
+  const engine = {
+    cValues,
+    governing,
+    detected: answerFresh ? (answer.detected_section ?? null) : null,
+    symmetryUsed: answerFresh ? (answer.symmetry_used ?? null) : null,
+    symmetrySource: answerFresh ? (answer.symmetry_source ?? null) : null,
+  };
+  const waiting = [...missing.material, ...missing.section, ...missing.case, ...missing.factors];
+  const ref = useMemo(() => geometryRef(propertiesState.properties), [propertiesState.properties]);
+
   return (
-    <aside className="inputs" aria-label="Inputs">
-      <Step n={1} title="Material" hint={explain ? STEP_HINTS.material : undefined} state={stateOf("material")}>
-        <Field name="Grade" value={material.designation === "custom" ? null : material.designation} />
-        <Field name="Yield strength f_y" value={material.fy} unit="N/mm²" />
-        <Field name="Ultimate strength f_u" value={material.fu} unit="N/mm²" />
-        <Field name="Elastic modulus E" value={material.elasticModulus} unit="N/mm²" />
-      </Step>
-      <Step n={2} title="Section" hint={explain ? STEP_HINTS.section : undefined} state={stateOf("section")}>
-        <Field name="Shape" value={deformation.custom ? `${deformation.shape ?? "custom"}, from nodes` : deformation.shape} />
-        {sectionFields.map((f) => (
-          <Field key={f.key} name={f.label} value={dims[f.key]} unit="mm" />
-        ))}
-      </Step>
-      <Step n={3} title={title} state={stateOf("case")}>
-        {caseFields(project, loadCase)}
-      </Step>
-      <Step n={4} title="Factors" hint={explain ? STEP_HINTS.factors : undefined} state={stateOf("factors")}>
-        <Field name="Partial factor γ_M0" value={tension.gammaM0} />
-        <Field name="Ω" value={deformation.omega} />
-        <Field name="Poisson ratio ν" value={deformation.poissonRatio} />
-      </Step>
-      <Step n={5} title="Member (optional)" hint={explain ? STEP_HINTS.member : undefined} state="optional" open={false}>
-        <Field name="Slenderness λ̄_y" value={member.lambdaY} />
-        <Field name="Slenderness λ̄_z" value={member.lambdaZ} />
-      </Step>
-      <p className="inputs-foot">
-        {project.exampleId ? "Values copied from an example; its sources are listed on the home page." : "Nothing is pre-filled: every value is yours."}
-      </p>
-    </aside>
+    <InputHelpProvider>
+      <aside className="inputs" aria-label="Inputs" ref={root}>
+        <FieldErrorsContext.Provider value={placed.fields}>
+          <GeometryRefContext.Provider value={ref}>
+            <Step n={1} id="material" title="Material" hint={explain ? STEP_HINTS.material : undefined} state={stateOf("material")} open={open.material} onToggle={() => setOpen((o) => ({ ...o, material: !o.material }))}>
+              <MaterialInputs form={inputs.material} onChange={(material) => update((i) => ({ ...i, material }))} />
+            </Step>
+            <Step n={2} id="section" title="Section" hint={explain ? STEP_HINTS.section : undefined} state={stateOf("section")} open={open.section} onToggle={() => setOpen((o) => ({ ...o, section: !o.section }))}>
+              <SectionInputs inputs={inputs} update={update} loadCase={loadCase} propertiesState={propertiesState} engine={engine} />
+            </Step>
+            <Step n={3} id="case" title={title} state={stateOf("case")} open={open.case} onToggle={() => setOpen((o) => ({ ...o, case: !o.case }))}>
+              {placed.general ? <p className="ferror" role="alert">{placed.general}</p> : null}
+              {loadCase === "tension" ? <TensionInputs inputs={inputs} update={update} /> : null}
+              {loadCase === "compression" ? <CompressionInputs inputs={inputs} update={update} /> : null}
+              {loadCase === "bending" ? <BendingInputs inputs={inputs} update={update} projectId={project.id} /> : null}
+              {loadCase === "combined" ? <CombinedInputs inputs={inputs} update={update} /> : null}
+              <CaseHelp loadCase={loadCase} />
+            </Step>
+            <Step n={4} id="factors" title="Factors" hint={explain ? STEP_HINTS.factors : undefined} state={stateOf("factors")} open={open.factors} onToggle={() => setOpen((o) => ({ ...o, factors: !o.factors }))}>
+              <FactorInputs inputs={inputs} update={update} />
+            </Step>
+            <Step n={5} id="member" title="Member (optional)" hint={explain ? STEP_HINTS.member : undefined} state="optional" open={open.member} onToggle={() => setOpen((o) => ({ ...o, member: !o.member }))}>
+              <MemberInputs inputs={inputs} update={update} />
+            </Step>
+          </GeometryRefContext.Provider>
+        </FieldErrorsContext.Provider>
+        {waiting.length > 0 ? (
+          <div className="waiting" role="status">
+            <strong>Still to enter</strong>
+            <ul>
+              {waiting.map((item) => (
+                <li key={`${item.group}/${item.field}`}>
+                  <button type="button" className="link" onClick={() => goTo(item)}>
+                    {renderSymbols(item.label)}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        <p className="inputs-foot">
+          {project.exampleId ? "Values copied from an example; its sources are listed on the home page." : "Nothing is pre-filled: every value is yours."}
+        </p>
+      </aside>
+    </InputHelpProvider>
   );
 }

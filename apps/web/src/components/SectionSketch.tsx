@@ -47,6 +47,10 @@ export type SketchProps = {
   properties?: SectionPropertiesResponse | null;
   onHover?: (key: DimKey | null) => void;
   onSelect?: (key: DimKey) => void;
+  /** the plate the engine says governs (sets the strain limit), lit on the drawing; "tube" for a circular hollow section */
+  lit?: PlateRoleKey | "tube" | null;
+  /** mirror lines of the section: "y" is the horizontal one (y-y), "z" the vertical one; drawn dashed in the accent colour */
+  mirror?: ("y" | "z")[];
 };
 
 export const SCHEMATIC_CAPTION = "Schematic: not to scale until every dimension is given";
@@ -296,6 +300,26 @@ function Axes({ w, h, y = true, z = true }: { w: number; h: number; y?: boolean;
         <>
           <line x1={0} y1={-h / 2 - 14} x2={0} y2={h / 2 + 14} />
           <text x={0} y={-h / 2 - 18} textAnchor="middle" className="sk-axis-label">z</text>
+        </>
+      ) : null}
+    </g>
+  );
+}
+
+/** The mirror lines of a symmetric section: dashed, with a label at the end, so the symmetry is seen and not only said. */
+function MirrorLines({ axes, w, h }: { axes: ("y" | "z")[]; w: number; h: number }) {
+  return (
+    <g className="sk-mirror" aria-hidden="true">
+      {axes.includes("y") ? (
+        <>
+          <line x1={-w / 2 - 18} y1={0} x2={w / 2 + 18} y2={0} />
+          <text x={w / 2 + 20} y={-4} className="sk-mirror-label">mirror line</text>
+        </>
+      ) : null}
+      {axes.includes("z") ? (
+        <>
+          <line x1={0} y1={-h / 2 - 18} x2={0} y2={h / 2 + 18} />
+          <text x={4} y={-h / 2 - 20} className="sk-mirror-label">mirror line</text>
         </>
       ) : null}
     </g>
@@ -730,12 +754,14 @@ export function SectionSketch({
   properties = null,
   onHover,
   onSelect,
+  lit = null,
+  mirror = [],
 }: SketchProps) {
   const check = feasibility(shape, fabrication, dims);
   const toScale = drawable(check);
   const source: SketchDims = toScale ? dims : { ...(SCHEMATIC[shape] ?? dims) };
   const { bw, bh, scale, cx, cy } = layout(shape, source);
-  const ctx: Ctx = { highlight, onHover, onSelect, toScale, typed: dims, layers };
+  const ctx: Ctx = { highlight, onHover, onSelect, toScale, typed: dims, layers, lit: toScale ? lit : null };
   const drawn = drawShape(shape, fabrication, source, scale, ctx, toScale ? (cValues ?? {}) : {});
   // the engine's values are drawn only on the to-scale sketch, and only for these exact dimensions
   const shown = toScale ? properties : null;
@@ -752,7 +778,11 @@ export function SectionSketch({
     <figure className="sketch">
       <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} role="img" aria-label={aria} className={toScale ? "sk-scaled" : "sk-schematic"}>
         <g transform={`translate(${fmt(cx)} ${fmt(cy)})`}>
-          <g className={toScale ? "sk-section" : "sk-section sk-dashed"}>{drawn.outline}</g>
+          <g className={toScale ? "sk-section" : "sk-section sk-dashed"}>
+            {drawn.outline}
+            {drawn.lit}
+          </g>
+          {mirror.length > 0 ? <MirrorLines axes={mirror} w={bw * scale} h={bh * scale} /> : null}
           {layers.axes && !shown ? drawn.axes : null}
           {drawn.extras}
           {shown ? <Overlays properties={shown} layers={layers} bw={bw} bh={bh} scale={scale} /> : null}

@@ -48,6 +48,9 @@ describe("nothing in the Bending group is pre-filled", () => {
       kSigma: { web: null, flange: null, stem: null, leg: null },
       plateKSigma: {},
       sigmaCr: null,
+      mCRd: null,
+      neutral: { depth: null, elasticAxis: null, plasticAxis: null, method: null },
+      symmetric: null,
     });
     expect(Object.keys(defaultBendingForm)).not.toContain("alpha"); // α is Table B.2, looked up by the engine
   });

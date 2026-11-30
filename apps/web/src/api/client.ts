@@ -4,6 +4,11 @@ import type {
   CoefficientsOut,
   CompressionRequest,
   CompressionResponse,
+  CombinedRequest,
+  CombinedResponse,
+  SummaryRequest,
+  SummaryResponse,
+  MemberTypeOut,
   ComparisonRequest,
   ComparisonResponse,
   DeformationRequest,
@@ -21,10 +26,14 @@ import type {
 } from "./types";
 
 /** An error the API explained: a 422 with a plain message (domain error or bad input). */
+export type ApiFieldError = { path: string[]; message: string };
+
 export class ApiError extends Error {
   constructor(
     message: string,
     readonly errorType: string,
+    /** FastAPI validation errors only: which request field each message is about (path without "body") */
+    readonly fields: ApiFieldError[] = [],
   ) {
     super(message);
     this.name = "ApiError";
@@ -35,6 +44,14 @@ declare module "@tanstack/react-query" {
   interface Register {
     defaultError: ApiError;
   }
+}
+
+function fieldErrors(detail: unknown): ApiFieldError[] {
+  if (!Array.isArray(detail)) return [];
+  return detail.map((item: { loc?: unknown[]; msg?: string }) => ({
+    path: (item.loc ?? []).filter((part) => part !== "body").map(String),
+    message: item.msg ?? "invalid",
+  }));
 }
 
 function describeDetail(detail: unknown): string {
@@ -79,6 +96,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(
       detail ? describeDetail(detail) : `The service answered with status ${response.status}.`,
       errorType,
+      fieldErrors(detail),
     );
   }
   return (await response.json()) as T;
@@ -109,6 +127,11 @@ export const api = {
     post<CompressionResponse>("/api/v1/compression", body, signal),
   bending: (body: BendingRequest, signal?: AbortSignal) =>
     post<BendingResponse>("/api/v1/bending", body, signal),
+  combined: (body: CombinedRequest, signal?: AbortSignal) =>
+    post<CombinedResponse>("/api/v1/combined", body, signal),
+  summary: (body: SummaryRequest, signal?: AbortSignal) =>
+    post<SummaryResponse>("/api/v1/summary", body, signal),
+  memberTypes: () => request<MemberTypeOut[]>("/api/v1/member-types"),
   sectionProperties: (body: SectionPropertiesRequest, signal?: AbortSignal) =>
     post<SectionPropertiesResponse>("/api/v1/section-properties", body, signal),
   customSectionProperties: (body: CustomPropertiesRequest, signal?: AbortSignal) =>

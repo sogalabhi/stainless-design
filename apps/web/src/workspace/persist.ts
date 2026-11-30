@@ -59,6 +59,7 @@ export function readProject(value: unknown): Project | null {
     deformation: { ...base.deformation, ...given.deformation },
     tension: { ...base.tension, ...given.tension },
     bending: { ...base.bending, ...given.bending },
+    combined: { ...base.combined, ...given.combined },
     member: { ...base.member, ...given.member },
   };
   const loadCase = typeof v.loadCase === "string" && isLoadCase(v.loadCase) ? v.loadCase : "tension";

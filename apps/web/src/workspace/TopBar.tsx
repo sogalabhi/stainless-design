@@ -3,7 +3,8 @@ import { LOAD_CASES, type LoadCase, type Project } from "./model";
 import { loadCaseName } from "../explain/content";
 import { exportProject, parseImport } from "./persist";
 import { navigate } from "./route";
-import { caseState } from "./status";
+import { dotClass } from "./status";
+import { useLoadStatus } from "./queries";
 import { useStore } from "./store";
 
 export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
@@ -57,6 +58,27 @@ function ProjectMenu({ project }: { project: Project }) {
   );
 }
 
+const STATUS_TITLES: Record<string, string> = {
+  computed: "Calculated",
+  calculating: "Calculating",
+  notApplicable: "Not applicable",
+  tooSlender: "Too slender for the CSM",
+  invalid: "The inputs were not accepted",
+  empty: "Nothing entered",
+  waiting: "Waiting for inputs",
+};
+
+function LoadCaseTab({ project, loadCase, active }: { project: Project; loadCase: LoadCase; active: boolean }) {
+  const store = useStore();
+  const status = useLoadStatus(project, loadCase);
+  return (
+    <button type="button" role="tab" className="tab" aria-selected={active} onClick={() => store.showView(project.id, loadCase)}>
+      <span className={`dot ${dotClass(status.kind)}`} data-state={status.kind} title={STATUS_TITLES[status.kind]} aria-hidden="true" />
+      {loadCaseName(loadCase, store.explain)}
+    </button>
+  );
+}
+
 export function TopBar({ project, active }: { project: Project | null; active?: LoadCase | "overview" | "help" }) {
   const store = useStore();
   return (
@@ -68,22 +90,9 @@ export function TopBar({ project, active }: { project: Project | null; active?: 
       </div>
       {project ? (
         <div className="tabs" role="tablist" aria-label="Load case">
-          {LOAD_CASES.map((c) => {
-            const state = caseState(project.inputs, c);
-            return (
-              <button
-                key={c}
-                type="button"
-                role="tab"
-                className="tab"
-                aria-selected={active === c}
-                onClick={() => store.showView(project.id, c)}
-              >
-                <span className="dot" data-state={state} aria-hidden="true" />
-                {loadCaseName(c, store.explain)}
-              </button>
-            );
-          })}
+          {LOAD_CASES.map((c) => (
+            <LoadCaseTab key={c} project={project} loadCase={c} active={active === c} />
+          ))}
         </div>
       ) : null}
       <div className="right">

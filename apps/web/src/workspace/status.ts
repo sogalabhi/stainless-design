@@ -1,33 +1,15 @@
-import { missingBendingItems } from "../lib/bending";
-import { missingDeformationItems } from "../lib/geometry";
-import type { MissingItem } from "../lib/inputs";
-import { CUSTOM } from "../lib/material";
-import { missingTensionItems } from "../lib/tension";
+import type { ApiError } from "../api/client";
+import type { BendingResponse, CombinedResponse, CompressionResponse, TensionResponse } from "../api/types";
 import { emptyInputs, type Inputs, type LoadCase } from "./model";
+import { missingCount, missingBySection, type StepKey } from "./requests";
 
-export type StepKey = "material" | "section" | "case" | "factors" | "member";
+export { missingBySection, type StepKey };
 
-/** What is still missing in each step. Computed from the inputs only: no engine value is involved. */
-export function missingBySection(inputs: Inputs, loadCase: LoadCase): Record<StepKey, MissingItem[]> {
-  const { material, deformation, tension, bending } = inputs;
-  const mat: MissingItem[] = [];
-  if (material.elasticModulus === null) mat.push({ label: "E", group: "material", field: "E" });
-  if (material.designation === CUSTOM) {
-    if (material.fy === null) mat.push({ label: "f_y", group: "material", field: "fy" });
-    if (material.fu === null) mat.push({ label: "f_u", group: "material", field: "fu" });
-    if (material.family === null) mat.push({ label: "the family", group: "material", field: "family" });
-  }
-  const deformationItems = missingDeformationItems(deformation, loadCase !== "tension" && loadCase !== "combined");
-  const section = deformationItems.filter((i) => i.group === "section");
-  const factors: MissingItem[] = [];
-  if (tension.gammaM0 === null) factors.push({ label: "γ_M0", group: "section", field: "gammaM0" });
-  for (const i of deformationItems) if (i.group === "deformation" && (i.field === "omega" || i.field === "nu")) factors.push(i);
-  let own: MissingItem[] = [];
-  if (loadCase === "tension") own = missingTensionItems(tension).filter((i) => i.field === "area");
-  else if (loadCase === "compression") own = deformationItems.filter((i) => i.group === "deformation" && i.field !== "omega" && i.field !== "nu");
-  else if (loadCase === "bending") own = missingBendingItems(deformation.shape, deformation, bending, tension).filter((i) => i.group === "bending");
-  return { material: mat, section, case: own, factors, member: [] };
-}
+export type Result = TensionResponse | CompressionResponse | BendingResponse | CombinedResponse;
+
+/** What the last request of a load case came back with. Kept in the store, not in the project. */
+export type RunRecord = { data: Result | null; error: ApiError | null; fetching: boolean };
+export const emptyRun: RunRecord = { data: null, error: null, fetching: false };
 
 export type CaseState = "empty" | "waiting" | "ready";
 
@@ -35,10 +17,33 @@ export function isEmptyProject(inputs: Inputs): boolean {
   return JSON.stringify(inputs) === JSON.stringify(emptyInputs());
 }
 
+/** Whether every input of the load case is given (the engine may still refuse them). */
 export function caseState(inputs: Inputs, loadCase: LoadCase): CaseState {
   if (isEmptyProject(inputs)) return "empty";
-  if (loadCase === "combined") return "waiting";
-  const missing = missingBySection(inputs, loadCase);
-  const count = missing.material.length + missing.section.length + missing.case.length + missing.factors.length;
-  return count === 0 ? "ready" : "waiting";
+  return missingCount(inputs, loadCase) === 0 ? "ready" : "waiting";
+}
+
+export type LoadStatusKind = "computed" | "calculating" | "notApplicable" | "tooSlender" | "invalid" | "empty" | "waiting";
+export type LoadStatus = { kind: LoadStatusKind; message: string | null };
+
+/** The engine says "too slender" as a NotApplicableError whose text starts like this; every other one is a rule that does not apply. */
+const TOO_SLENDER = /^The cross-section is too slender/;
+
+export function loadStatus(inputs: Inputs, run: RunRecord, hasRequest: boolean): LoadStatus {
+  if (!hasRequest) return { kind: isEmptyProject(inputs) ? "empty" : "waiting", message: null };
+  if (run.error) {
+    if (run.error.errorType === "NotApplicableError") {
+      return { kind: TOO_SLENDER.test(run.error.message) ? "tooSlender" : "notApplicable", message: run.error.message };
+    }
+    return { kind: "invalid", message: run.error.message };
+  }
+  if (run.data) return { kind: "computed", message: null };
+  return { kind: "calculating", message: null };
+}
+
+/** The dot colour of a status: green computed, amber where the rule does not apply or the inputs were refused, grey otherwise. */
+export function dotClass(kind: LoadStatusKind): "ok" | "warn" | "" {
+  if (kind === "computed") return "ok";
+  if (kind === "notApplicable" || kind === "tooSlender" || kind === "invalid") return "warn";
+  return "";
 }

@@ -1,4 +1,6 @@
+import type { MemberTypeKey } from "../api/types";
 import { defaultBendingForm, type BendingFormState } from "../lib/bending";
+import { defaultCombinedForm, type CombinedFormState } from "../lib/combined";
 import { defaultDeformationForm, type DeformationFormState } from "../lib/geometry";
 import { defaultMaterialForm, type MaterialFormState } from "../lib/material";
 import { defaultTensionForm, type TensionFormState } from "../lib/tension";
@@ -22,7 +24,8 @@ export type Inputs = {
   deformation: DeformationFormState; // the section, its plates and the factors Omega and nu
   tension: TensionFormState; // A and gamma_M0
   bending: BendingFormState;
-  member: { lambdaY: number | null; lambdaZ: number | null }; // the optional scope check only
+  combined: CombinedFormState; // N_Ed and the moments, and the bending inputs per loaded axis
+  member: { type: MemberTypeKey | null; lambdaY: number | null; lambdaZ: number | null }; // the optional scope check only
 };
 
 export function emptyInputs(): Inputs {
@@ -31,7 +34,8 @@ export function emptyInputs(): Inputs {
     deformation: structuredClone(defaultDeformationForm),
     tension: { ...defaultTensionForm },
     bending: structuredClone(defaultBendingForm),
-    member: { lambdaY: null, lambdaZ: null },
+    combined: structuredClone(defaultCombinedForm),
+    member: { type: null, lambdaY: null, lambdaZ: null },
   };
 }
 

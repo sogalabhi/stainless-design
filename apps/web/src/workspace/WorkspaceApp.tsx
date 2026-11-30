@@ -4,6 +4,7 @@ import { TopBar } from "./TopBar";
 import { navigate } from "./route";
 import { useStore } from "./store";
 import "./tokens.css";
+import "./legacy.css";
 import "./workspace.css";
 
 function Missing() {

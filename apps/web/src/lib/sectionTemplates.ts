@@ -262,3 +262,23 @@ function mainFeasibility(
 export function drawable(f: Feasibility): boolean {
   return f.complete && f.message === null;
 }
+
+/**
+ * The axes a template is symmetric about (a fact of the shape, as the engine's B.6.3.2 gate uses it). Bending about
+ * any other axis goes through B.6.3.3, which asks for its own inputs. A circular hollow section is symmetric about every axis.
+ */
+export function symmetricAboutAxis(type: SectionType | null, axis: "major" | "minor" | null): boolean | null {
+  if (type === null) return null;
+  if (type === CHS) return true;
+  if (axis === null) return null;
+  switch (type) {
+    case CHANNEL:
+      return axis === "major";
+    case T_SECTION:
+      return axis === "minor";
+    case ANGLE:
+      return false;
+    default:
+      return true;
+  }
+}

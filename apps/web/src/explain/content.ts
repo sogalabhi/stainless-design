@@ -53,3 +53,32 @@ export function drawerTabName(id: DrawerTab, explain: boolean): string {
   const tab = DRAWER_TABS.find((t) => t.id === id)!;
   return explain ? tab.plain : tab.technical;
 }
+
+/** Plain-language names of the inputs, shown before the symbol while Explain is on. Keys are the input-help keys. */
+export const INPUT_NAMES: Record<string, string> = {
+  grade: "Steel grade",
+  fy: "Yield strength",
+  fu: "Ultimate strength",
+  E: "Stiffness",
+  area: "Cross-section area",
+  gammaM0: "Safety factor",
+  omega: "Strain limit factor",
+  nu: "Poisson's ratio",
+  wEl: "Elastic modulus",
+  wPl: "Plastic modulus",
+  lambdaLT: "Twisting slenderness",
+  mCRd: "Ordinary resistance",
+  nEd: "Squeeze force",
+  myEd: "Moment about y-y",
+  mzEd: "Moment about z-z",
+  mEd: "Design moment",
+  axis: "Bending about",
+  lambdaMember: "Member slenderness",
+  memberType: "Member type",
+  sectionType: "Shape",
+  fabrication: "Made by",
+  naDepth: "Depth of the section",
+  elasticAxis: "Elastic neutral axis",
+  plasticAxis: "Plastic neutral axis",
+  designAxisMethod: "Design axis from",
+};

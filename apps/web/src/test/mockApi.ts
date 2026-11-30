@@ -54,6 +54,7 @@ export function installMockApi() {
     requests.push({ path, body });
     if (path.endsWith("/grades")) return json(grades);
     if (path.endsWith("/input-help")) return json(inputHelp);
+    if (path.endsWith("/member-types")) return json([]);
     if (path.endsWith("/material-model")) return json(material);
     if (path.includes("/symbols")) {
       const topic = new URL(path, "http://x").searchParams.get("topic");

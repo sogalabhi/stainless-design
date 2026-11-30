@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { installMockApi } from "../test/mockApi";
 import { StoreProvider } from "./store";
 import { WorkspaceApp } from "./WorkspaceApp";
 
@@ -16,6 +17,7 @@ function mount() {
 }
 
 beforeEach(() => {
+  installMockApi();
   localStorage.clear();
   window.location.hash = "#/";
 });
@@ -29,14 +31,14 @@ describe("workspace", () => {
     await user.click(screen.getByRole("button", { name: "New project" }));
     expect(await screen.findByRole("heading", { name: "Nothing to calculate yet", hidden: true }).catch(() => null)).toBeNull();
     expect(screen.getByText("Nothing to calculate yet")).toBeInTheDocument();
-    expect(screen.getAllByText("–").length).toBeGreaterThan(3); // empty fields show an en dash
+    expect(screen.getAllByPlaceholderText("–").length).toBeGreaterThan(3); // empty fields show an en dash
   });
 
   it("opens an example as a copy, keeps it across a remount, and leaves the example alone", async () => {
     const user = userEvent.setup();
     const first = mount();
     await user.click(screen.getAllByRole("button", { name: "Open a copy" })[0]);
-    expect(screen.getByText("200000")).toBeInTheDocument();
+    expect(screen.getByLabelText(/Stiffness/)).toHaveValue(200000);
     first.unmount();
     window.location.hash = "#/";
     mount();
