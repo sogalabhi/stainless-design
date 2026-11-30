@@ -2,6 +2,42 @@
 
 Read this first in a new session. Then `git log --oneline -25` on branch `annex-b-complete` (not merged, not pushed).
 
+## STATUS 2026-11-30 evening (agents stopped, session limit reached): finishing the CSM engine
+
+Plan and order: `docs/csm-completion-plan.md` (revised order table). Audit: `docs/csm-audit.md`. Last commit `c9e2d9c`.
+
+| Step | State |
+|---|---|
+| 0 Audit | done (9b52468). All printed Annex B formulas built; gaps G1 to G7 (G8 is outside the standard) |
+| 1 G4 9.2 deflection, G6 W_el per fibre, G7 E=191 000 note and L_b,cs averaging, N=0 biaxial tests | done (f9ea69e) |
+| 2 pyCUFSM spike | done (9b2392d): signature curve passes every target; cFSM mode split FAILS. **User chose option A**: signature curve only, no G/D/L/O shares |
+| 6a Finite strip engine (`src/stainless_csm/buckling/`) | done (6d6f089): sigma_cr,cs = first local-scale minimum, local scale = half-wavelength up to 3 x the largest plate width; not yet wired into services/API |
+| 3 Review items | done (c9e2d9c); open questions in `docs/csm-review-items.md`, defaults taken (no change) |
+| 4 **G5** M_c,Rd from 8.2.4 for B.18 (move classification and effective widths from `comparison/en_normal.py` into the main package, keep the comparison tests green) and **G3** cold-formed f_ya, f_ua (5.1.2.3 Tables 5.3, 5.4) | **NOT DONE**: agent abbfee4774d7e6dc7 was stopped by the limit; it left no tracked changes. Restart from the brief in this session's history (see csm-completion-plan.md) |
+| 5 **G2** equilibrium axis for angles (B.6.3.3(3)) | not started |
+| 6b Wire the finite strip into services and API (`SigmaCrSource.FINITE_STRIP` in `csm/slenderness.py`, a `finite_strip` route for B.5, B.6.2, B.6.3, `POST /api/v1/buckling`; map `buckling.LoadCase` to `BendingAxis`) | not started |
+| 7 Independent checks, three runs (B.6.1/B.6.2, B.6.3, B.6.4 + 7.4.3.5), then fixes. Fresh agent works from the standard WITHOUT opening the engine, as done for IS 800 (`docs/comparison/is800-independent-check.md`). Also test the T-section compression minimum (318 mm) which may be flexural-torsional | not started |
+| 8 Regenerate `apps/web/openapi.json` and `src/api/schema.d.ts` (`src/stainless_csm/api/export_openapi.py`, then the web typegen), full suite, merge to main (push only if asked) | not started; generated files are stale since 7.4.3.5/deflection/G6/G7 |
+
+### The ISSC paper update (agent a92287edcde5ebcbf, stopped; docs/paper is untracked, may be half edited)
+The user asked: remove the clause-coverage table and state Annex B is implemented as a whole (it will be true after
+steps 4 to 7); assume the web UI is done; rewrite "Planned development" as "Future work" (mode split of the finite
+strip, CSM member design 8.3, desktop version, EN 1993-1-5:2024 verification); add a short normal-method against CSM
+results subsection (best-of and pure CSM, count of fall-backs); validation text with SCI Examples 15 and 2, 3, 7-14;
+no mild steel and no cost results; write `docs/paper/TODO-before-submission.md`. Check `git status docs/paper` and the
+built docx/pdf before restarting; the build is `docs/paper/build_paper.py` with the template `submissionGuidelines.docx`
+(root, untracked, never commit).
+
+### Normal method against CSM report (for paper and deck)
+Results exist in `docs/comparison/results/`. To do after the engine is finished: regenerate figures (the cost and
+mild steel ones dropped), add new figures: signature curve with the plate-route value (B.9 139.5 against finite strip
+209.2 N/mm2 for the 300x200x4x6 I-section), CSM interaction curve against the 8.2.9 normal-method envelope, secant
+modulus against stress (9.1, 9.2); validation page; limits (finite strip has no mode split).
+
+### Environment notes
+`pycufsm==0.2.0` needs `numpy<2.4` (pinned). The `markdown` package was removed from the venv by `uv sync`; reinstall
+with `uv pip install markdown` before building HTML reports. matplotlib is in the `study` extra.
+
 ## DECISION (user, 2026-11-30, later): what is shown
 
 **The mild steel against stainless comparison is NOT shown** (paper, deck, report). The results say stainless is not
