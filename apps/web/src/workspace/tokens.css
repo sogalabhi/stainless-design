@@ -1,0 +1,73 @@
+/*
+ * Design tokens (Modernist): flat, square, ink on a light ground, one accent.
+ * The Modernist stylesheet could not be fetched (the design tool needed a login), so these values are written
+ * by hand from docs/ui-v2-spec.md section 1; the two ramps are evenly stepped by eye. Replace this file with the
+ * vendored stylesheet when it can be fetched; component CSS only uses the names below.
+ */
+@import "@fontsource/archivo/400.css";
+@import "@fontsource/archivo/500.css";
+@import "@fontsource/archivo/600.css";
+@import "@fontsource/archivo/700.css";
+
+:root {
+  color-scheme: light;
+
+  /* ramps */
+  --color-neutral-100: #f3f2f2;
+  --color-neutral-200: #e8e6e5;
+  --color-neutral-300: #d6d3d1;
+  --color-neutral-400: #b3afac;
+  --color-neutral-500: #8a8582;
+  --color-neutral-600: #66625f;
+  --color-neutral-700: #4a4644;
+  --color-neutral-800: #333030;
+  --color-neutral-900: #201e1d;
+  --color-accent-100: #fdece8;
+  --color-accent-200: #fbd2c9;
+  --color-accent-300: #f6a898;
+  --color-accent-400: #f27c63;
+  --color-accent-500: #ec3013;
+  --color-accent-600: #d12a10;
+  --color-accent-700: #b0220d;
+  --color-accent-800: #8a1b0b;
+  --color-accent-900: #5e1208;
+
+  /* roles */
+  --color-bg: #f3f2f2;
+  --color-surface: #ffffff;
+  --color-text: #201e1d;
+  --color-text-muted: #66625f;
+  --color-accent: #ec3013;
+  --color-divider: #201e1d;
+  --color-rule: var(--color-neutral-300);
+
+  /* status and load colours */
+  --color-ok: #2f7d4f;
+  --color-warn: #b7791f;
+  --color-idle: var(--color-neutral-400);
+  --color-compression: #b5703f;
+  --color-compression-fill: #e7c2a6;
+  --color-tension: #4f7aa6;
+  --color-tension-fill: #bccde0;
+
+  /* type */
+  --font-heading: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-formula: "Times New Roman", Times, serif;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --text-hero: 32px;
+
+  /* space (4 px base) and shape */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --radius: 0;
+  --rule-strong: 2px;
+}

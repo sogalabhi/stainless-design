@@ -1,0 +1,55 @@
+import type { LoadCase, View } from "../workspace/model";
+
+/** Plain-language names and one-line reasons shown while Explain is on (docs/ui-v2-spec.md section 2). */
+export const LOAD_CASE_NAMES: Record<LoadCase, { plain: string; technical: string }> = {
+  tension: { plain: "Pull", technical: "Tension" },
+  compression: { plain: "Squeeze", technical: "Compression" },
+  bending: { plain: "Bending", technical: "Bending" },
+  combined: { plain: "Squeeze + bending", technical: "Combined" },
+};
+
+export const LOAD_CASE_QUESTIONS: Record<LoadCase, string> = {
+  tension: "How much pull can the section carry?",
+  compression: "How much squeeze can the section carry?",
+  bending: "How much bending can the section carry?",
+  combined: "Can the section carry this squeeze and bending together?",
+};
+
+export const LOAD_CASE_STEP_TITLES: Record<LoadCase, { plain: string; technical: string }> = {
+  tension: { plain: "Pull: what the section needs", technical: "Tension inputs" },
+  compression: { plain: "Squeeze: what the section needs", technical: "Compression inputs" },
+  bending: { plain: "Bending: what the section needs", technical: "Bending inputs" },
+  combined: { plain: "Squeeze + bending: the loads", technical: "Combined inputs" },
+};
+
+export const VIEW_NAMES: Record<View, { plain: string; technical: string; hint: string }> = {
+  stress: { plain: "What happens inside", technical: "Strain · stress", hint: "Drag the load slider to see the section fill up." },
+  material: { plain: "Why stainless is stronger", technical: "Material", hint: "The shaded gap is strength traditional design leaves unused." },
+  slenderness: { plain: "How far it may strain", technical: "Slenderness", hint: "Slender plates buckle sooner, so they may strain less." },
+  interaction: { plain: "Squeeze and bending together", technical: "Interaction", hint: "Inside the curve is safe." },
+};
+
+export const DRAWER_TABS = [
+  { id: "path", plain: "How the rule was chosen", technical: "Decision path" },
+  { id: "values", plain: "Key values", technical: "Key values" },
+  { id: "working", plain: "Full working", technical: "Full working" },
+] as const;
+export type DrawerTab = (typeof DRAWER_TABS)[number]["id"];
+
+export const STEP_HINTS = {
+  material: "The steel grade and its stiffness.",
+  section: "The shape and its dimensions.",
+  factors: "Safety and modelling factors, typed once.",
+  member: "Only used to check that Annex B applies to the member.",
+} as const;
+
+export function loadCaseName(loadCase: LoadCase, explain: boolean): string {
+  return LOAD_CASE_NAMES[loadCase][explain ? "plain" : "technical"];
+}
+export function viewName(view: View, explain: boolean): string {
+  return VIEW_NAMES[view][explain ? "plain" : "technical"];
+}
+export function drawerTabName(id: DrawerTab, explain: boolean): string {
+  const tab = DRAWER_TABS.find((t) => t.id === id)!;
+  return explain ? tab.plain : tab.technical;
+}
