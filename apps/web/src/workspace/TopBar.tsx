@@ -79,10 +79,11 @@ function LoadCaseTab({ project, loadCase, active }: { project: Project; loadCase
   );
 }
 
-export function TopBar({ project, active }: { project: Project | null; active?: LoadCase | "overview" | "help" }) {
+export function TopBar({ project, active, leading }: { project: Project | null; active?: LoadCase | "overview" | "help"; leading?: React.ReactNode }) {
   const store = useStore();
   return (
     <header className="topbar">
+      {leading}
       <div className="brand">
         <button type="button" className="name" onClick={() => navigate({ page: "home" })}>stainless-csm</button>
         {project ? <span aria-hidden="true">/</span> : null}

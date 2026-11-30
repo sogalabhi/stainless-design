@@ -97,7 +97,7 @@ function WorkingRows({ trace }: { trace: TraceStepOut[] }) {
 }
 
 /** The bottom drawer: the decision path, the key values and the full working of the shown load case. */
-export function Drawer({ project, loadCase }: { project: Project; loadCase: LoadCase }) {
+export function Drawer({ project, loadCase, resizer }: { project: Project; loadCase: LoadCase; resizer?: React.ReactNode }) {
   const { explain, drawer, toggleDrawer, selectStep } = useStore();
   const { status, data, summary, summaryCase } = useCase(project, loadCase);
   const path = pathOf(data, summaryCase);
@@ -117,6 +117,7 @@ export function Drawer({ project, loadCase }: { project: Project; loadCase: Load
   );
   return (
     <footer className="drawer" aria-label="Working">
+      {drawer ? resizer : null}
       <div className="drawer-tabs" role="tablist">
         {DRAWER_TABS.map((t) => (
           <button key={t.id} type="button" role="tab" className="tab" aria-selected={drawer === t.id} onClick={() => toggleDrawer(t.id)}>

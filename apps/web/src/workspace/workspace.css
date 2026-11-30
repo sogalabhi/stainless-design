@@ -51,8 +51,21 @@ h1, h2, h3 { font-family: var(--font-heading); margin: 0; font-weight: 600; }
 .switch[aria-checked="true"] .track { background: var(--color-accent); }
 .switch[aria-checked="true"] .thumb { left: 16px; }
 
-.main { display: grid; grid-template-columns: 300px 1fr; min-height: 0; }
-.inputs { border-right: var(--rule-strong) solid var(--color-divider); overflow-y: auto; }
+.main { display: grid; grid-template-columns: 300px auto minmax(0, 1fr); min-height: 0; }
+.inputs { min-width: 0; }
+.rail { width: 2px; background: var(--color-divider); }
+.panel-toggle { display: flex; align-items: center; align-self: center; padding: 6px; margin-left: calc(-1 * var(--space-2)); color: var(--color-text); }
+.panel-toggle:hover { background: var(--color-accent-100); }
+.splitter { position: relative; z-index: 2; flex: none; touch-action: none; background: var(--color-divider); }
+.splitter.vertical { width: 2px; cursor: col-resize; }
+.splitter.horizontal { height: 2px; cursor: row-resize; }
+/* a wider hit area than the 2 px rule, drawn over the neighbours */
+.splitter::before { content: ""; position: absolute; }
+.splitter.vertical::before { inset: 0 -4px; }
+.splitter.horizontal::before { inset: -4px 0; }
+.splitter:hover, .splitter:focus-visible, body.resizing .splitter { background: var(--color-accent); }
+body.resizing { cursor: inherit; user-select: none; }
+.inputs { overflow-y: auto; }
 .step { border-bottom: 1px solid var(--color-rule); }
 .step-head { display: flex; align-items: center; gap: var(--space-3); width: 100%; padding: var(--space-3) var(--space-4); font-weight: 600; }
 .step-num { width: 22px; height: 22px; border: 1.5px solid var(--color-neutral-400); display: grid; place-items: center; font-size: var(--text-sm); font-weight: 600; flex: none; }
@@ -140,11 +153,12 @@ h1, h2, h3 { font-family: var(--font-heading); margin: 0; font-weight: 600; }
 .view-tabs { display: flex; gap: var(--space-5); align-items: stretch; border-bottom: 1px solid var(--color-rule); }
 .view-tabs .tab { padding: var(--space-3) 0; margin-bottom: -1px; }
 .view-tabs .hint { margin-left: auto; align-self: center; color: var(--color-text-muted); font-size: var(--text-sm); }
-.drawer { border-top: var(--rule-strong) solid var(--color-divider); }
+.drawer { position: relative; border-top: var(--rule-strong) solid var(--color-divider); }
+.drawer > .splitter.horizontal { position: absolute; top: -2px; left: 0; right: 0; z-index: 2; background: transparent; }
+.drawer > .splitter.horizontal:hover, .drawer > .splitter.horizontal:focus-visible { background: var(--color-accent); }
 .drawer-tabs { display: flex; gap: var(--space-5); padding: 0 var(--space-5); height: 40px; align-items: stretch; }
 .drawer-tabs .tab { margin-bottom: 0; }
-.drawer-body { padding: var(--space-3) var(--space-5) var(--space-4); max-height: 260px; overflow: auto; border-top: 1px solid var(--color-rule); }
-.drawer-body.values { max-height: 240px; }
+.drawer-body { padding: var(--space-3) var(--space-5) var(--space-4); height: var(--drawer-h, 260px); overflow: auto; border-top: 1px solid var(--color-rule); }
 .drawer-empty { margin: 0; color: var(--color-text-muted); }
 .chain { list-style: none; margin: 0; padding: 0 0 var(--space-2); display: flex; align-items: stretch; width: max-content; }
 .chain-item { display: flex; align-items: center; }
