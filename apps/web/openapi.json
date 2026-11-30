@@ -304,6 +304,45 @@
         }
       }
     },
+    "/api/v1/deflection": {
+      "post": {
+        "summary": "Deflection",
+        "description": "9.1 and 9.2: secant modulus for deflections (Formulae 9.1, 9.2) and the 9.1(3) limits.",
+        "operationId": "deflection_api_v1_deflection_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeflectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeflectionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/compression": {
       "post": {
         "summary": "Compression",
@@ -603,6 +642,47 @@
   },
   "components": {
     "schemas": {
+      "AnalysisMethodKey": {
+        "type": "string",
+        "enum": [
+          "M4",
+          "M5",
+          "other"
+        ],
+        "title": "AnalysisMethodKey"
+      },
+      "AveragedStrainOut": {
+        "properties": {
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "description": "Elements wholly within the window"
+          },
+          "window_start": {
+            "type": "number",
+            "title": "Window Start",
+            "description": "Start of the window of length L_b,cs [mm]"
+          },
+          "window_end": {
+            "type": "number",
+            "title": "Window End",
+            "description": "End of the window [mm]"
+          },
+          "peak": {
+            "type": "number",
+            "title": "Peak",
+            "description": "The largest single element strain"
+          }
+        },
+        "type": "object",
+        "required": [
+          "count",
+          "window_start",
+          "window_end",
+          "peak"
+        ],
+        "title": "AveragedStrainOut"
+      },
       "BendingAxisKey": {
         "type": "string",
         "enum": [
@@ -649,14 +729,28 @@
             "description": "Poisson ratio nu, an input; not needed with sigma_cr"
           },
           "w_el": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "W El",
-            "description": "Elastic section modulus W_el about the axis [mm3], an input"
+            "description": "Elastic section modulus W_el about the axis [mm3]. Typed, it wins; left out, it is taken from the section properties of the template or the custom section: the smaller modulus, that of the fibre that yields first (B.6.3.3(1))"
           },
           "w_pl": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "W Pl",
-            "description": "Plastic section modulus W_pl about the axis [mm3], an input"
+            "description": "Plastic section modulus W_pl about the axis [mm3]. Typed, it wins; left out, it is taken from the section properties of the template or the custom section"
           },
           "gamma_m0": {
             "type": "number",
@@ -678,7 +772,7 @@
               }
             ],
             "title": "M C Rd",
-            "description": "M_c,Rd from 8.2.4 [N mm], an input, needed only for 0.2 < lambda_LT <= 0.4 (Formula B.18)"
+            "description": "M_c,Rd from 8.2.4 [N mm], needed only for 0.2 < lambda_LT <= 0.4 (Formula B.18). Typed, it wins; left out, it is computed for a section template (classification of 7.5, effective widths of 8.2.2, Formula 8.8) and the response says so"
           },
           "neutral_axis": {
             "anyOf": [
@@ -726,8 +820,6 @@
           "section_type",
           "geometry",
           "omega",
-          "w_el",
-          "w_pl",
           "gamma_m0",
           "lambda_lt"
         ],
@@ -821,14 +913,28 @@
             "description": "Poisson ratio nu, an input; not needed with sigma_cr"
           },
           "w_el": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "W El",
-            "description": "Elastic section modulus W_el about the axis [mm3], an input"
+            "description": "Elastic section modulus W_el about the axis [mm3]. Typed, it wins; left out, it is taken from the section properties of the template or the custom section: the smaller modulus, that of the fibre that yields first (B.6.3.3(1))"
           },
           "w_pl": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "W Pl",
-            "description": "Plastic section modulus W_pl about the axis [mm3], an input"
+            "description": "Plastic section modulus W_pl about the axis [mm3]. Typed, it wins; left out, it is taken from the section properties of the template or the custom section"
           },
           "gamma_m0": {
             "type": "number",
@@ -850,7 +956,7 @@
               }
             ],
             "title": "M C Rd",
-            "description": "M_c,Rd from 8.2.4 [N mm], an input, needed only for 0.2 < lambda_LT <= 0.4 (Formula B.18)"
+            "description": "M_c,Rd from 8.2.4 [N mm], needed only for 0.2 < lambda_LT <= 0.4 (Formula B.18). Typed, it wins; left out, it is computed for a section template (classification of 7.5, effective widths of 8.2.2, Formula 8.8) and the response says so"
           },
           "neutral_axis": {
             "anyOf": [
@@ -901,8 +1007,6 @@
           "section_type",
           "geometry",
           "omega",
-          "w_el",
-          "w_pl",
           "gamma_m0",
           "lambda_lt",
           "material"
@@ -954,6 +1058,34 @@
             "title": "Table B2",
             "description": "Table B.2, the used row marked"
           },
+          "w_el": {
+            "type": "number",
+            "title": "W El",
+            "description": "W_el used [mm3], typed or from the section properties"
+          },
+          "w_pl": {
+            "type": "number",
+            "title": "W Pl",
+            "description": "W_pl used [mm3], typed or from the section properties"
+          },
+          "w_el_source": {
+            "type": "string",
+            "enum": [
+              "typed",
+              "section properties"
+            ],
+            "title": "W El Source",
+            "description": "Where W_el came from: a typed value always wins"
+          },
+          "w_pl_source": {
+            "type": "string",
+            "enum": [
+              "typed",
+              "section properties"
+            ],
+            "title": "W Pl Source",
+            "description": "Where W_pl came from: a typed value always wins"
+          },
           "elastic_moment": {
             "type": "number",
             "title": "Elastic Moment",
@@ -979,7 +1111,47 @@
               }
             ],
             "title": "M C Rd",
-            "description": "M_c,Rd from 8.2.4 as typed [N mm]; only for 0.2 < lambda_LT <= 0.4"
+            "description": "M_c,Rd from 8.2.4 [N mm], typed or computed; only for 0.2 < lambda_LT <= 0.4"
+          },
+          "m_c_rd_source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "typed",
+                  "computed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "M C Rd Source",
+            "description": "Where M_c,Rd came from; a typed value always wins"
+          },
+          "m_c_rd_class": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "M C Rd Class",
+            "description": "Section class (7.5) behind a computed M_c,Rd: 1 or 2 gives W_pl, 3 gives W_el, 4 gives W_eff in Formula 8.8"
+          },
+          "m_c_rd_basis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "M C Rd Basis",
+            "description": "The Formula 8.8 product behind a computed M_c,Rd, for example 'W_pl f_y'"
           },
           "interpolated_resistance": {
             "anyOf": [
@@ -1117,6 +1289,10 @@
           "formula_label",
           "alpha",
           "table_b2",
+          "w_el",
+          "w_pl",
+          "w_el_source",
+          "w_pl_source",
           "elastic_moment",
           "plastic_moment",
           "resistance",
@@ -1185,6 +1361,124 @@
         ],
         "title": "CoefficientsOut"
       },
+      "ColdFormedInput": {
+        "properties": {
+          "product": {
+            "$ref": "#/components/schemas/ColdFormedProductKey"
+          },
+          "thickness": {
+            "type": "number",
+            "title": "Thickness",
+            "description": "t [mm]"
+          },
+          "elongation_after_fracture": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elongation After Fracture",
+            "description": "Elongation after fracture of the product standard, as a fraction (0.45)"
+          },
+          "area": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area",
+            "description": "Gross area A [mm2] (press braked, RHS)"
+          },
+          "corner_radius": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corner Radius",
+            "description": "Internal bend radius r [mm]"
+          },
+          "bend_radius_as_2t": {
+            "type": "boolean",
+            "title": "Bend Radius As 2T",
+            "description": "Table 5.3: take r = 2 t where r is not known",
+            "default": false
+          },
+          "corners": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corners",
+            "description": "n_c of a press braked section"
+          },
+          "b": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "B",
+            "description": "RHS outer width [mm]"
+          },
+          "h": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "H",
+            "description": "RHS outer depth [mm]"
+          },
+          "d": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "D",
+            "description": "CHS outer diameter [mm]"
+          }
+        },
+        "type": "object",
+        "required": [
+          "product",
+          "thickness"
+        ],
+        "title": "ColdFormedInput",
+        "description": "Compute f_ya and f_ua from 5.1.2.3 (Tables 5.3 and 5.4) for a cold-formed product (B.3(3)).\n\nThe basic f_y and f_u are those of the grade, or the custom fy and fu. Which fields are needed\ndepends on the product; a missing one is reported by name, nothing is assumed."
+      },
+      "ColdFormedProductKey": {
+        "type": "string",
+        "enum": [
+          "press_braked",
+          "rhs",
+          "chs"
+        ],
+        "title": "ColdFormedProductKey"
+      },
       "CombinedAxisRequest": {
         "properties": {
           "geometry": {
@@ -1215,7 +1509,7 @@
               }
             ],
             "title": "M C Rd",
-            "description": "M_c,Rd from 8.2.4 [N mm], an input, needed only for 0.2 < lambda_LT <= 0.4"
+            "description": "M_c,Rd from 8.2.4 [N mm], needed only for 0.2 < lambda_LT <= 0.4. Typed, it wins; left out, it is computed for a section template"
           }
         },
         "type": "object",
@@ -2644,6 +2938,203 @@
         "title": "DecisionStepOut",
         "description": "One question of the \"which rule applies?\" map, built from the branch the engine took."
       },
+      "DeflectionRequest": {
+        "properties": {
+          "material": {
+            "$ref": "#/components/schemas/MaterialInput"
+          },
+          "sigma_1": {
+            "type": "number",
+            "title": "Sigma 1",
+            "description": "sigma_1,Ed,ser [N/mm2], tension flange stress (magnitude)"
+          },
+          "sigma_2": {
+            "type": "number",
+            "title": "Sigma 2",
+            "description": "sigma_2,Ed,ser [N/mm2], compression flange stress (magnitude)"
+          },
+          "deflection_e": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deflection E",
+            "description": "A deflection you computed with E [mm]; returned scaled by E / E_s,ser"
+          },
+          "sigma_com": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sigma Com",
+            "description": "sigma_com,Ed,ser [N/mm2]: with geometry, checks 9.1(3) visual distortion"
+          },
+          "geometry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GeometryInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The section, for sigma_cr,cs (B.9, B.11 or a typed value)"
+          },
+          "poisson_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poisson Ratio",
+            "description": "Poisson ratio nu, an input; not needed with sigma_cr"
+          },
+          "sigma_cr_dist": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sigma Cr Dist",
+            "description": "sigma_cr,dist [N/mm2], typed; with sigma_com"
+          }
+        },
+        "type": "object",
+        "required": [
+          "material",
+          "sigma_1",
+          "sigma_2"
+        ],
+        "title": "DeflectionRequest",
+        "description": "9.2 Formulae (9.1) and (9.2). The stresses are typed magnitudes from your serviceability\nanalysis; n comes from Table 9.1 by the steel family. The deflection and the visual distortion\ngroup are optional."
+      },
+      "DeflectionResponse": {
+        "properties": {
+          "material": {
+            "$ref": "#/components/schemas/MaterialOut"
+          },
+          "n": {
+            "type": "number",
+            "title": "N",
+            "description": "Table 9.1"
+          },
+          "e_s_1": {
+            "type": "number",
+            "title": "E S 1",
+            "description": "Formula (9.2) for sigma_1 [N/mm2]"
+          },
+          "e_s_2": {
+            "type": "number",
+            "title": "E S 2",
+            "description": "Formula (9.2) for sigma_2 [N/mm2]"
+          },
+          "e_s_ser": {
+            "type": "number",
+            "title": "E S Ser",
+            "description": "Formula (9.1) [N/mm2]"
+          },
+          "ratio": {
+            "type": "number",
+            "title": "Ratio",
+            "description": "E_s,ser / E"
+          },
+          "deflection": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deflection",
+            "description": "deflection_e x E / E_s,ser; derived, see notes"
+          },
+          "slenderness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SlendernessOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "local_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CriterionOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "sigma_com / sigma_cr,cs (9.1(3))"
+          },
+          "distortional_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CriterionOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "sigma_com / sigma_cr,dist (9.1(3))"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          },
+          "trace": {
+            "items": {
+              "$ref": "#/components/schemas/TraceStepOut"
+            },
+            "type": "array",
+            "title": "Trace"
+          },
+          "decision_path": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionStepOut"
+            },
+            "type": "array",
+            "title": "Decision Path"
+          }
+        },
+        "type": "object",
+        "required": [
+          "material",
+          "n",
+          "e_s_1",
+          "e_s_2",
+          "e_s_ser",
+          "ratio",
+          "deflection",
+          "local_check",
+          "distortional_check",
+          "notes",
+          "trace",
+          "decision_path"
+        ],
+        "title": "DeflectionResponse"
+      },
       "DeformationRequest": {
         "properties": {
           "material": {
@@ -3649,6 +4140,17 @@
             "title": "Enhanced",
             "description": "Custom values enhanced by cold-forming",
             "default": false
+          },
+          "cold_formed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ColdFormedInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Compute f_ya and f_ua from 5.1.2.3 (not together with `enhanced`)"
           }
         },
         "type": "object",
@@ -3749,6 +4251,49 @@
               }
             ],
             "title": "Note"
+          },
+          "cold_formed_product": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cold Formed Product",
+            "description": "Set when fy and fu are f_ya and f_ua computed by 5.1.2.3"
+          },
+          "basic_fy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basic Fy",
+            "description": "f_y before 5.1.2.3 [N/mm2]"
+          },
+          "basic_fu": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basic Fu",
+            "description": "f_u before 5.1.2.3 [N/mm2]"
+          },
+          "cold_formed_notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Cold Formed Notes"
           }
         },
         "type": "object",
@@ -4103,9 +4648,47 @@
             "description": "Poisson ratio nu, an input; not needed with sigma_cr"
           },
           "eps_ed": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Eps Ed",
-            "description": "eps_Ed: the maximum longitudinal compressive strain at the design load, from your analysis, already averaged over L_b,cs if you use 7.4.3.5(4)"
+            "description": "eps_Ed: the maximum longitudinal compressive strain at the design load, from your analysis, already averaged over L_b,cs if you use 7.4.3.5(4). Give it, or give l_b_cs with strain_elements and the program averages"
+          },
+          "l_b_cs": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "L B Cs",
+            "description": "L_b,cs [mm], the elastic critical local buckling half-wavelength, an input (numerically or according to [10], which is outside the standard's text); with strain_elements, for 7.4.3.5(4), (5)"
+          },
+          "strain_elements": {
+            "items": {
+              "$ref": "#/components/schemas/StrainElementIn"
+            },
+            "type": "array",
+            "title": "Strain Elements",
+            "description": "The elements of your analysis (start, end, strain), each at most L_b,cs long; eps_Ed is the greatest average over the elements wholly within L_b,cs"
+          },
+          "analysis_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisMethodKey"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Method of EN 1993-1-1:2022, 7.2.2. M4 and M5 require E = 191 000 N/mm2 (7.4.3.3(4), 7.4.3.4(3)): a note or a warning says whether your E is that"
           },
           "sigma": {
             "anyOf": [
@@ -4197,8 +4780,7 @@
           "geometry",
           "section_type",
           "material_model",
-          "omega",
-          "eps_ed"
+          "omega"
         ],
         "title": "PlasticZoneRequest",
         "description": "7.4.3.5. Every value is typed; nothing is assumed. Doubly-symmetric I-sections and\nrectangular hollow sections only."
@@ -4320,12 +4902,36 @@
             "title": "F Rd",
             "description": "F_Rk / gamma_M1"
           },
+          "eps_ed": {
+            "type": "number",
+            "title": "Eps Ed",
+            "description": "eps_Ed as used: typed, or averaged over L_b,cs"
+          },
+          "averaging": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AveragedStrainOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when eps_Ed was averaged over L_b,cs (7.4.3.5(4), (5))"
+          },
           "notes": {
             "items": {
               "type": "string"
             },
             "type": "array",
             "title": "Notes"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "7.4.3.3(4), 7.4.3.4(3): your E differs from 191 000 N/mm2 for M4 or M5. Nothing is replaced"
           },
           "trace": {
             "items": {
@@ -4370,7 +4976,9 @@
           "rho_csm",
           "resistance_check",
           "f_rd",
+          "eps_ed",
           "notes",
+          "warnings",
           "trace",
           "decision_path"
         ],
@@ -5391,6 +5999,33 @@
           "ferritic"
         ],
         "title": "StainlessFamily"
+      },
+      "StrainElementIn": {
+        "properties": {
+          "start": {
+            "type": "number",
+            "title": "Start",
+            "description": "Start of the element along the member [mm]"
+          },
+          "end": {
+            "type": "number",
+            "title": "End",
+            "description": "End of the element along the member [mm]"
+          },
+          "strain": {
+            "type": "number",
+            "title": "Strain",
+            "description": "Maximum longitudinal compressive strain in the element (a strain, not a multiple of eps_y)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "strain"
+        ],
+        "title": "StrainElementIn",
+        "description": "One element of the plastic zone analysis along the member, for the averaging of\n7.4.3.5(4), (5)."
       },
       "StrainLimitOut": {
         "properties": {

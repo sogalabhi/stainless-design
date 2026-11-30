@@ -181,6 +181,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/deflection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deflection
+         * @description 9.1 and 9.2: secant modulus for deflections (Formulae 9.1, 9.2) and the 9.1(3) limits.
+         */
+        post: operations["deflection_api_v1_deflection_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/compression": {
         parameters: {
             query?: never;
@@ -358,6 +378,34 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AnalysisMethodKey
+         * @enum {string}
+         */
+        AnalysisMethodKey: "M4" | "M5" | "other";
+        /** AveragedStrainOut */
+        AveragedStrainOut: {
+            /**
+             * Count
+             * @description Elements wholly within the window
+             */
+            count: number;
+            /**
+             * Window Start
+             * @description Start of the window of length L_b,cs [mm]
+             */
+            window_start: number;
+            /**
+             * Window End
+             * @description End of the window [mm]
+             */
+            window_end: number;
+            /**
+             * Peak
+             * @description The largest single element strain
+             */
+            peak: number;
+        };
+        /**
          * BendingAxisKey
          * @description The axis of bending (Table B.2): y-y is the major axis, z-z the minor axis.
          * @enum {string}
@@ -387,14 +435,14 @@ export interface components {
             poisson_ratio?: number | null;
             /**
              * W El
-             * @description Elastic section modulus W_el about the axis [mm3], an input
+             * @description Elastic section modulus W_el about the axis [mm3]. Typed, it wins; left out, it is taken from the section properties of the template or the custom section: the smaller modulus, that of the fibre that yields first (B.6.3.3(1))
              */
-            w_el: number;
+            w_el?: number | null;
             /**
              * W Pl
-             * @description Plastic section modulus W_pl about the axis [mm3], an input
+             * @description Plastic section modulus W_pl about the axis [mm3]. Typed, it wins; left out, it is taken from the section properties of the template or the custom section
              */
-            w_pl: number;
+            w_pl?: number | null;
             /**
              * Gamma M0
              * @description Partial factor gamma_M0, an input
@@ -407,7 +455,7 @@ export interface components {
             lambda_lt: number;
             /**
              * M C Rd
-             * @description M_c,Rd from 8.2.4 [N mm], an input, needed only for 0.2 < lambda_LT <= 0.4 (Formula B.18)
+             * @description M_c,Rd from 8.2.4 [N mm], needed only for 0.2 < lambda_LT <= 0.4 (Formula B.18). Typed, it wins; left out, it is computed for a section template (classification of 7.5, effective widths of 8.2.2, Formula 8.8) and the response says so
              */
             m_c_rd?: number | null;
             /** @description B.6.3.3: required for a shape about an axis that is not one of symmetry (channel minor axis, T-section major axis, angles); w_el is then the modulus relative to the fibre that yields first. Ignored for bending about an axis of symmetry */
@@ -476,14 +524,14 @@ export interface components {
             poisson_ratio?: number | null;
             /**
              * W El
-             * @description Elastic section modulus W_el about the axis [mm3], an input
+             * @description Elastic section modulus W_el about the axis [mm3]. Typed, it wins; left out, it is taken from the section properties of the template or the custom section: the smaller modulus, that of the fibre that yields first (B.6.3.3(1))
              */
-            w_el: number;
+            w_el?: number | null;
             /**
              * W Pl
-             * @description Plastic section modulus W_pl about the axis [mm3], an input
+             * @description Plastic section modulus W_pl about the axis [mm3]. Typed, it wins; left out, it is taken from the section properties of the template or the custom section
              */
-            w_pl: number;
+            w_pl?: number | null;
             /**
              * Gamma M0
              * @description Partial factor gamma_M0, an input
@@ -496,7 +544,7 @@ export interface components {
             lambda_lt: number;
             /**
              * M C Rd
-             * @description M_c,Rd from 8.2.4 [N mm], an input, needed only for 0.2 < lambda_LT <= 0.4 (Formula B.18)
+             * @description M_c,Rd from 8.2.4 [N mm], needed only for 0.2 < lambda_LT <= 0.4 (Formula B.18). Typed, it wins; left out, it is computed for a section template (classification of 7.5, effective widths of 8.2.2, Formula 8.8) and the response says so
              */
             m_c_rd?: number | null;
             /** @description B.6.3.3: required for a shape about an axis that is not one of symmetry (channel minor axis, T-section major axis, angles); w_el is then the modulus relative to the fibre that yields first. Ignored for bending about an axis of symmetry */
@@ -549,6 +597,28 @@ export interface components {
              */
             table_b2: components["schemas"]["BendingParameterRowOut"][];
             /**
+             * W El
+             * @description W_el used [mm3], typed or from the section properties
+             */
+            w_el: number;
+            /**
+             * W Pl
+             * @description W_pl used [mm3], typed or from the section properties
+             */
+            w_pl: number;
+            /**
+             * W El Source
+             * @description Where W_el came from: a typed value always wins
+             * @enum {string}
+             */
+            w_el_source: "typed" | "section properties";
+            /**
+             * W Pl Source
+             * @description Where W_pl came from: a typed value always wins
+             * @enum {string}
+             */
+            w_pl_source: "typed" | "section properties";
+            /**
              * Elastic Moment
              * @description W_el f_y / gamma_M0 [N mm], a reference line
              */
@@ -565,9 +635,24 @@ export interface components {
             resistance: number;
             /**
              * M C Rd
-             * @description M_c,Rd from 8.2.4 as typed [N mm]; only for 0.2 < lambda_LT <= 0.4
+             * @description M_c,Rd from 8.2.4 [N mm], typed or computed; only for 0.2 < lambda_LT <= 0.4
              */
             m_c_rd: number | null;
+            /**
+             * M C Rd Source
+             * @description Where M_c,Rd came from; a typed value always wins
+             */
+            m_c_rd_source?: ("typed" | "computed") | null;
+            /**
+             * M C Rd Class
+             * @description Section class (7.5) behind a computed M_c,Rd: 1 or 2 gives W_pl, 3 gives W_el, 4 gives W_eff in Formula 8.8
+             */
+            m_c_rd_class?: number | null;
+            /**
+             * M C Rd Basis
+             * @description The Formula 8.8 product behind a computed M_c,Rd, for example 'W_pl f_y'
+             */
+            m_c_rd_basis?: string | null;
             /**
              * Interpolated Resistance
              * @description M_csm,int,Rd [N mm], Formula B.18; only for 0.2 < lambda_LT <= 0.4
@@ -659,6 +744,67 @@ export interface components {
             selected?: boolean;
         };
         /**
+         * ColdFormedInput
+         * @description Compute f_ya and f_ua from 5.1.2.3 (Tables 5.3 and 5.4) for a cold-formed product (B.3(3)).
+         *
+         *     The basic f_y and f_u are those of the grade, or the custom fy and fu. Which fields are needed
+         *     depends on the product; a missing one is reported by name, nothing is assumed.
+         */
+        ColdFormedInput: {
+            product: components["schemas"]["ColdFormedProductKey"];
+            /**
+             * Thickness
+             * @description t [mm]
+             */
+            thickness: number;
+            /**
+             * Elongation After Fracture
+             * @description Elongation after fracture of the product standard, as a fraction (0.45)
+             */
+            elongation_after_fracture?: number | null;
+            /**
+             * Area
+             * @description Gross area A [mm2] (press braked, RHS)
+             */
+            area?: number | null;
+            /**
+             * Corner Radius
+             * @description Internal bend radius r [mm]
+             */
+            corner_radius?: number | null;
+            /**
+             * Bend Radius As 2T
+             * @description Table 5.3: take r = 2 t where r is not known
+             * @default false
+             */
+            bend_radius_as_2t?: boolean;
+            /**
+             * Corners
+             * @description n_c of a press braked section
+             */
+            corners?: number | null;
+            /**
+             * B
+             * @description RHS outer width [mm]
+             */
+            b?: number | null;
+            /**
+             * H
+             * @description RHS outer depth [mm]
+             */
+            h?: number | null;
+            /**
+             * D
+             * @description CHS outer diameter [mm]
+             */
+            d?: number | null;
+        };
+        /**
+         * ColdFormedProductKey
+         * @enum {string}
+         */
+        ColdFormedProductKey: "press_braked" | "rhs" | "chs";
+        /**
          * CombinedAxisRequest
          * @description The bending resistance about one axis, needed where that axis has a moment. `geometry` has
          *     the k_sigma (or sigma_cr_cs) of the *bending* pattern about this axis (EN 1993-1-5, 6.4.1).
@@ -682,7 +828,7 @@ export interface components {
             lambda_lt: number;
             /**
              * M C Rd
-             * @description M_c,Rd from 8.2.4 [N mm], an input, needed only for 0.2 < lambda_LT <= 0.4
+             * @description M_c,Rd from 8.2.4 [N mm], needed only for 0.2 < lambda_LT <= 0.4. Typed, it wins; left out, it is computed for a section template
              */
             m_c_rd?: number | null;
         };
@@ -1323,6 +1469,92 @@ export interface components {
             clause: string;
             source: components["schemas"]["SourceOut"];
         };
+        /**
+         * DeflectionRequest
+         * @description 9.2 Formulae (9.1) and (9.2). The stresses are typed magnitudes from your serviceability
+         *     analysis; n comes from Table 9.1 by the steel family. The deflection and the visual distortion
+         *     group are optional.
+         */
+        DeflectionRequest: {
+            material: components["schemas"]["MaterialInput"];
+            /**
+             * Sigma 1
+             * @description sigma_1,Ed,ser [N/mm2], tension flange stress (magnitude)
+             */
+            sigma_1: number;
+            /**
+             * Sigma 2
+             * @description sigma_2,Ed,ser [N/mm2], compression flange stress (magnitude)
+             */
+            sigma_2: number;
+            /**
+             * Deflection E
+             * @description A deflection you computed with E [mm]; returned scaled by E / E_s,ser
+             */
+            deflection_e?: number | null;
+            /**
+             * Sigma Com
+             * @description sigma_com,Ed,ser [N/mm2]: with geometry, checks 9.1(3) visual distortion
+             */
+            sigma_com?: number | null;
+            /** @description The section, for sigma_cr,cs (B.9, B.11 or a typed value) */
+            geometry?: components["schemas"]["GeometryInput"] | null;
+            /**
+             * Poisson Ratio
+             * @description Poisson ratio nu, an input; not needed with sigma_cr
+             */
+            poisson_ratio?: number | null;
+            /**
+             * Sigma Cr Dist
+             * @description sigma_cr,dist [N/mm2], typed; with sigma_com
+             */
+            sigma_cr_dist?: number | null;
+        };
+        /** DeflectionResponse */
+        DeflectionResponse: {
+            material: components["schemas"]["MaterialOut"];
+            /**
+             * N
+             * @description Table 9.1
+             */
+            n: number;
+            /**
+             * E S 1
+             * @description Formula (9.2) for sigma_1 [N/mm2]
+             */
+            e_s_1: number;
+            /**
+             * E S 2
+             * @description Formula (9.2) for sigma_2 [N/mm2]
+             */
+            e_s_2: number;
+            /**
+             * E S Ser
+             * @description Formula (9.1) [N/mm2]
+             */
+            e_s_ser: number;
+            /**
+             * Ratio
+             * @description E_s,ser / E
+             */
+            ratio: number;
+            /**
+             * Deflection
+             * @description deflection_e x E / E_s,ser; derived, see notes
+             */
+            deflection: number | null;
+            slenderness?: components["schemas"]["SlendernessOut"] | null;
+            /** @description sigma_com / sigma_cr,cs (9.1(3)) */
+            local_check: components["schemas"]["CriterionOut"] | null;
+            /** @description sigma_com / sigma_cr,dist (9.1(3)) */
+            distortional_check: components["schemas"]["CriterionOut"] | null;
+            /** Notes */
+            notes: string[];
+            /** Trace */
+            trace: components["schemas"]["TraceStepOut"][];
+            /** Decision Path */
+            decision_path: components["schemas"]["DecisionStepOut"][];
+        };
         /** DeformationRequest */
         DeformationRequest: {
             material: components["schemas"]["MaterialInput"];
@@ -1791,6 +2023,8 @@ export interface components {
              * @default false
              */
             enhanced?: boolean;
+            /** @description Compute f_ya and f_ua from 5.1.2.3 (not together with `enhanced`) */
+            cold_formed?: components["schemas"]["ColdFormedInput"] | null;
         };
         /** MaterialModelRequest */
         MaterialModelRequest: {
@@ -1829,6 +2063,23 @@ export interface components {
             source: string;
             /** Note */
             note: string | null;
+            /**
+             * Cold Formed Product
+             * @description Set when fy and fu are f_ya and f_ua computed by 5.1.2.3
+             */
+            cold_formed_product?: string | null;
+            /**
+             * Basic Fy
+             * @description f_y before 5.1.2.3 [N/mm2]
+             */
+            basic_fy?: number | null;
+            /**
+             * Basic Fu
+             * @description f_u before 5.1.2.3 [N/mm2]
+             */
+            basic_fu?: number | null;
+            /** Cold Formed Notes */
+            cold_formed_notes?: string[];
         };
         /**
          * MaterialRouteKey
@@ -2029,9 +2280,21 @@ export interface components {
             poisson_ratio?: number | null;
             /**
              * Eps Ed
-             * @description eps_Ed: the maximum longitudinal compressive strain at the design load, from your analysis, already averaged over L_b,cs if you use 7.4.3.5(4)
+             * @description eps_Ed: the maximum longitudinal compressive strain at the design load, from your analysis, already averaged over L_b,cs if you use 7.4.3.5(4). Give it, or give l_b_cs with strain_elements and the program averages
              */
-            eps_ed: number;
+            eps_ed?: number | null;
+            /**
+             * L B Cs
+             * @description L_b,cs [mm], the elastic critical local buckling half-wavelength, an input (numerically or according to [10], which is outside the standard's text); with strain_elements, for 7.4.3.5(4), (5)
+             */
+            l_b_cs?: number | null;
+            /**
+             * Strain Elements
+             * @description The elements of your analysis (start, end, strain), each at most L_b,cs long; eps_Ed is the greatest average over the elements wholly within L_b,cs
+             */
+            strain_elements?: components["schemas"]["StrainElementIn"][];
+            /** @description Method of EN 1993-1-1:2022, 7.2.2. M4 and M5 require E = 191 000 N/mm2 (7.4.3.3(4), 7.4.3.4(3)): a note or a warning says whether your E is that */
+            analysis_method?: components["schemas"]["AnalysisMethodKey"] | null;
             /**
              * Sigma
              * @description sigma [N/mm2], the maximum compressive stress; Ramberg-Osgood only
@@ -2123,8 +2386,20 @@ export interface components {
              * @description F_Rk / gamma_M1
              */
             f_rd: number | null;
+            /**
+             * Eps Ed
+             * @description eps_Ed as used: typed, or averaged over L_b,cs
+             */
+            eps_ed: number;
+            /** @description Set when eps_Ed was averaged over L_b,cs (7.4.3.5(4), (5)) */
+            averaging?: components["schemas"]["AveragedStrainOut"] | null;
             /** Notes */
             notes: string[];
+            /**
+             * Warnings
+             * @description 7.4.3.3(4), 7.4.3.4(3): your E differs from 191 000 N/mm2 for M4 or M5. Nothing is replaced
+             */
+            warnings: string[];
             /** Trace */
             trace: components["schemas"]["TraceStepOut"][];
             /** Decision Path */
@@ -2626,6 +2901,28 @@ export interface components {
          * @enum {string}
          */
         StainlessFamily: "austenitic" | "duplex" | "ferritic";
+        /**
+         * StrainElementIn
+         * @description One element of the plastic zone analysis along the member, for the averaging of
+         *     7.4.3.5(4), (5).
+         */
+        StrainElementIn: {
+            /**
+             * Start
+             * @description Start of the element along the member [mm]
+             */
+            start: number;
+            /**
+             * End
+             * @description End of the element along the member [mm]
+             */
+            end: number;
+            /**
+             * Strain
+             * @description Maximum longitudinal compressive strain in the element (a strain, not a multiple of eps_y)
+             */
+            strain: number;
+        };
         /** StrainLimitOut */
         StrainLimitOut: {
             zone: components["schemas"]["ZoneKey"];
@@ -3111,6 +3408,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlasticZoneResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deflection_api_v1_deflection_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeflectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeflectionResponse"];
                 };
             };
             /** @description Unprocessable Entity */
