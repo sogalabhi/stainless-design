@@ -27,7 +27,8 @@ Internal units are always **N, mm, N/mm²**. Conversion to kN happens only when 
 | B.6.4.1 | Combined bending and axial compression, rectangular hollow sections, Formulae B.21 to B.24 (B.21 or B.22 for one axis, B.23 for biaxial bending, B.24 for λ_p,cs above 0.60) | done 2026-11-29 (backend; website not yet): `POST /api/v1/combined` runs B.5 and B.6.2 in compression and B.5 and B.6.3 about each axis with a moment, then the criterion. N_Ed (compression only), M_y,Ed and M_z,Ed are typed; n_csm of 1 or more is "not satisfied" with the reason. b, h and t come from the template, the detected custom section, or typed values. **B.6.4 is the one place where a verdict (satisfied or not satisfied) is shown, and it is the Annex B criterion alone, not member buckling (8.3).** The response also carries the points of the interaction curves |
 | B.6.4.2 | Combined loading, I-sections: B.25 (major axis), B.26 and B.27 (minor axis), B.23 with α_csm,y = 2 and α_csm,z = 5 n_csm (not below 1), B.24 for λ_p,cs above 0.60 | done 2026-11-29 (backend; website not yet): the same `POST /api/v1/combined` with `section_type` "I-section". The flange width b and thickness t_f of a = (A − 2 b t_f) / A come from the template, or a drawn I with equal flanges, or are typed (`i_b`, `i_t_f`); for unequal flanges the tool asks you to type them, because the standard does not say which flange. B.25 is applied as a cap at M_csm,y,Rd (the standard prints "<"); n_csm of 1 or more (where B.27 gives zero) is "not satisfied" with the reason. Same verdict label: the Annex B criterion alone |
 | B.6.4.3 | Combined loading, circular hollow sections: B.28 (λ_c,cs up to 0.27, the boundary included) and B.29 (above it) | done 2026-11-29 (backend; website not yet): the same `POST /api/v1/combined` with `section_type` "circular hollow section". λ_c,cs is the tube slenderness of B.5.2 of the section in compression (the B.5 result behind N_csm,Rd, which is also N_csm,c,Rd), and M_csm,c,Rd is the design bending resistance of the tube (B.18 carries through), the same about every axis. Give the single moment `m_ed`, or `m_y_ed` and `m_z_ed`, whose resultant √(M_y,Ed² + M_z,Ed²) is used as M_Ed: **this resultant is not printed in Annex B**; it follows from the rotational symmetry of the tube, and the working says so. Both forms at once are refused. n_csm of 1 or more under B.28 is "not satisfied" with the reason; B.29 is linear. The response carries the B.28 curve and the B.29 line. **The whole of B.6.4 is now built.** Channels, T-sections and angles are outside B.6.4 (EN 1993-1-1, 8.2.9) |
-| 7.4.3.5 | CSM strain limits for plastic zone analysis, Formulae 7.7–7.12 and Table 9.1 | done (backend; no website fields yet). The cap is min(Ω, C₁ε_u/ε_y) on both routes; ε_Ed, σ, V_Ed, V_pl,Rd, F_d, F_Rk and γ_M1 are typed from the user's analysis |
+| 7.4.3.5 | CSM strain limits for plastic zone analysis, Formulae 7.7–7.12 and Table 9.1 | done (backend; no website fields yet). The cap is min(Ω, C₁ε_u/ε_y) on both routes; ε_Ed, σ, V_Ed, V_pl,Rd, F_d, F_Rk and γ_M1 are typed from the user's analysis. ε_Ed is typed, or L_b,cs and the maximum strain of each element are typed and the program averages them as 7.4.3.5(4), (5) state (L_b,cs itself is outside the standard's text). With `analysis_method` M4 or M5 a warning says when your E is not 191 000 N/mm² (7.4.3.3(4), 7.4.3.4(3)); E is never replaced |
+| 9.1, 9.2 | Serviceability: the secant modulus for deflections, Formulae 9.1 and 9.2 with n from Table 9.1; the visual distortion limit of 9.1(3) | done (backend; no website fields yet): `POST /api/v1/deflection` takes σ_1,Ed,ser and σ_2,Ed,ser (typed magnitudes) and returns E_s,1, E_s,2, E_s,ser and E_s,ser/E. An optional deflection computed with E is scaled by E / E_s,ser (derived: 9.2(4) prints no deflection formula). With σ_com,Ed,ser and the section (σ_cr,cs by B.9 or B.11, or typed) it checks σ_com,Ed,ser ≤ σ_cr,cs; σ_cr,dist is typed. The effective moment of inertia (9.2(2)) and [13] are not built |
 
 ### Inputs from outside Annex B (never assumed)
 
@@ -47,7 +48,9 @@ argument). The working shows such a value as "input", never as a clause.
 | Plate widths b̄ and thicknesses t, when the plates are entered one by one | B.9 |
 | σ_cr,cs and the section family, optionally (a numerical value) | B.8 |
 | Axis of bending (major or minor; none for a circular hollow section) | Table B.2, which is in the PDF, so α is looked up and never typed |
-| W_el and W_pl about the axis of bending (the Use buttons may copy them from the geometry window, only on a click) | B.19, B.20 |
+| W_el and W_pl about the axis of bending (the Use buttons may copy them from the geometry window, only on a click). A typed value always wins; left out, the bending request takes them from the section properties of the template or the drawn section (W_el of the fibre that yields first, the smaller modulus; the same for hogging) and the working says so. Not for angles | B.19, B.20 |
+| σ_1,Ed,ser, σ_2,Ed,ser, σ_com,Ed,ser, σ_cr,dist, the deflection computed with E (serviceability) | 9.1(3), 9.2 |
+| L_b,cs and the element strains of the plastic zone analysis; the analysis method M4, M5 or other | 7.4.3.3(4), 7.4.3.4(3), 7.4.3.5(4), (5) |
 | λ_LT | B.6.3.1 (the gate: up to 0.2 B.19 and B.20, 0.2 to 0.4 B.18, above 0.4 not applicable) |
 | M_c,Rd | 8.2.4 (outside Annex B; needed only for 0.2 < λ_LT ≤ 0.4, B.18) |
 | Member type (Table 8.3), and λ̄ about each axis from member design | B.2: λ̄ ≤ λ̄0 (8.3.2.1(3)); optional, "not checked" without them |
@@ -200,8 +203,8 @@ generated from it (`python -m stainless_csm.symbols`) and a test keeps the two i
 
 | Symbol | Meaning | Unit | Clause |
 |---|---|---|---|
-| W_el | Elastic section modulus: Section modulus up to first yield, about the axis of bending; an input. | mm³ | input |
-| W_pl | Plastic section modulus: Section modulus of the fully plastic section, about the axis of bending; an input. | mm³ | input |
+| W_el | Elastic section modulus: Section modulus up to first yield, about the axis of bending; typed, or from the section properties. | mm³ | input |
+| W_pl | Plastic section modulus: Section modulus of the fully plastic section, about the axis of bending; typed, or from the section properties. | mm³ | input |
 | λ_LT | Relative slenderness for lateral-torsional buckling: How much lateral-torsional buckling limits the beam; decides whether B.6.3 applies; an input. | - | B.6.3.1 |
 | α | CSM bending parameter: The exponent in Formula B.20 that sets how fast the plastic reserve is reached; read from Table B.2. | - | B.6.3.2, Table B.2 |
 | M_el | Elastic moment: W_el f_y / γ_M0, the moment at first yield; a reference line, equal to Formula B.19 at ε_csm/ε_y = 1.0. | N mm | B.6.3.2 |
@@ -292,6 +295,24 @@ generated from it (`python -m stainless_csm.symbols`) and a test keeps the two i
 | ε_Ed/(ρ_csm ε_csm) | Bending–shear strain check: Design strain over the shear-reduced CSM strain limit (7.10); satisfied when it is 1.0 or less. | - | 7.4.3.5 |
 | F_Rd | Design resistance of the structure: The characteristic resistance F_Rk divided by the partial factor γ_M1; the value F_d is checked against. | as F_d | 7.4.3.5 |
 | F_d/F_Rd | Resistance check: Design action F_d over the design resistance F_Rd (7.7); satisfied when it is 1.0 or less. | - | 7.4.3.5 |
+| L_b,cs | Local buckling half-wavelength: Elastic critical local buckling half-wavelength of the member; an input, for averaging ε_Ed. | mm | 7.4.3.5 |
+| ε_Ed | Design strain: Maximum compressive strain at the design load, here averaged over L_b,cs from your element strains. | - | 7.4.3.5 |
+
+**Serviceability (9.1, 9.2)**
+
+| Symbol | Meaning | Unit | Clause |
+|---|---|---|---|
+| σ_1,Ed,ser | Tension flange stress at serviceability: Stress in the tension flange under the serviceability load; an input, typed as a magnitude. | N/mm² | 9.2 |
+| σ_2,Ed,ser | Compression flange stress at serviceability: Stress in the compression flange under the serviceability load; an input, typed as a magnitude. | N/mm² | 9.2 |
+| E_s,1 | Secant modulus, tension flange: Secant modulus for the stress σ_1 in the tension flange, Formula (9.2). | N/mm² | 9.2 |
+| E_s,2 | Secant modulus, compression flange: Secant modulus for the stress σ_2 in the compression flange, Formula (9.2). | N/mm² | 9.2 |
+| E_s,ser | Secant modulus for deflections: Mean of E_s,1 and E_s,2, the modulus 9.2(4) uses in place of E for deflections (Formula 9.1). | N/mm² | 9.2 |
+| E_s,ser/E | Secant modulus ratio: How much of E is left in the secant modulus: the factor by which the deflection grows. | - | 9.2 |
+| δ_Es | Deflection with the secant modulus: Your deflection computed with E, multiplied by E / E_s,ser; derived, not printed in the standard. | mm | 9.2 |
+| σ_com,Ed,ser | Compressive stress at serviceability: The compressive stress in the cross-section under the serviceability load; an input. | N/mm² | 9.1(3) |
+| σ_com,Ed,ser/σ_cr,cs | Visual distortion check, local buckling: Serviceability compressive stress over σ_cr,cs; the limit of 9.1(3) holds at 1.0 or less. | - | 9.1(3) |
+| σ_com,Ed,ser/σ_cr,dist | Visual distortion check, distortional buckling: Serviceability compressive stress over σ_cr,dist; the limit of 9.1(3) holds at 1.0 or less. | - | 9.1(3) |
+| σ_cr,dist | Distortional buckling stress: Elastic critical distortional buckling stress of the full cross-section; an input, for 9.1(3). | N/mm² | 9.1(3) |
 <!-- symbols:end -->
 
 ## Layout
@@ -493,6 +514,7 @@ The API port is 8100 (8000 is often taken by other dev servers); change it with
 | GET | `/api/v1/member-types` | Table 8.3: the member types and λ̄0 by axis and steel family |
 | POST | `/api/v1/section-comparison` | B.5 and B.4 for the section made thicker and thinner (t_w, t_f and t are multiplied; c is derived again at each point) |
 | POST | `/api/v1/plastic-zone-strain-limits` | 7.4.3.5, Formulae 7.7 to 7.12 and Table 9.1; ε_Ed, σ, V_Ed, V_pl,Rd, F_d, F_Rk and γ_M1 are typed |
+| POST | `/api/v1/deflection` | 9.1 and 9.2, Formulae 9.1 and 9.2 and Table 9.1: the secant modulus for the two flange stresses (typed), an optional deflection scaled by E / E_s,ser, and the 9.1(3) check against σ_cr,cs and σ_cr,dist |
 
 Domain errors come back as HTTP 422 with a plain message and an `error_type`. Interactive docs are
 served at `/docs`. After changing the schemas, regenerate the TypeScript types:
@@ -564,6 +586,14 @@ asserts identical numbers, so the website can never disagree with the engine.
   corrosion classes (p.57) and Table B.1 (p.60). Footnotes are kept in `note`.
 - No emoji anywhere (UI, code or docs); messages are shown with an icon and words, never colour
   alone. `tests/test_no_emoji.py` enforces this.
+
+## Third-party software
+
+- pyCUFSM 0.2.0 (https://github.com/ClearCalcs/pyCUFSM), a Python port of CUFSM by Brooks Smith
+  (ClearCalcs), from the MATLAB program CUFSM by Benjamin Schafer and co-workers, used for the finite
+  strip buckling analysis of B.5.2(2). Licensed under the Academic Free License version 3.0; its
+  copyright and attribution notices stay with the package. This project is not affiliated with
+  ClearCalcs, Prof. Schafer or Johns Hopkins University.
 
 ## Known limits
 

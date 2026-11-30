@@ -5,6 +5,7 @@ import math
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from enum import Enum
+from typing import Literal
 
 from stainless_csm.core import units
 from stainless_csm.core.decision import DecisionStep, prefixed
@@ -16,6 +17,7 @@ from stainless_csm.core.errors import (
     NotApplicableError,
     NotBuiltYetError,
 )
+from stainless_csm.core.latex import tex
 from stainless_csm.core.trace import CalcStep, CalcTrace, Source, SourceKind, user_input
 from stainless_csm.csm.bending import CLAUSES as BENDING_CLAUSES
 from stainless_csm.csm.bending import (
@@ -37,6 +39,11 @@ from stainless_csm.csm.combined import (
     require_supported,
 )
 from stainless_csm.csm.compression import CompressionInput, CompressionResult, CSMCompression
+from stainless_csm.csm.deflection import (
+    CSMDeflection,
+    DeflectionInput,
+    DeflectionResult,
+)
 from stainless_csm.csm.deformation_capacity import (
     LIMITS,
     CSMDeformationCapacity,
@@ -46,10 +53,12 @@ from stainless_csm.csm.deformation_capacity import (
 )
 from stainless_csm.csm.plastic_zone import (
     SCOPE_SECTIONS,
+    AnalysisMethod,
     CSMPlasticZone,
     MaterialRoute,
     PlasticZoneInput,
     PlasticZoneResult,
+    StrainElement,
 )
 from stainless_csm.csm.scope import (
     ENHANCED_NOTE,
@@ -547,7 +556,7 @@ class PlasticZoneForm:
     deformation: DeformationForm  # geometry, Ω and ν
     section_type: SectionType
     route: MaterialRoute
-    eps_ed: float
+    eps_ed: float | None  # None: L_b,cs and `elements` are averaged (7.4.3.5(4), (5))
     sigma: float | None = None
     v_ed: float | None = None
     v_pl_rd: float | None = None
@@ -556,6 +565,9 @@ class PlasticZoneForm:
     gamma_m1: float | None = None
     custom_nodes: tuple[CustomNode, ...] = ()
     custom_links: tuple[CustomLink, ...] = ()
+    l_b_cs: float | None = None  # typed: its source is outside the standard's text
+    elements: tuple[StrainElement, ...] = ()
+    analysis_method: AnalysisMethod | None = None  # M4 and M5 require E = 191 000 N/mm²
 
 
 @dataclass(frozen=True)
@@ -565,6 +577,7 @@ class PlasticZoneOutcome:
     trace: CalcTrace  # B.4, the B.5 slenderness steps, then 7.4.3.5
     notes: tuple[str, ...]
     custom: CustomSectionCheck | None = None
+    warnings: tuple[str, ...] = ()
 
 
 def run_plastic_zone(model: CSMBilinearModel, form: PlasticZoneForm) -> PlasticZoneOutcome:
@@ -623,6 +636,9 @@ def run_plastic_zone(model: CSMBilinearModel, form: PlasticZoneForm) -> PlasticZ
         f_d=form.f_d,
         f_rk=form.f_rk,
         gamma_m1=form.gamma_m1,
+        l_b_cs=form.l_b_cs,
+        elements=form.elements,
+        analysis_method=form.analysis_method,
     )
     result = CSMPlasticZone(data).calculate()
     trace = CalcTrace(model.trace.steps)
@@ -634,7 +650,80 @@ def run_plastic_zone(model: CSMBilinearModel, form: PlasticZoneForm) -> PlasticZ
         if step.clause == "7.4.3.5":
             trace.add(step)
     notes = [*outcome.notes, *notes, *result.notes]
-    return PlasticZoneOutcome(outcome, result, trace, tuple(notes), custom)
+    return PlasticZoneOutcome(outcome, result, trace, tuple(notes), custom, result.warnings)
+
+
+# --- 9.1 and 9.2: serviceability, secant modulus and deflection ----------------------------
+
+
+@dataclass(frozen=True)
+class DeflectionForm:
+    """σ_1 and σ_2 at the serviceability load (typed magnitudes). The deflection with E and the
+    visual distortion group (σ_com,Ed,ser with the section, ν and σ_cr,dist) are optional."""
+
+    sigma_1: float
+    sigma_2: float
+    deflection_e: float | None = None
+    sigma_com: float | None = None
+    geometry: GeometryForm | None = None  # for σ_cr,cs (B.9, B.11, or typed), with sigma_com
+    poisson_ratio: float | None = None
+    sigma_cr_dist: float | None = None
+
+
+@dataclass(frozen=True)
+class DeflectionOutcome:
+    result: DeflectionResult
+    slenderness: SlendernessResult | None
+    template_plates: tuple[TemplatePlate, ...]
+    trace: CalcTrace
+    notes: tuple[str, ...]
+
+
+def run_deflection(material: Material, form: DeflectionForm) -> DeflectionOutcome:
+    """Formulae (9.1) and (9.2); 9.1(3) when σ_com,Ed,ser is given. Nothing is assumed:
+    σ_cr,cs comes from the section you describe (B.9, B.11) or your numerical value."""
+    slenderness: SlendernessResult | None = None
+    template_plates: tuple[TemplatePlate, ...] = ()
+    notes: list[str] = []
+    sigma_cr_cs: float | None = None
+    label = ""
+    if form.sigma_com is not None:
+        if form.geometry is None:
+            raise MissingInputError(
+                "9.1(3): to check visual distortion, describe the section (for σ_cr,cs) "
+                "or give σ_cr,cs.",
+                ("section",),
+            )
+        _, slenderness, template_plates = _build(material, form.geometry, form.poisson_ratio)
+        sigma_cr_cs = slenderness.sigma_cr_cs
+        label = slenderness.source.value
+        if slenderness.source is SigmaCrSource.PLATE_B9:
+            notes.append(
+                "σ_cr,cs is the critical stress of the most slender plate, Formula (B.9) as "
+                "9.1(4) allows; it is conservative. The buckling factor k_σ of each plate is "
+                "your input."
+            )
+    elif form.geometry is not None:
+        notes.append("The section was given without σ_com,Ed,ser: 9.1(3) was not checked.")
+    data = DeflectionInput(
+        material=material,
+        sigma_1=form.sigma_1,
+        sigma_2=form.sigma_2,
+        deflection_e=form.deflection_e,
+        sigma_com=form.sigma_com,
+        sigma_cr_cs=sigma_cr_cs,
+        sigma_cr_cs_label=label,
+        sigma_cr_dist=form.sigma_cr_dist,
+    )
+    result = CSMDeflection(data).calculate()
+    trace = CalcTrace(plate.step for plate in template_plates)
+    if slenderness is not None:
+        for step in slenderness.trace:
+            if step.symbol.startswith("σ_cr"):
+                trace.add(step)
+    for step in result.trace:
+        trace.add(step)
+    return DeflectionOutcome(result, slenderness, template_plates, trace, (*notes, *result.notes))
 
 
 # --- B.6.3: bending about an axis of symmetry -----------------------------------------------
@@ -651,8 +740,11 @@ class BendingForm:
     deformation: DeformationForm
     section_type: SectionType
     axis: BendingAxis | None  # None only for a circular hollow section
-    w_el: float  # mm³ about the axis of bending
-    w_pl: float  # mm³
+    # mm³ about the axis of bending. None takes the value from the section's own properties (a
+    # template or the nodes and links): the smaller elastic modulus, that of the fibre that yields
+    # first (B.6.3.3(1)). A typed value always wins.
+    w_el: float | None
+    w_pl: float | None  # mm³
     gamma_m0: float
     lambda_lt: float
     # M_c,Rd of 8.2.4 in N mm (an input, outside Annex B): needed only for 0.2 < λ_LT <= 0.4 (B.18)
@@ -670,12 +762,20 @@ class BendingForm:
     hogging: bool = False
 
 
+ModulusSource = Literal["typed", "section properties"]
+
+
 @dataclass(frozen=True)
 class BendingOutcome:
     deformation: DeformationOutcome  # B.5 for the section in bending
     result: BendingResult
     trace: CalcTrace  # B.4, then the B.5 steps the result depends on, then B.6.3
     custom: CustomSectionCheck | None = None  # a custom section: its detection and what was used
+    w_el: float = 0.0  # the W_el and W_pl used, mm³
+    w_pl: float = 0.0
+    w_el_source: ModulusSource = "typed"
+    w_pl_source: ModulusSource = "typed"
+    moduli_notes: tuple[str, ...] = ()  # which fibre, and that hogging uses the same value
 
 
 @dataclass(frozen=True)
@@ -858,6 +958,136 @@ def _with_forces(frames: StageFrames, loops: list[Loop] | None, form: BendingFor
         return frames
 
 
+@dataclass(frozen=True)
+class _Moduli:
+    w_el: float
+    w_pl: float
+    w_el_source: ModulusSource
+    w_pl_source: ModulusSource
+    w_el_from_section: str | None
+    notes: tuple[str, ...]
+    steps: tuple[CalcStep, ...]
+
+
+def _section_axis(form: BendingForm, custom: CustomSectionCheck | None) -> str:
+    """The centroidal axis of the section properties ("y" or "z") that the bending axis is."""
+    geometry = form.deformation.geometry
+    if form.axis is None:
+        return "y"  # a circular hollow section: every axis is the same
+    if form.custom_links and geometry.kind is not GeometryKind.TEMPLATE:
+        detected = None if custom is None else custom.detected
+        if detected is None:
+            raise InvalidSectionError(
+                "W_el and W_pl cannot be taken from the drawing: it is not detected as one of "
+                "the Annex B shapes, so its major axis is not known. Type W_el and W_pl."
+            )
+        return _drawn_axis(detected, form.axis)
+    major = "y"
+    if form.section_type is SectionType.RHS and (geometry.b or 0) > (geometry.h or 0):
+        major = "z"  # a template RHS lies with its longer side along y
+    if form.axis is BendingAxis.MAJOR:
+        return major
+    return "z" if major == "y" else "y"
+
+
+def _resolve_moduli(form: BendingForm, custom: CustomSectionCheck | None) -> _Moduli:
+    """W_el and W_pl: typed values win; any that is missing comes from the section properties of
+    the template or of the nodes and links (the same numbers the section-properties endpoint
+    gives). W_el is the smaller modulus about the axis: the fibre farthest from the centroid
+    yields first, in either direction of bending, so hogging has the same value (B.6.3.3(1))."""
+    if form.w_el is not None and form.w_pl is not None:
+        return _Moduli(form.w_el, form.w_pl, "typed", "typed", None, (), ())
+    geometry = form.deformation.geometry
+    if form.section_type is SectionType.ANGLE:
+        raise InvalidSectionError(
+            "W_el and W_pl of an angle are about its principal axes, which the section "
+            "properties do not give per fibre. Type W_el and W_pl."
+        )
+    if form.custom_links:
+        props = run_custom_properties(list(form.custom_nodes), list(form.custom_links))
+        origin = "the nodes and links you drew"
+    elif geometry.kind is GeometryKind.TEMPLATE:
+        props = run_section_properties(geometry)
+        origin = "the section template"
+    elif geometry.kind is GeometryKind.CHS:
+        v = _require(geometry.kind, d=geometry.d, t=geometry.t)
+        props = section_properties(CHS(v["d"], v["t"]))
+        origin = "the tube dimensions"
+    else:
+        raise MissingInputError(
+            "Give W_el and W_pl, or describe the section as a template or as nodes and links so "
+            "that they are taken from its properties.",
+            ("W_el", "W_pl"),
+        )
+    letter = _section_axis(form, custom)
+    if letter == "y":
+        sides = {"top": props.w_el_y_top, "bottom": props.w_el_y_bottom}
+        w_pl_section = props.w_pl_y
+    else:
+        sides = {"left": props.w_el_z_left, "right": props.w_el_z_right}
+        w_pl_section = props.w_pl_z
+    fibre = min(sides, key=lambda side: sides[side])
+    w_el_section = sides[fibre]
+    axis_name = f"{letter}-{letter}"
+    notes: list[str] = []
+    steps: list[CalcStep] = []
+    w_el, from_section = form.w_el, None
+    w_el_source: ModulusSource = "typed"
+    if w_el is None:
+        w_el, w_el_source = w_el_section, "section properties"
+        from_section = (
+            f"Computed from {origin} (geometry, not a rule of EN 1993-1-4): W_el = I / e of the "
+            f"fibre that yields first, the {fibre} fibre about {axis_name} (B.6.3.3(1))"
+        )
+        other = ", ".join(f"{side} {value:.6g}" for side, value in sides.items())
+        steps.append(
+            CalcStep(
+                "W_el [section properties]",
+                f"elastic modulus of the fibre that yields first, from {origin}: the smaller of "
+                f"the two ({other} mm³), the {fibre} fibre about {axis_name}",
+                "B.6.3.3(1)",
+                "min(I / e)",
+                f"min({other}) = {w_el_section:.6g}",
+                w_el_section,
+                "mm³",
+                tex(r"W_{el} = \min\frac{I}{e} = <w>\,\mathrm{mm^3}", w=w_el_section),
+                Source(SourceKind.DERIVED, from_section),
+            )
+        )
+        notes.append(
+            f"W_el = {w_el_section:.6g} mm³ is taken from {origin}: the {fibre} fibre about "
+            f"{axis_name} is the farthest from the centroid and yields first, in either "
+            "direction of bending (the steel has the same yield strength in tension and "
+            "compression), so hogging uses the same value. Type W_el to use another."
+        )
+    w_pl = form.w_pl
+    w_pl_source: ModulusSource = "typed"
+    if w_pl is None:
+        w_pl, w_pl_source = w_pl_section, "section properties"
+        steps.append(
+            CalcStep(
+                "W_pl [section properties]",
+                f"plastic section modulus about {axis_name}, from {origin}",
+                "B.6.3.2(1)",
+                "S of the equal-area axis",
+                f"{w_pl_section:.6g}",
+                w_pl_section,
+                "mm³",
+                tex(r"W_{pl} = <w>\,\mathrm{mm^3}", w=w_pl_section),
+                Source(
+                    SourceKind.DERIVED,
+                    f"Computed from {origin} (geometry, not a rule of EN 1993-1-4): the plastic "
+                    f"modulus about {axis_name}",
+                ),
+            )
+        )
+        notes.append(
+            f"W_pl = {w_pl_section:.6g} mm³ is taken from {origin} about {axis_name}. "
+            "Type W_pl to use another."
+        )
+    return _Moduli(w_el, w_pl, w_el_source, w_pl_source, from_section, tuple(notes), tuple(steps))
+
+
 def run_bending(model: CSMBilinearModel, form: BendingForm) -> BendingOutcome:
     """The λ_LT gate of B.6.3.1, B.5 for the section in bending, then B.19 or B.20 with Table B.2.
 
@@ -876,6 +1106,7 @@ def run_bending(model: CSMBilinearModel, form: BendingForm) -> BendingOutcome:
         raise InvalidSectionError(
             "The section template and the section type of the bending check are different shapes."
         )
+    moduli = _resolve_moduli(form, custom)
     outcome = run_deformation_capacity(model, form.deformation)
     loops = _outline(geometry, form)
     circular = outcome.family is SectionFamily.CIRCULAR_HOLLOW
@@ -895,13 +1126,14 @@ def run_bending(model: CSMBilinearModel, form: BendingForm) -> BendingOutcome:
         deformation=outcome.capacity,
         section_type=form.section_type,
         axis=form.axis,
-        w_el=form.w_el,
-        w_pl=form.w_pl,
+        w_el=moduli.w_el,
+        w_pl=moduli.w_pl,
         gamma_m0=form.gamma_m0,
         lambda_lt=form.lambda_lt,
         m_c_rd=form.m_c_rd,
         neutral_axis=form.neutral_axis,
         symmetric_about_axis=symmetric,
+        w_el_from_section=moduli.w_el_from_section,
         h_over_b=h_over_b,
         legs_equal=legs_equal,
         profile=None if loops is None else WidthProfile(loops, _depth_normal(form)),
@@ -914,10 +1146,22 @@ def run_bending(model: CSMBilinearModel, form: BendingForm) -> BendingOutcome:
     if custom is not None:
         for step in custom.steps:
             trace.add(step)
+    for step in moduli.steps:
+        trace.add(step)
     for step in result.trace:
         if step.clause in BENDING_CLAUSES:
             trace.add(step)
-    return BendingOutcome(outcome, result, trace, custom)
+    return BendingOutcome(
+        outcome,
+        result,
+        trace,
+        custom,
+        moduli.w_el,
+        moduli.w_pl,
+        moduli.w_el_source,
+        moduli.w_pl_source,
+        moduli.notes,
+    )
 
 
 def _require_neutral_axis(

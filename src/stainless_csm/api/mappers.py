@@ -17,7 +17,13 @@ from stainless_csm.csm.bending import (
 )
 from stainless_csm.csm.combined import InteractionCurves
 from stainless_csm.csm.deformation_capacity import LIMITS, DeformationResult, SectionFamily
-from stainless_csm.csm.plastic_zone import Criterion, MaterialRoute
+from stainless_csm.csm.plastic_zone import (
+    AnalysisMethod,
+    AveragedStrain,
+    Criterion,
+    MaterialRoute,
+    StrainElement,
+)
 from stainless_csm.csm.scope import MemberType, ScopeReport, ScopeStatus
 from stainless_csm.csm.slenderness import SlendernessResult
 from stainless_csm.csm.stage import StageFrames
@@ -340,6 +346,21 @@ def plastic_zone_form(request: s.PlasticZoneRequest) -> services.PlasticZoneForm
         gamma_m1=request.gamma_m1,
         custom_nodes=tuple(nodes),
         custom_links=tuple(links),
+        l_b_cs=request.l_b_cs,
+        elements=tuple(StrainElement(e.start, e.end, e.strain) for e in request.strain_elements),
+        analysis_method=(
+            None
+            if request.analysis_method is None
+            else AnalysisMethod(request.analysis_method.value)
+        ),
+    )
+
+
+def averaged_strain_out(a: AveragedStrain | None) -> s.AveragedStrainOut | None:
+    if a is None:
+        return None
+    return s.AveragedStrainOut(
+        count=a.count, window_start=a.window_start, window_end=a.window_end, peak=a.peak
     )
 
 
@@ -348,6 +369,21 @@ def criterion_out(c: Criterion | None) -> s.CriterionOut | None:
         return None
     return s.CriterionOut(
         clause=c.clause, label=c.label, ratio=c.ratio, limit=c.limit, satisfied=c.satisfied
+    )
+
+
+# --- 9.1 and 9.2: serviceability -------------------------------------------------------------
+
+
+def deflection_form(request: s.DeflectionRequest) -> services.DeflectionForm:
+    return services.DeflectionForm(
+        sigma_1=request.sigma_1,
+        sigma_2=request.sigma_2,
+        deflection_e=request.deflection_e,
+        sigma_com=request.sigma_com,
+        geometry=None if request.geometry is None else geometry_form(request.geometry),
+        poisson_ratio=request.poisson_ratio,
+        sigma_cr_dist=request.sigma_cr_dist,
     )
 
 

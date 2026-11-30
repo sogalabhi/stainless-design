@@ -997,13 +997,13 @@
       "symbol": "W_el",
       "latex": "W_{el}",
       "name": "Elastic section modulus",
-      "meaning": "Section modulus up to first yield, about the axis of bending; an input.",
+      "meaning": "Section modulus up to first yield, about the axis of bending; typed, or from the section properties.",
       "unit": "mm³",
       "clause": "input",
       "topics": [
         "bending"
       ],
-      "detail": "W_el is the second moment of area about the axis of bending divided by the distance to the outermost fibre: the moment per unit of yield stress at which the extreme fibre first yields. B.6.3.2 names it but gives no way to find it, so it is an input. Take it from the section table, or from the Section geometry window with the Use button. B.19 scales the resistance by it; B.20 uses it through the ratio W_el/W_pl and the hardening term. Where the section is not symmetric about the axis (B.6.3.3), W_el is taken relative to the fibre that yields first, the one farther from the neutral axis.",
+      "detail": "W_el is the second moment of area about the axis of bending divided by the distance to the outermost fibre: the moment per unit of yield stress at which the extreme fibre first yields. B.6.3.2 names it but gives no way to find it, so it is typed or, if you leave it out, taken from the section properties of the template or the drawn section. A typed value always wins. Take it from the section table, or from the Section geometry window with the Use button. B.19 scales the resistance by it; B.20 uses it through the ratio W_el/W_pl and the hardening term. Where the section is not symmetric about the axis (B.6.3.3), W_el is taken relative to the fibre that yields first, the one farthest from the centroid: the smaller of the two moduli about the axis. It is the same for hogging, because the steel has the same yield strength in tension and compression.",
       "diagram": "section"
     },
     {
@@ -1011,13 +1011,13 @@
       "symbol": "W_pl",
       "latex": "W_{pl}",
       "name": "Plastic section modulus",
-      "meaning": "Section modulus of the fully plastic section, about the axis of bending; an input.",
+      "meaning": "Section modulus of the fully plastic section, about the axis of bending; typed, or from the section properties.",
       "unit": "mm³",
       "clause": "input",
       "topics": [
         "bending"
       ],
-      "detail": "W_pl is the sum of the first moments of the area above and below the plastic neutral axis, which splits the area in two equal halves. The ratio W_pl/W_el is the shape factor. B.6.3.2 names it but gives no way to find it, so it is an input. Take it from the section table, or from the Section geometry window with the Use button. It sets the size of the plastic reserve in Formula B.20 and is not used by B.19.",
+      "detail": "W_pl is the sum of the first moments of the area above and below the plastic neutral axis, which splits the area in two equal halves. The ratio W_pl/W_el is the shape factor. B.6.3.2 names it but gives no way to find it, so it is typed or, if you leave it out, taken from the section properties of the template or the drawn section. A typed value always wins. Take it from the section table, or from the Section geometry window with the Use button. It sets the size of the plastic reserve in Formula B.20 and is not used by B.19.",
       "diagram": "section"
     },
     {
@@ -2000,6 +2000,188 @@
       ],
       "detail": "Formula (7.7) checks the design action F_d against the design resistance F_Rd. A value of 1.0 or less is satisfied. It is checked only when F_d, F_Rk and γ_M1 are all typed; with any one missing it is reported as not checked.",
       "diagram": "bending"
+    },
+    {
+      "group": "Plastic zone strain limits (7.4.3.5)",
+      "symbol": "L_b,cs",
+      "latex": "L_{b,cs}",
+      "name": "Local buckling half-wavelength",
+      "meaning": "Elastic critical local buckling half-wavelength of the member; an input, for averaging ε_Ed.",
+      "unit": "mm",
+      "clause": "7.4.3.5",
+      "topics": [
+        "bending"
+      ],
+      "detail": "L_b,cs is the half-wavelength of the elastic critical local buckling mode. 7.4.3.5(4) lets ε_Ed be the average over this length and 7.4.3.5(5) limits the element length to it. The standard says it may be determined numerically or according to [10], which is outside its text, so you type it.",
+      "diagram": "base_curve"
+    },
+    {
+      "group": "Plastic zone strain limits (7.4.3.5)",
+      "symbol": "ε_Ed",
+      "latex": "\\varepsilon_{Ed}",
+      "name": "Design strain",
+      "meaning": "Maximum compressive strain at the design load, here averaged over L_b,cs from your element strains.",
+      "unit": "-",
+      "clause": "7.4.3.5",
+      "topics": [
+        "bending"
+      ],
+      "detail": "ε_Ed is the maximum longitudinal compressive strain at the design load. With L_b,cs and the maximum strain of each element typed, it is the greatest average over the elements that lie wholly within L_b,cs (7.4.3.5(4), (5)). Without them you type ε_Ed already averaged.",
+      "diagram": "base_curve"
+    },
+    {
+      "group": "Serviceability (9.1, 9.2)",
+      "symbol": "σ_1,Ed,ser",
+      "latex": "\\sigma_{1,Ed,ser}",
+      "name": "Tension flange stress at serviceability",
+      "meaning": "Stress in the tension flange under the serviceability load; an input, typed as a magnitude.",
+      "unit": "N/mm²",
+      "clause": "9.2",
+      "topics": [
+        "material"
+      ],
+      "detail": "σ_1,Ed,ser is the stress in the tension flange under the load combination of the serviceability limit state, from your own analysis. Type it as a positive number. Formula (9.2) turns it into the secant modulus E_s,1. Under 9.2(8) you may use the largest value along the member.",
+      "diagram": "csm_curve"
+    },
+    {
+      "group": "Serviceability (9.1, 9.2)",
+      "symbol": "σ_2,Ed,ser",
+      "latex": "\\sigma_{2,Ed,ser}",
+      "name": "Compression flange stress at serviceability",
+      "meaning": "Stress in the compression flange under the serviceability load; an input, typed as a magnitude.",
+      "unit": "N/mm²",
+      "clause": "9.2",
+      "topics": [
+        "material"
+      ],
+      "detail": "σ_2,Ed,ser is the stress in the compression flange under the load combination of the serviceability limit state, from your own analysis. Type it as a positive number. Formula (9.2) turns it into the secant modulus E_s,2. Under 9.2(8) you may use the largest value along the member.",
+      "diagram": "csm_curve"
+    },
+    {
+      "group": "Serviceability (9.1, 9.2)",
+      "symbol": "E_s,1",
+      "latex": "E_{s,1}",
+      "name": "Secant modulus, tension flange",
+      "meaning": "Secant modulus for the stress σ_1 in the tension flange, Formula (9.2).",
+      "unit": "N/mm²",
+      "clause": "9.2",
+      "topics": [
+        "material"
+      ],
+      "detail": "E_s,1 is the slope of the line from the origin to the point of the stress-strain curve at the stress σ_1,Ed,ser. It is smaller than E, because the curve of stainless steel bends before the proof strength. Formula (9.2) estimates it from E, the stress, f_y and the exponent n of Table 9.1.",
+      "diagram": "csm_curve"
+    },
+    {
+      "group": "Serviceability (9.1, 9.2)",
+      "symbol": "E_s,2",
+      "latex": "E_{s,2}",
+      "name": "Secant modulus, compression flange",
+      "meaning": "Secant modulus for the stress σ_2 in the compression flange, Formula (9.2).",
+      "unit": "N/mm²",
+      "clause": "9.2",
+      "topics": [
+        "material"
+      ],
+      "detail": "E_s,2 is the slope of the line from the origin to the point of the stress-strain curve at the stress σ_2,Ed,ser. It is smaller than E, because the curve of stainless steel bends before the proof strength. Formula (9.2) estimates it from E, the stress, f_y and the exponent n of Table 9.1.",
+      "diagram": "csm_curve"
+    },
+    {
+      "group": "Serviceability (9.1, 9.2)",
+      "symbol": "E_s,ser",
+      "latex": "E_{s,ser}",
+      "name": "Secant modulus for deflections",
+      "meaning": "Mean of E_s,1 and E_s,2, the modulus 9.2(4) uses in place of E for deflections (Formula 9.1).",
+      "unit": "N/mm²",
+      "clause": "9.2",
+      "topics": [
+        "material"
+      ],
+      "detail": "E_s,ser is the average of the secant moduli of the two flanges (Formula 9.1). 9.2(4) says to estimate deflections with it instead of E, because the stress-strain curve of stainless steel is not linear. It is conservative where a stress is above 0,65 f_y. The effective moment of inertia of 9.2(2) is yours to bring.",
+      "diagram": "csm_curve"
+    },
+    {
+      "group": "Serviceability (9.1, 9.2)",
+      "symbol": "E_s,ser/E",
+      "latex": "E_{s,ser}/E",
+      "name": "Secant modulus ratio",
+      "meaning": "How much of E is left in the secant modulus: the factor by which the deflection grows.",
+      "unit": "-",
+      "clause": "9.2",
+      "topics": [
+        "material"
+      ],
+      "detail": "E_s,ser/E is the secant modulus as a fraction of E. A deflection computed with E grows by the inverse of this ratio when E_s,ser is used instead, where the deflection is inversely proportional to the modulus. This ratio is not printed in the standard; it is a reading aid.",
+      "diagram": "csm_curve"
+    },
+    {
+      "group": "Serviceability (9.1, 9.2)",
+      "symbol": "δ_Es",
+      "latex": "\\delta_{E_s}",
+      "name": "Deflection with the secant modulus",
+      "meaning": "Your deflection computed with E, multiplied by E / E_s,ser; derived, not printed in the standard.",
+      "unit": "mm",
+      "clause": "9.2",
+      "topics": [
+        "material"
+      ],
+      "detail": "9.2(4) tells you to estimate deflections with E_s,ser and prints no formula for the deflection. This value is the deflection you typed (computed with E) multiplied by E / E_s,ser, which is exact where the deflection is inversely proportional to the modulus. The working says so.",
+      "diagram": "csm_curve"
+    },
+    {
+      "group": "Serviceability (9.1, 9.2)",
+      "symbol": "σ_com,Ed,ser",
+      "latex": "\\sigma_{com,Ed,ser}",
+      "name": "Compressive stress at serviceability",
+      "meaning": "The compressive stress in the cross-section under the serviceability load; an input.",
+      "unit": "N/mm²",
+      "clause": "9.1(3)",
+      "topics": [
+        "material"
+      ],
+      "detail": "9.1(3) asks that, where visual distortion of the cross-section is unacceptable, the compressive stress under the serviceability load is limited to the elastic critical local and distortional buckling stresses of the full cross-section. You type it from your serviceability analysis.",
+      "diagram": "csm_curve"
+    },
+    {
+      "group": "Serviceability (9.1, 9.2)",
+      "symbol": "σ_com,Ed,ser/σ_cr,cs",
+      "latex": "\\sigma_{com,Ed,ser}/\\sigma_{cr,cs}",
+      "name": "Visual distortion check, local buckling",
+      "meaning": "Serviceability compressive stress over σ_cr,cs; the limit of 9.1(3) holds at 1.0 or less.",
+      "unit": "-",
+      "clause": "9.1(3)",
+      "topics": [
+        "material"
+      ],
+      "detail": "The serviceability compressive stress divided by the elastic critical local buckling stress of the full cross-section. Within 1.0 the limit of 9.1(3) holds. σ_cr,cs is the most slender plate by Formula (B.9) (9.1(4)), Formula (B.11) for a tube (9.1(5)), or your numerical value.",
+      "diagram": "csm_curve"
+    },
+    {
+      "group": "Serviceability (9.1, 9.2)",
+      "symbol": "σ_com,Ed,ser/σ_cr,dist",
+      "latex": "\\sigma_{com,Ed,ser}/\\sigma_{cr,dist}",
+      "name": "Visual distortion check, distortional buckling",
+      "meaning": "Serviceability compressive stress over σ_cr,dist; the limit of 9.1(3) holds at 1.0 or less.",
+      "unit": "-",
+      "clause": "9.1(3)",
+      "topics": [
+        "material"
+      ],
+      "detail": "The serviceability compressive stress divided by the elastic critical distortional buckling stress of the full cross-section, which you type: for stiffeners 9.1(6) points to EN 1993-1-3:2024, 7.6.3, which is not in this standard. Without it the distortional limit is not checked.",
+      "diagram": "csm_curve"
+    },
+    {
+      "group": "Serviceability (9.1, 9.2)",
+      "symbol": "σ_cr,dist",
+      "latex": "\\sigma_{cr,dist}",
+      "name": "Distortional buckling stress",
+      "meaning": "Elastic critical distortional buckling stress of the full cross-section; an input, for 9.1(3).",
+      "unit": "N/mm²",
+      "clause": "9.1(3)",
+      "topics": [
+        "material"
+      ],
+      "detail": "σ_cr,dist is the elastic critical distortional buckling stress of the full cross-section, which 9.1(3) says may be determined numerically. For sections with stiffeners 9.1(6) allows the critical stress of the stiffeners from EN 1993-1-3:2024, 7.6.3. You type it; the program does not compute it.",
+      "diagram": "csm_curve"
     }
   ]
 }

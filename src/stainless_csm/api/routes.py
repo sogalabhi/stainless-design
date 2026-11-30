@@ -157,10 +157,38 @@ def plastic_zone_strain_limits(request: s.PlasticZoneRequest) -> s.PlasticZoneRe
         rho_csm=r.rho_csm,
         resistance_check=mappers.criterion_out(r.resistance_check),
         f_rd=r.f_rd,
+        eps_ed=r.eps_ed,
+        averaging=mappers.averaged_strain_out(r.averaged),
         notes=list(outcome.notes),
+        warnings=list(outcome.warnings),
         trace=mappers.trace_steps(outcome.trace),
         decision_path=mappers.decision_path_out(r.decision_path),
         detected_section=mappers.detected_section_out(None if custom is None else custom.detected),
+    )
+
+
+@router.post("/deflection", response_model=s.DeflectionResponse, responses=ERRORS)
+def deflection(request: s.DeflectionRequest) -> s.DeflectionResponse:
+    """9.1 and 9.2: secant modulus for deflections (Formulae 9.1, 9.2) and the 9.1(3) limits."""
+    material = services.build_material(mappers.material_form(request.material))
+    outcome = services.run_deflection(material, mappers.deflection_form(request))
+    r = outcome.result
+    return s.DeflectionResponse(
+        material=mappers.material_out(material, request.material.designation),
+        n=r.n,
+        e_s_1=r.e_s_1,
+        e_s_2=r.e_s_2,
+        e_s_ser=r.e_s_ser,
+        ratio=r.ratio,
+        deflection=r.deflection,
+        slenderness=None
+        if outcome.slenderness is None
+        else mappers.slenderness_out(outcome.slenderness, outcome.template_plates),
+        local_check=mappers.criterion_out(r.local_check),
+        distortional_check=mappers.criterion_out(r.distortional_check),
+        notes=list(outcome.notes),
+        trace=mappers.trace_steps(outcome.trace),
+        decision_path=mappers.decision_path_out(r.decision_path),
     )
 
 
@@ -224,6 +252,10 @@ def bending(request: s.BendingRequest) -> s.BendingResponse:
         formula_label=result.formula.value,
         alpha=result.alpha,
         table_b2=mappers.table_b2_out(result),
+        w_el=outcome.w_el,
+        w_pl=outcome.w_pl,
+        w_el_source=outcome.w_el_source,
+        w_pl_source=outcome.w_pl_source,
         elastic_moment=result.elastic_moment,
         plastic_moment=result.plastic_moment,
         resistance=result.resistance,
@@ -234,7 +266,10 @@ def bending(request: s.BendingRequest) -> s.BendingResponse:
         above_elastic=result.above_elastic,
         above_plastic=result.above_plastic,
         frames=mappers.stage_frames_out(result.frames),
-        notes=custom_notes + list(deformation.notes) + list(result.notes),
+        notes=custom_notes
+        + list(outcome.moduli_notes)
+        + list(deformation.notes)
+        + list(result.notes),
         trace=mappers.trace_steps(outcome.trace),
         decision_path=mappers.decision_path_out(result.decision_path),
         detected_section=mappers.detected_section_out(None if custom is None else custom.detected),
@@ -242,7 +277,7 @@ def bending(request: s.BendingRequest) -> s.BendingResponse:
         symmetry_source=None if custom is None else custom.symmetry_source,
         section_type_matches=None if custom is None else custom.shape_matches,
         moment_figure=plotly_figures.bending_moment_figure(
-            model, deformation.capacity, result, form.w_el, form.w_pl, form.gamma_m0
+            model, deformation.capacity, result, outcome.w_el, outcome.w_pl, form.gamma_m0
         ),
         blocks_figure=plotly_figures.bending_blocks_figure(model, result),
     )

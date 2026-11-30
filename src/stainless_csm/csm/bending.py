@@ -383,6 +383,9 @@ class BendingInput:
     # Overrides the type table's rule: None = the table (an I-section is symmetric about both its
     # axes), False = not symmetric about this axis (so B.6.3.3), True = symmetric (B.6.3.2)
     symmetric_about_axis: bool | None = None
+    # where W_el came from when it was not typed (the section's own properties): only the B.6.3.3
+    # W_el step uses it, to say so in place of "your input"
+    w_el_from_section: str | None = None
 
     def __post_init__(self) -> None:
         for name, value in (("W_el", self.w_el), ("W_pl", self.w_pl), ("γM0", self.gamma_m0)):
@@ -893,7 +896,8 @@ class CSMBending:
         return (
             f"B.6.3.3: ε_csm,max/ε_y = {m.max_ratio:.4g} (ε_csm/ε_y = {m.compression_ratio:.4g}, "
             f"outer-fibre tensile strain ε_csm,t/ε_y = {m.tension_ratio:.4g} from {where}); "
-            "B.19 or B.20 use ε_csm,max with the W_el you gave for the fibre that yields first. "
+            "B.19 or B.20 use ε_csm,max with the W_el for the fibre that yields first (typed, or "
+            "from the section properties as the working says). "
             "The Stage draws the strain at the compression fibre; its frames are read at the "
             "same ratio ε_csm,max/ε_csm as the limit."
         )
@@ -912,16 +916,20 @@ class CSMBending:
         )
         typed = user_input("Entered by the user; position along the bending direction, B.6.3.3(3)")
 
+        from_section = data.w_el_from_section
         step(
             "W_el",
-            "elastic section modulus relative to the fibre that yields first (your input, "
-            "B.6.3.3(1))",
+            "elastic section modulus relative to the fibre that yields first ("
+            + ("from the section properties" if from_section else "your input")
+            + ", B.6.3.3(1))",
             "W_el relative to the fibre that yields first",
             f"{data.w_el:g}",
             data.w_el,
             "mm³",
             tex(r"W_{el} = <w>\,\mathrm{mm^3}", w=data.w_el),
-            user_input(
+            Source(SourceKind.DERIVED, from_section)
+            if from_section
+            else user_input(
                 "Entered by the user: W_el relative to the fibre that yields first, B.6.3.3(1)"
             ),
             clause=clause,

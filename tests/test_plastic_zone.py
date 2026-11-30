@@ -13,12 +13,16 @@ from helpers import grade_material
 from stainless_csm.api.main import create_app
 from stainless_csm.core.enums import StainlessFamily
 from stainless_csm.core.errors import InvalidMaterialError, InvalidSectionError, NotApplicableError
+from stainless_csm.core.trace import source_of
 from stainless_csm.csm.plastic_zone import (
     PLASTIC_HINGE_NOTE,
+    AnalysisMethod,
     CSMPlasticZone,
     MaterialRoute,
     PlasticZoneInput,
     PlasticZoneResult,
+    StrainElement,
+    average_strain,
 )
 from stainless_csm.data.repository import strain_hardening_exponent_for
 from stainless_csm.material_models.csm_bilinear import CSMBilinearModel
@@ -30,7 +34,7 @@ RO = MaterialRoute.RAMBERG_OSGOOD
 
 
 def run(
-    lam: float, route: MaterialRoute = BIL, eps_ed: float = 0.002, **kw: Any
+    lam: float, route: MaterialRoute = BIL, eps_ed: float | None = 0.002, **kw: Any
 ) -> PlasticZoneResult:
     data = PlasticZoneInput(MODEL, lam, kw.pop("omega", 15.0), route, eps_ed, **kw)
     return CSMPlasticZone(data).calculate()
@@ -200,6 +204,116 @@ def test_trace_and_decision_path_cite_clauses() -> None:
     assert any("Ramberg-Osgood" in d.answer for d in r.decision_path)
 
 
+# --- 7.4.3.3(4), 7.4.3.4(3): E = 191 000 N/mm² for methods M4 and M5 ----------------------------
+
+M4, M5, OTHER = AnalysisMethod.M4, AnalysisMethod.M5, AnalysisMethod.OTHER
+
+
+def run_with_e(e: float, route: MaterialRoute = BIL, **kw: Any) -> PlasticZoneResult:
+    model = CSMBilinearModel(grade_material("1.4307", e))
+    kw.setdefault("sigma", 200.0)
+    data = PlasticZoneInput(model, 0.5, 15.0, route, 0.002, **kw)
+    return CSMPlasticZone(data).calculate()
+
+
+@pytest.mark.parametrize("method", [M4, M5])
+def test_m4_and_m5_warn_when_e_is_not_191_000(method: AnalysisMethod) -> None:
+    r = run_with_e(200_000.0, analysis_method=method)
+    assert len(r.warnings) == 1
+    warning = r.warnings[0]
+    assert "7.4.3.3(4)" in warning and "191 000 N/mm²" in warning and "fifth percentile" in warning
+    assert f"Your method is {method.value}" in warning and "your E is 200000" in warning
+    assert "Nothing was replaced" in warning
+    # no silent substitution: ε_y = 210 / 200000 stays the one in use
+    assert r.strain == pytest.approx(3.0313 * 210 / 200_000, rel=1e-3)
+
+
+def test_the_ramberg_osgood_route_cites_7_4_3_4_3() -> None:
+    r = run_with_e(200_000.0, RO, analysis_method=M4)
+    assert "7.4.3.4(3)" in r.warnings[0] and "7.4.3.3(4)" not in r.warnings[0]
+
+
+def test_m4_with_191_000_is_a_note_not_a_warning() -> None:
+    r = run_with_e(191_000.0, analysis_method=M5)
+    assert r.warnings == ()
+    assert any("as required" in n and "191 000" in n for n in r.notes)
+    # ε_y = 210 / 191000 = 0.0010995; ε_csm = 3.0313 × 0.0010995
+    assert r.strain == pytest.approx(3.0313 * 210 / 191_000, rel=1e-3)
+
+
+def test_another_method_takes_e_from_5_1_5_and_no_method_is_a_note() -> None:
+    other = run_with_e(200_000.0, analysis_method=OTHER)
+    assert other.warnings == () and any("5.1.5" in n for n in other.notes)
+    unknown = run_with_e(200_000.0)
+    assert unknown.warnings == ()
+    assert any("was not given" in n and "M4 or M5" in n for n in unknown.notes)
+    assert any(
+        "Does the analysis follow method M4 or M5" in d.question for d in other.decision_path
+    )
+
+
+# --- 7.4.3.5(4), (5): ε_Ed averaged over L_b,cs ------------------------------------------------
+
+# Five elements of 50 mm, maximum strains 0.0010, 0.0030, 0.0040, 0.0020, 0.0010 (typed).
+# L_b,cs = 100 mm holds two elements; the windows (neighbours that fit and cannot take another):
+#   {1,2} mean 0.0020; {2,3} mean 0.0035; {3,4} mean 0.0030; {4,5} mean 0.0015
+# so ε_Ed = 0.0035, in the span 50 to 150 (the single peak 0.0040 is not the strain used).
+# L_b,cs = 150 mm holds three: {1,2,3} 0.0026667; {2,3,4} 0.0030; {3,4,5} 0.0023333: ε_Ed = 0.0030.
+STRAINS = (0.0010, 0.0030, 0.0040, 0.0020, 0.0010)
+ELEMENTS = tuple(StrainElement(50.0 * i, 50.0 * (i + 1), s) for i, s in enumerate(STRAINS))
+
+
+def test_average_over_two_elements() -> None:
+    a = average_strain(100.0, ELEMENTS)
+    assert a.value == pytest.approx(0.0035)
+    assert (a.count, a.window_start, a.window_end, a.peak) == (2, 50.0, 150.0, 0.0040)
+
+
+def test_average_over_three_elements() -> None:
+    a = average_strain(150.0, ELEMENTS)
+    assert a.value == pytest.approx(0.0030)
+    assert (a.count, a.window_start, a.window_end) == (3, 50.0, 200.0)
+
+
+def test_one_element_per_window_is_the_peak_and_order_does_not_matter() -> None:
+    assert average_strain(50.0, ELEMENTS).value == pytest.approx(0.0040)
+    assert average_strain(100.0, tuple(reversed(ELEMENTS))).value == pytest.approx(0.0035)
+    # L_b,cs longer than the member: all elements, mean (0.001 + 0.003 + 0.004 + 0.002 + 0.001) / 5
+    assert average_strain(1000.0, ELEMENTS).value == pytest.approx(0.0022)
+
+
+def test_the_service_averages_and_the_result_uses_it() -> None:
+    # λ = 0.5: ε_csm = 3.0313 × 0.00105 = 0.0031829; ε_Ed = 0.0035 → 0.0035 / 0.0031829 = 1.0996
+    r = run(0.5, eps_ed=None, l_b_cs=100.0, elements=ELEMENTS)
+    assert r.eps_ed == pytest.approx(0.0035)
+    assert r.averaged is not None and r.averaged.count == 2
+    assert r.strain_check.ratio == pytest.approx(1.0996, rel=1e-3)
+    assert not r.strain_check.satisfied
+    steps = {s.symbol: s for s in r.trace}
+    assert source_of(steps["L_b,cs"]).kind.value == "input"
+    assert "[10]" in source_of(steps["L_b,cs"]).citation
+    assert "7.4.3.5(4)" in source_of(steps["ε_Ed"]).citation
+    assert any("outside this program" in n for n in r.notes)
+    assert r.averaged.peak == 0.0040
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"eps_ed": 0.002, "l_b_cs": 100.0, "elements": ELEMENTS},  # both
+        {"eps_ed": None},  # neither
+        {"eps_ed": None, "l_b_cs": 100.0},  # no elements
+        {"eps_ed": None, "elements": ELEMENTS},  # no L_b,cs
+        {"eps_ed": None, "l_b_cs": 40.0, "elements": ELEMENTS},  # elements longer than L_b,cs
+        {"eps_ed": None, "l_b_cs": 100.0, "elements": (StrainElement(0, 50, -0.1),)},
+        {"eps_ed": None, "l_b_cs": 100.0, "elements": (StrainElement(0, 60, 0.1),) * 2},
+    ],
+)
+def test_bad_averaging_inputs_are_refused(kwargs: dict[str, Any]) -> None:
+    with pytest.raises(InvalidSectionError):
+        run(0.5, **kwargs)
+
+
 # --- API ------------------------------------------------------------------------------------
 
 client = TestClient(create_app())
@@ -311,3 +425,36 @@ def test_api_partial_shear_group_is_422() -> None:
     r = client.post(URL, json=body(v_ed=1000))
     assert r.status_code == 422
     assert r.json()["error_type"] == "InvalidSectionError"
+
+
+def test_api_m4_with_e_200_000_warns_and_changes_nothing() -> None:
+    plain = client.post(URL, json=body()).json()
+    r = client.post(URL, json=body(analysis_method="M4")).json()
+    assert len(r["warnings"]) == 1 and "191 000" in r["warnings"][0]
+    assert r["strain"] == plain["strain"] and r["warnings"] != plain["warnings"]
+    assert plain["warnings"] == []
+    ok = client.post(
+        URL,
+        json=body(
+            material={"designation": "1.4307", "elastic_modulus": 191_000}, analysis_method="M5"
+        ),
+    ).json()
+    assert ok["warnings"] == []
+
+
+def test_api_averages_eps_ed_over_l_b_cs() -> None:
+    elements = [{"start": 50 * i, "end": 50 * (i + 1), "strain": s} for i, s in enumerate(STRAINS)]
+    r = client.post(URL, json=body(eps_ed=None, l_b_cs=100, strain_elements=elements)).json()
+    assert r["eps_ed"] == pytest.approx(0.0035)
+    assert r["averaging"] == {"count": 2, "window_start": 50, "window_end": 150, "peak": 0.004}
+    assert r["strain_check"]["ratio"] == pytest.approx(0.0035 / r["strain"])
+    typed = client.post(URL, json=body()).json()
+    assert typed["averaging"] is None and typed["eps_ed"] == 0.002
+
+
+def test_api_eps_ed_and_averaging_together_are_422() -> None:
+    elements = [{"start": 0, "end": 50, "strain": 0.001}]
+    r = client.post(URL, json=body(l_b_cs=100, strain_elements=elements))
+    assert r.status_code == 422 and r.json()["error_type"] == "InvalidSectionError"
+    r = client.post(URL, json=body(eps_ed=None))
+    assert r.status_code == 422

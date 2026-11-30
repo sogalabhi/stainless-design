@@ -33,7 +33,7 @@ Short answer: every printed formula of Annex B (B.1 to B.29, Tables B.1 and B.2,
 | B.6.3.1(2) | B.18 | yes (M_c,Rd of 8.2.4 is typed, G5) | `bending.py`: `moment_b18`, `interpolates`, `require_m_c_rd` | `test_bending.py::test_b18_interpolates_between_m_csm_and_m_c_rd`, `test_b18_is_continuous_at_0_2_and_0_4`, `test_b18_gives_no_csm_resistance_when_m_c_rd_is_not_smaller` |
 | B.6.3.2 | B.19, B.20 | yes | `bending.py`: `moment_b19`, `moment_b20`, `moment_at`, `formula_for`; `CSMBending.calculate` | `test_bending.py::test_b19_below_one`, `test_b20_at_exactly_one_gives_w_el_fy_over_gamma`, `test_b20_at_three`, `test_b19_and_b20_meet_at_one` |
 | Table B.2 | α | yes, every row (RHS, CHS, I major and minor, channel, T, equal and unequal angle) | `bending.py`: `table_b2_row`, `table_b2_rows`; `data/bending_parameters.json` | `test_bending.py::test_table_b2_is_the_whole_printed_table`, `test_table_b2_lookup`, `test_every_section_type_and_axis_has_exactly_one_row` |
-| B.6.3.3 | none printed | partly | `bending.py`: `CSMBending.calculate` (ε_csm,max, ε_csm,t, midway axis), `NeutralAxisInput`, `_equilibrium_axis`; `csm/equilibrium.py`: `equilibrium_axis`. Equilibrium for angles refused (G2); W_el for the first-yielding fibre is typed (G6) | `test_bending.py::test_b633_*` (midway, no recalculation, equilibrium on a T-section), `test_equilibrium.py`, `test_api.py::test_bending_b633_*` |
+| B.6.3.3 | none printed | partly | `bending.py`: `CSMBending.calculate` (ε_csm,max, ε_csm,t, midway axis), `NeutralAxisInput`, `_equilibrium_axis`; `csm/equilibrium.py`: `equilibrium_axis`. Equilibrium for angles refused (G2); W_el of the first-yielding fibre may be taken from the section properties (G6, done; typed wins) | `test_bending.py::test_b633_*` (midway, no recalculation, equilibrium on a T-section), `test_equilibrium.py`, `test_api.py::test_bending_b633_*` |
 | B.6.4.1(1) RHS uniaxial | B.21, B.22 | yes | `csm/combined.py`: `_rectangular` (a_w, a_f, M_N,csm,y,Rd, M_N,csm,z,Rd) | `test_combined.py::test_b21_reduces_the_moment_resistance_and_is_satisfied`, `test_b22_uses_a_f`, `test_b21_is_capped_at_the_bending_resistance` |
 | B.6.4.1(2) RHS biaxial | B.23 | yes | `combined.py`: `_rectangular`, `alpha_csm`, `_Run.criterion_b23`, `biaxial_contour` | `test_combined.py::test_b23_with_n_below_0_8`, `test_b23_with_n_above_0_8_uses_alpha_6`, `test_b23_can_fail_where_each_axis_alone_passes`, `test_alpha_csm_is_continuous_to_within_rounding_at_0_8` |
 | B.6.4.1(3) RHS, λ_p,cs > 0,60 | B.24 | yes | `combined.py`: `_Run.shortcut` (linear sum) | `test_combined.py::test_b24_is_linear_above_lambda_0_60`, `test_b24_uses_only_the_axis_with_a_moment`, `test_the_limit_0_60_itself_is_b21_to_b23` |
@@ -45,19 +45,19 @@ Short answer: every printed formula of Annex B (B.1 to B.29, Tables B.1 and B.2,
 | B.6.4.3(2) CHS, λ_c,cs > 0,27 | B.29 | yes | `combined.py`: `_circular` | `test_combined.py::test_b29_for_a_slender_tube` |
 | 7.4.3.2(5) | none (CSM not used with the plastic hinge method) | yes (scope note) | `csm/plastic_zone.py`: scope note | `test_plastic_zone.py::test_plastic_hinge_scope_note_and_criteria_note` |
 | 7.4.3.3, 7.4.3.4 | none (route choice) | yes | `plastic_zone.py`: `MaterialRoute` (bilinear, Ramberg-Osgood) | `test_plastic_zone.py::test_bilinear_*`, `test_ramberg_osgood_*` |
-| 7.4.3.3(4), 7.4.3.4(3) E = 191 000 N/mm² for M4, M5 | none | no (E is the typed or grade value; nothing warns) | none (G7) | none |
+| 7.4.3.3(4), 7.4.3.4(3) E = 191 000 N/mm² for M4, M5 | none | yes (note, and a warning when E differs; E never replaced; only the plastic zone route has a method input) | `plastic_zone.py`: `AnalysisMethod`, `CSMPlasticZone.calculate` | `test_plastic_zone.py::test_m4_and_m5_warn_when_e_is_not_191_000` and following |
 | 7.4.3.5(2) | 7.7 | yes (F_d, F_Rk, γ_M1 typed) | `plastic_zone.py`: `CSMPlasticZone.calculate`; `services.run_plastic_zone` | `test_plastic_zone.py::test_resistance_criterion_7_7`, `test_resistance_not_checked_without_inputs` |
 | 7.4.3.5(3) | 7.8 | yes | same | `test_plastic_zone.py::test_strain_criterion_7_8` |
 | 7.4.3.5(3) | 7.9 | yes | same (Ramberg-Osgood route, n from Table 9.1) | `test_plastic_zone.py::test_ramberg_osgood_stocky_adds_proof_strain_term`, `test_ramberg_osgood_slender_uses_sigma_and_n`, `test_ramberg_osgood_cap_applies_to_stocky_total` |
 | 7.4.3.5(3) Ω (NOTE: 15) | none | yes, typed | `deformation_capacity.py`: `strain_cap` | `test_deformation_capacity.py::test_omega_is_a_separate_national_annex_setting` |
-| 7.4.3.5(4), (5) L_b,cs, averaging of ε_Ed | none (L_b,cs from [10] or numerical) | no, ε_Ed typed already averaged | note in `plastic_zone.py` (G7) | none |
+| 7.4.3.5(4), (5) L_b,cs, averaging of ε_Ed | none (L_b,cs from [10] or numerical) | yes (L_b,cs and element strains typed; greatest average over full windows) | `plastic_zone.py`: `average_strain` | `test_plastic_zone.py::test_average_over_two_elements` and following |
 | 7.4.3.5(6) | 7.10, 7.11, 7.12 | yes | `plastic_zone.py`: `CSMPlasticZone.calculate` (rho, rho_csm) | `test_plastic_zone.py::test_shear_below_half_has_rho_csm_one`, `test_shear_above_half_reduces_the_strain_limit` |
 | 7.4.3.5(1) scope: doubly symmetric I and RHS | none | yes | `services.py`: `run_plastic_zone` refuses other shapes | `test_plastic_zone.py::test_api_other_sections_are_refused` |
 | 8.2.1(2) | none (points to Annex B) | yes | whole engine | n/a |
-| 9.2(5) | 9.1 (E_s,ser = (E_s,1 + E_s,2) / 2) | no | none (G4) | none |
-| 9.2(6) | 9.2 (E_s,i) | no | none (G4). Same expression as Formula 7.4 | none |
+| 9.2(5) | 9.1 (E_s,ser = (E_s,1 + E_s,2) / 2) | yes | `csm/deflection.py`: `CSMDeflection`; `services.run_deflection`; `POST /api/v1/deflection` | `test_deflection.py` |
+| 9.2(6) | 9.2 (E_s,i) | yes | `csm/deflection.py`: `secant_modulus` | `test_deflection.py::test_formula_9_2_for_1_4301` |
 | 9.2(7), Table 9.1 | n = 14, 7, 8 | yes (data only, used by 7.9) | `data/strain_hardening_exponent.json`, `data/repository.py`: `strain_hardening_exponent_for` | `test_plastic_zone.py::test_table_9_1` |
-| 9.1(3) to (6) visual distortion (σ_com,Ed,ser limited to σ_cr,cs and σ_cr,dist) | none (uses B.9, B.11) | no check (B.9 and B.11 exist, the check does not) | none (G4) | none |
+| 9.1(3) to (6) visual distortion (σ_com,Ed,ser limited to σ_cr,cs and σ_cr,dist) | none (uses B.9, B.11) | yes (σ_cr,cs by B.9, B.11 or typed; σ_cr,dist typed) | `deflection.py`: `CSMDeflection.calculate` | `test_deflection.py::test_visual_distortion_*` |
 
 Not CSM but in the same clauses and not built: Formulae 7.3, 7.4, 7.5, 7.6, Table 7.1 (elastic and plastic global analysis,
 7.4.1 to 7.4.3.1). They are outside this audit's goal and are listed only so the 7.4 range is accounted for.

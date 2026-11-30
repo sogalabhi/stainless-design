@@ -226,6 +226,45 @@ def test_b23_can_fail_where_each_axis_alone_passes() -> None:
     assert both.criterion > 1 and not both.satisfied
 
 
+def test_b23_pure_biaxial_bending_of_an_rhs_with_n_equal_to_zero() -> None:
+    # N_Ed = 0 is outside the wording "in combination with compression" of B.6.4.1(2); the engine
+    # evaluates B.23 at n_csm = 0 (audit, biaxial note). n = 0:
+    #   M_N,y = 40e6 × 1 / (1 − 0.5 × 0.5) = 53.3333e6, capped at M_csm,y,Rd = 40e6 (B.21)
+    #   M_N,z = 25e6 × 1 / (1 − 0.5 × 0.357143) = 30.4348e6, capped at M_csm,z,Rd = 25e6 (B.22)
+    #   α = 1.66 / (1 − 1.13 × 0²) = 1.66
+    #   M_y,Ed = 20e6: 20e6 / 40e6 = 0.5;  M_z,Ed = 10e6: 10e6 / 25e6 = 0.4
+    #   0.5^1.66 = 0.316439;  0.4^1.66 = 0.218484;  sum = 0.534923 <= 1
+    r = combine(0.0, 20e6, 10e6)
+    assert r.formula is CombinedFormula.B23
+    assert r.n_csm == 0.0
+    assert r.alpha == pytest.approx(1.66)
+    assert r.m_n_y_rd == pytest.approx(40e6) and r.m_n_z_rd == pytest.approx(25e6)
+    assert r.criterion == pytest.approx(0.534923, abs=1e-6)
+    assert r.satisfied and r.reason is None
+    assert r.curves.contour is not None
+    # larger moments: 0.75^1.66 = 0.620089;  0.8^1.66 = 0.690656;  sum 1.310745 > 1: not satisfied
+    # (each axis alone passes: 30e6 / 40e6 = 0.75 and 20e6 / 25e6 = 0.8)
+    assert combine(0.0, 30e6, 0.0).satisfied and combine(0.0, 0.0, 20e6).satisfied
+    both = combine(0.0, 30e6, 20e6)
+    assert both.criterion == pytest.approx(1.310745, abs=1e-6)
+    assert not both.satisfied
+
+
+def test_b23_pure_biaxial_bending_of_an_i_section_with_n_equal_to_zero() -> None:
+    # n = 0: M_N,y = 40e6 (B.25, capped), M_N,z = 25e6 (B.26, n <= a);  α_y = 2;
+    #   α_z = 5 × 0 = 0, but not below 1, so α_z = 1
+    #   M_y,Ed = 24e6: (24 / 40)² = 0.36;  M_z,Ed = 15e6: (15 / 25)¹ = 0.6;  sum 0.96 <= 1
+    r = combine_i(0.0, 24e6, 15e6)
+    assert r.formula is CombinedFormula.B23
+    assert r.n_csm == 0.0
+    assert (r.alpha, r.alpha_z) == (2.0, 1.0)
+    assert r.m_n_y_rd == pytest.approx(40e6) and r.m_n_z_rd == pytest.approx(25e6)
+    assert r.criterion == pytest.approx(0.96) and r.satisfied
+    # M_y,Ed = 30e6: (30 / 40)² = 0.5625;  M_z,Ed = 20e6: 20 / 25 = 0.8;  sum 1.3625 > 1
+    r = combine_i(0.0, 30e6, 20e6)
+    assert r.criterion == pytest.approx(1.3625) and not r.satisfied
+
+
 def test_alpha_csm_is_continuous_to_within_rounding_at_0_8() -> None:
     # 1.66 / (1 − 1.13 × 0.64) = 1.66 / 0.2768 = 5.99711 ~ 6
     assert alpha_csm(0.0) == pytest.approx(1.66)

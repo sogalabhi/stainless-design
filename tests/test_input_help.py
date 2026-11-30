@@ -20,6 +20,8 @@ DOCK_KEYS = {
     "memberType", "lambdaMember",
     "plasticZoneSection", "materialModel", "epsEd", "sigmaMax", "vEd", "vPlRd",
     "fD", "fRk", "gammaM1",
+    "sigma1Ser", "sigma2Ser", "deflectionE", "sigmaComSer", "sigmaCrDist",
+    "lBcs", "strainElements", "analysisMethod",
 }  # fmt: skip
 
 PARTS = ("what", "why", "where", "source")

@@ -749,8 +749,17 @@ class BendingCase(BaseModel):
     poisson_ratio: float | None = Field(
         default=None, description="Poisson ratio nu, an input; not needed with sigma_cr"
     )
-    w_el: float = Field(description="Elastic section modulus W_el about the axis [mm3], an input")
-    w_pl: float = Field(description="Plastic section modulus W_pl about the axis [mm3], an input")
+    w_el: float | None = Field(
+        default=None,
+        description="Elastic section modulus W_el about the axis [mm3]. Typed, it wins; left out, "
+        "it is taken from the section properties of the template or the custom section: the "
+        "smaller modulus, that of the fibre that yields first (B.6.3.3(1))",
+    )
+    w_pl: float | None = Field(
+        default=None,
+        description="Plastic section modulus W_pl about the axis [mm3]. Typed, it wins; left out, "
+        "it is taken from the section properties of the template or the custom section",
+    )
     gamma_m0: float = Field(description="Partial factor gamma_M0, an input")
     lambda_lt: float = Field(description="Relative slenderness for lateral-torsional buckling")
     m_c_rd: float | None = Field(
@@ -810,6 +819,14 @@ class BendingResponse(BaseModel):
     formula_label: str = Field(description="B.19 or B.20")
     alpha: float = Field(description="CSM bending parameter, Table B.2")
     table_b2: list[BendingParameterRowOut] = Field(description="Table B.2, the used row marked")
+    w_el: float = Field(description="W_el used [mm3], typed or from the section properties")
+    w_pl: float = Field(description="W_pl used [mm3], typed or from the section properties")
+    w_el_source: Literal["typed", "section properties"] = Field(
+        description="Where W_el came from: a typed value always wins"
+    )
+    w_pl_source: Literal["typed", "section properties"] = Field(
+        description="Where W_pl came from: a typed value always wins"
+    )
     elastic_moment: float = Field(description="W_el f_y / gamma_M0 [N mm], a reference line")
     plastic_moment: float = Field(description="W_pl f_y / gamma_M0 [N mm], a reference line")
     resistance: float = Field(description="M_csm,c,Rd [N mm]")
@@ -1338,6 +1355,31 @@ class MaterialRouteKey(StrEnum):
     RAMBERG_OSGOOD = "ramberg_osgood"
 
 
+class AnalysisMethodKey(StrEnum):
+    M4 = "M4"
+    M5 = "M5"
+    OTHER = "other"
+
+
+class StrainElementIn(BaseModel):
+    """One element of the plastic zone analysis along the member, for the averaging of
+    7.4.3.5(4), (5)."""
+
+    start: float = Field(description="Start of the element along the member [mm]")
+    end: float = Field(description="End of the element along the member [mm]")
+    strain: float = Field(
+        description="Maximum longitudinal compressive strain in the element (a strain, not a "
+        "multiple of eps_y)"
+    )
+
+
+class AveragedStrainOut(BaseModel):
+    count: int = Field(description="Elements wholly within the window")
+    window_start: float = Field(description="Start of the window of length L_b,cs [mm]")
+    window_end: float = Field(description="End of the window [mm]")
+    peak: float = Field(description="The largest single element strain")
+
+
 class PlasticZoneRequest(BaseModel):
     """7.4.3.5. Every value is typed; nothing is assumed. Doubly-symmetric I-sections and
     rectangular hollow sections only."""
@@ -1352,9 +1394,27 @@ class PlasticZoneRequest(BaseModel):
     poisson_ratio: float | None = Field(
         default=None, description="Poisson ratio nu, an input; not needed with sigma_cr"
     )
-    eps_ed: float = Field(
+    eps_ed: float | None = Field(
+        default=None,
         description="eps_Ed: the maximum longitudinal compressive strain at the design load, "
-        "from your analysis, already averaged over L_b,cs if you use 7.4.3.5(4)"
+        "from your analysis, already averaged over L_b,cs if you use 7.4.3.5(4). Give it, or "
+        "give l_b_cs with strain_elements and the program averages",
+    )
+    l_b_cs: float | None = Field(
+        default=None,
+        description="L_b,cs [mm], the elastic critical local buckling half-wavelength, an input "
+        "(numerically or according to [10], which is outside the standard's text); with "
+        "strain_elements, for 7.4.3.5(4), (5)",
+    )
+    strain_elements: list[StrainElementIn] = Field(
+        default_factory=list,
+        description="The elements of your analysis (start, end, strain), each at most L_b,cs "
+        "long; eps_Ed is the greatest average over the elements wholly within L_b,cs",
+    )
+    analysis_method: AnalysisMethodKey | None = Field(
+        default=None,
+        description="Method of EN 1993-1-1:2022, 7.2.2. M4 and M5 require E = 191 000 N/mm2 "
+        "(7.4.3.3(4), 7.4.3.4(3)): a note or a warning says whether your E is that",
     )
     sigma: float | None = Field(
         default=None,
@@ -1397,7 +1457,65 @@ class PlasticZoneResponse(BaseModel):
     rho_csm: float | None = Field(description="Formula (7.11); null = not checked")
     resistance_check: CriterionOut | None = Field(description="Formula (7.7); null = not checked")
     f_rd: float | None = Field(description="F_Rk / gamma_M1")
+    eps_ed: float = Field(description="eps_Ed as used: typed, or averaged over L_b,cs")
+    averaging: AveragedStrainOut | None = Field(
+        default=None, description="Set when eps_Ed was averaged over L_b,cs (7.4.3.5(4), (5))"
+    )
     notes: list[str]
+    warnings: list[str] = Field(
+        description="7.4.3.3(4), 7.4.3.4(3): your E differs from 191 000 N/mm2 for M4 or M5. "
+        "Nothing is replaced"
+    )
     trace: list[TraceStepOut]
     decision_path: list[DecisionStepOut]
     detected_section: DetectedSectionOut | None = None
+
+
+# --- 9.1 and 9.2: serviceability, secant modulus and deflection ----------------------------
+
+
+class DeflectionRequest(BaseModel):
+    """9.2 Formulae (9.1) and (9.2). The stresses are typed magnitudes from your serviceability
+    analysis; n comes from Table 9.1 by the steel family. The deflection and the visual distortion
+    group are optional."""
+
+    material: MaterialInput
+    sigma_1: float = Field(description="sigma_1,Ed,ser [N/mm2], tension flange stress (magnitude)")
+    sigma_2: float = Field(
+        description="sigma_2,Ed,ser [N/mm2], compression flange stress (magnitude)"
+    )
+    deflection_e: float | None = Field(
+        default=None,
+        description="A deflection you computed with E [mm]; returned scaled by E / E_s,ser",
+    )
+    sigma_com: float | None = Field(
+        default=None,
+        description="sigma_com,Ed,ser [N/mm2]: with geometry, checks 9.1(3) visual distortion",
+    )
+    geometry: GeometryInput | None = Field(
+        default=None, description="The section, for sigma_cr,cs (B.9, B.11 or a typed value)"
+    )
+    poisson_ratio: float | None = Field(
+        default=None, description="Poisson ratio nu, an input; not needed with sigma_cr"
+    )
+    sigma_cr_dist: float | None = Field(
+        default=None, description="sigma_cr,dist [N/mm2], typed; with sigma_com"
+    )
+
+
+class DeflectionResponse(BaseModel):
+    material: MaterialOut
+    n: float = Field(description="Table 9.1")
+    e_s_1: float = Field(description="Formula (9.2) for sigma_1 [N/mm2]")
+    e_s_2: float = Field(description="Formula (9.2) for sigma_2 [N/mm2]")
+    e_s_ser: float = Field(description="Formula (9.1) [N/mm2]")
+    ratio: float = Field(description="E_s,ser / E")
+    deflection: float | None = Field(description="deflection_e x E / E_s,ser; derived, see notes")
+    slenderness: SlendernessOut | None = None
+    local_check: CriterionOut | None = Field(description="sigma_com / sigma_cr,cs (9.1(3))")
+    distortional_check: CriterionOut | None = Field(
+        description="sigma_com / sigma_cr,dist (9.1(3))"
+    )
+    notes: list[str]
+    trace: list[TraceStepOut]
+    decision_path: list[DecisionStepOut]

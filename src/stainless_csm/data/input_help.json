@@ -215,14 +215,14 @@
       "name": "Elastic section modulus W_el",
       "what": "The elastic section modulus of the cross-section about the axis of bending: the moment per unit of stress at first yield.",
       "why": "B.19 scales the resistance by it. B.20 uses it for the elastic share W_el/W_pl and the hardening term. It also gives the reference moment W_el f_y / γM0.",
-      "where": "The manufacturer's section table, or the Use button in the Section geometry window for the chosen axis. B.6.3.2 names W_el but gives no way to find it.",
+      "where": "The manufacturer's section table, or the Use button in the Section geometry window. Left empty, the smaller modulus of the section's own properties is used (B.6.3.3(1)).",
       "source": "Outside EN 1993-1-4: you provide it"
     },
     "wPl": {
       "name": "Plastic section modulus W_pl",
       "what": "The plastic section modulus of the cross-section about the axis of bending: the moment per unit of stress when the whole section yields.",
       "why": "B.20 uses it for the plastic reserve and as the factor in front of its bracket. B.19 does not use it. It must not be smaller than W_el.",
-      "where": "The manufacturer's section table, or the Use button in the Section geometry window for the chosen axis. B.6.3.2 names W_pl but gives no way to find it.",
+      "where": "The manufacturer's section table, or the Use button in the Section geometry window. Left empty, the plastic modulus of the section's own properties is used (B.6.3.2).",
       "source": "Outside EN 1993-1-4: you provide it"
     },
     "lambdaLT": {
@@ -362,7 +362,7 @@
       "name": "Design strain ε_Ed",
       "what": "The maximum longitudinal compressive strain from your plastic zone analysis, as a strain and not a multiple of ε_y.",
       "why": "Formula (7.8) compares it with ε_csm, and Formula (7.10) with ρ_csm ε_csm. It is the first check of 7.4.3.5.",
-      "where": "7.4.3.5(4) and (5): averaged over the buckling length L_b,cs. You type the value; it is not computed here.",
+      "where": "7.4.3.5(4) and (5): averaged over L_b,cs. Type the averaged value, or leave it empty and give L_b,cs with the element strains.",
       "source": "Outside EN 1993-1-4: you provide it"
     },
     "sigmaMax": {
@@ -406,6 +406,62 @@
       "why": "Formula (7.7) uses it to turn F_Rk into F_Rd = F_Rk / γ_M1. Give it with F_d and F_Rk, or none.",
       "where": "7.4.3.5(2). From your design standard or National Annex; typed, no default is given here.",
       "source": "Outside EN 1993-1-4: you provide it"
+    },
+    "sigma1Ser": {
+      "name": "Tension flange stress σ_1,Ed,ser",
+      "what": "The stress in the tension flange under the serviceability load, as a positive number in N/mm².",
+      "why": "Formula (9.2) turns it into the secant modulus E_s,1, and Formula (9.1) averages E_s,1 and E_s,2 for the deflection.",
+      "where": "9.2(5), (6). From your serviceability analysis; 9.2(8) lets you use the largest value in the member.",
+      "source": "Outside EN 1993-1-4: you provide it"
+    },
+    "sigma2Ser": {
+      "name": "Compression flange stress σ_2,Ed,ser",
+      "what": "The stress in the compression flange under the serviceability load, as a positive number in N/mm².",
+      "why": "Formula (9.2) turns it into the secant modulus E_s,2, and Formula (9.1) averages E_s,1 and E_s,2 for the deflection.",
+      "where": "9.2(5), (6). From your serviceability analysis; 9.2(8) lets you use the largest value in the member.",
+      "source": "Outside EN 1993-1-4: you provide it"
+    },
+    "deflectionE": {
+      "name": "Deflection computed with E",
+      "what": "A deflection you computed with the modulus E, in mm. The program multiplies it by E / E_s,ser.",
+      "why": "9.2(4) says to use E_s,ser for deflections. The scaling is not printed: it is exact where the deflection is inversely proportional to the modulus.",
+      "where": "Your own analysis; bring the effective moment of inertia of 9.2(2) into it. Leave it empty to get E_s,ser only.",
+      "source": "Outside EN 1993-1-4: you provide it"
+    },
+    "sigmaComSer": {
+      "name": "Compressive stress σ_com,Ed,ser",
+      "what": "The compressive stress in the cross-section under the serviceability load, in N/mm².",
+      "why": "9.1(3) limits it to the elastic critical local and distortional buckling stresses where visual distortion is unacceptable.",
+      "where": "Your serviceability analysis. Leave it empty to skip the visual distortion check.",
+      "source": "Outside EN 1993-1-4: you provide it"
+    },
+    "sigmaCrDist": {
+      "name": "Distortional buckling stress σ_cr,dist",
+      "what": "The elastic critical distortional buckling stress of the full cross-section, in N/mm².",
+      "why": "9.1(3) limits the serviceability compressive stress to it. Without it only the local limit is checked.",
+      "where": "Numerical analysis, or for stiffeners EN 1993-1-3:2024, 7.6.3 (9.1(6)); that standard is not in this one.",
+      "source": "Outside EN 1993-1-4: you provide it"
+    },
+    "lBcs": {
+      "name": "Buckling half-wavelength L_b,cs",
+      "what": "The elastic critical local buckling half-wavelength of the member, in mm.",
+      "why": "With the element strains it lets the program average ε_Ed over L_b,cs as 7.4.3.5(4) and (5) allow.",
+      "where": "7.4.3.5(4): numerically or according to [10], which is not in the standard's text. You type it.",
+      "source": "Outside EN 1993-1-4: you provide it"
+    },
+    "strainElements": {
+      "name": "Element strains",
+      "what": "Start, end and maximum compressive strain of each element of your plastic zone analysis along the member.",
+      "why": "ε_Ed is the greatest average strain over the elements wholly within L_b,cs. No element may be longer than L_b,cs (7.4.3.5(5)).",
+      "where": "From your plastic zone analysis. Give them with L_b,cs in place of ε_Ed.",
+      "source": "Outside EN 1993-1-4: you provide it"
+    },
+    "analysisMethod": {
+      "name": "Analysis method",
+      "what": "The method of EN 1993-1-1:2022, 7.2.2 that your analysis follows: M4, M5 or another one.",
+      "why": "M4 and M5 require the fifth percentile E = 191 000 N/mm². The program warns when your E differs; it never replaces it.",
+      "where": "7.4.3.3(4) and 7.4.3.4(3). Your choice; left empty, a note reminds you of the requirement.",
+      "source": "In EN 1993-1-4 (7.4.3.3(4), 7.4.3.4(3))"
     }
   }
 }

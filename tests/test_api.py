@@ -185,6 +185,7 @@ def test_openapi_spec_documents_every_endpoint() -> None:
         f"{V1}/compression",
         f"{V1}/bending",
         f"{V1}/plastic-zone-strain-limits",
+        f"{V1}/deflection",
         f"{V1}/combined",
         f"{V1}/deformation-capacity",
         f"{V1}/section-comparison",
@@ -602,6 +603,119 @@ def test_bending_b633_shapes_need_the_typed_neutral_axis(changes: dict[str, str 
     assert "B.6.3.3" in r.json()["detail"] and "elastic neutral axis" in r.json()["detail"]
 
 
+# W_el and W_pl from the section properties (audit G6, B.6.3.3(1)).
+# The T-section 100 x 100 x 10 x 10 with sharp corners: A = 1000 + 900 = 1900 mm².
+# y_c from the stem tip = (900 × 45 + 1000 × 95) / 1900 = 71.3158 mm.
+# I_y = 100 × 10³/12 + 1000 × 23.6842² + 10 × 90³/12 + 900 × 26.3158² = 1 800 043.86 mm⁴.
+# The stem tip is the farther fibre (71.3158 against 28.6842): W_el = I / 71.3158 = 25 240.47 mm³
+# (the fibre that yields first); the flange fibre gives 62 753.82. The equal-area axis (950 mm² a
+# side) lies 9.5 mm below the top: W_pl = 950 × 47.8684 = 45 475 mm³.
+T_W_EL, T_W_EL_FLANGE, T_W_PL = 25_240.467, 62_753.823, 45_475.0
+
+
+def t_body_without_moduli(**changes: object) -> dict[str, object]:
+    body = t_body()
+    del body["w_el"], body["w_pl"]
+    return {**body, **changes}
+
+
+def test_bending_takes_w_el_of_the_first_yielding_fibre_and_w_pl_from_the_template() -> None:
+    out = client.post(f"{V1}/bending", json=t_body_without_moduli()).json()
+    assert out["w_el"] == pytest.approx(T_W_EL, rel=1e-6)
+    assert out["w_pl"] == pytest.approx(T_W_PL, rel=1e-9)
+    assert out["w_el_source"] == out["w_pl_source"] == "section properties"
+    assert out["elastic_moment"] == pytest.approx(T_W_EL * 210 / GAMMA_M0)
+    assert out["plastic_moment"] == pytest.approx(T_W_PL * 210 / GAMMA_M0)
+    # the same numbers as the section-properties endpoint
+    t_properties = properties_body(shape="T-section", h=100, b=100, t_w=10, t_f=10, r=0)
+    props = client.post(f"{V1}/section-properties", json=t_properties).json()
+    assert props["w_el_y"]["value"] == pytest.approx(out["w_el"], rel=1e-5)
+    assert props["w_pl_y"] == pytest.approx(out["w_pl"], rel=1e-5)
+    # the trace names the source of each value; the B.6.3.3 step says it is not typed
+    steps = {s["symbol"]: s for s in out["trace"]}
+    assert steps["W_el [section properties]"]["source"]["kind"] == "derived"
+    assert "W_pl [section properties]" in steps
+    assert "from the section properties" in steps["W_el"]["description"]
+    assert steps["W_el"]["source"]["kind"] == "derived"
+    assert any("hogging uses the same value" in n for n in out["notes"])
+
+
+def test_bending_hogging_uses_the_same_first_yielding_modulus() -> None:
+    sagging = client.post(f"{V1}/bending", json=t_body_without_moduli()).json()
+    hogging = client.post(f"{V1}/bending", json=t_body_without_moduli(hogging=True)).json()
+    assert hogging["w_el"] == sagging["w_el"] == pytest.approx(T_W_EL, rel=1e-6)
+
+
+def test_bending_a_typed_modulus_wins_over_the_section_properties() -> None:
+    typed = client.post(f"{V1}/bending", json=t_body_without_moduli(w_el=20_000)).json()
+    assert typed["w_el"] == 20_000 and typed["w_el_source"] == "typed"
+    assert typed["w_pl"] == pytest.approx(T_W_PL, rel=1e-9)
+    assert typed["w_pl_source"] == "section properties"
+    steps = {s["symbol"]: s for s in typed["trace"]}
+    assert "W_el [section properties]" not in steps
+    assert steps["W_el"]["source"]["kind"] == "input"
+    both = client.post(f"{V1}/bending", json=t_body(w_el=20_000, w_pl=40_000)).json()
+    assert (both["w_el_source"], both["w_pl_source"]) == ("typed", "typed")
+    assert not any("[section properties]" in s["symbol"] for s in both["trace"])
+
+
+def test_bending_minor_axis_takes_the_z_moduli() -> None:
+    # I-section 200 × 100 × 5.6 × 8.5, rolled: the minor axis is z-z, symmetric: both sides agree
+    body = bending_body(geometry=i_template(), axis="minor")
+    del body["w_el"], body["w_pl"]
+    out = client.post(f"{V1}/bending", json=body).json()
+    props = client.post(f"{V1}/section-properties", json=properties_body()).json()
+    assert out["w_el"] == pytest.approx(props["w_el_z"]["value"], rel=1e-5)
+    assert out["w_pl"] == pytest.approx(props["w_pl_z"], rel=1e-5)
+
+
+def test_bending_moduli_of_a_custom_section_come_from_its_drawing() -> None:
+    body = custom_bending_body()
+    del body["w_el"], body["w_pl"]
+    out = client.post(f"{V1}/bending", json=body).json()
+    props = client.post(
+        f"{V1}/section-properties/custom", json={"nodes": CUSTOM_NODES, "links": CUSTOM_LINKS}
+    ).json()
+    rows = {row["key"]: row["value"] for row in props["rows"]}
+    # the I with unequal flanges is not symmetric about y-y: the smaller W_el is the first to yield
+    assert out["w_el"] == pytest.approx(props["w_el_y"]["value"], rel=1e-5)
+    assert out["w_pl"] == pytest.approx(props["w_pl_y"], rel=1e-5)
+    assert out["w_el_source"] == "section properties"
+    assert out["w_el"] < max(rows["W_el_y_top"], rows["W_el_y_bottom"])
+
+
+def test_bending_moduli_of_a_tube_come_from_its_diameter_and_thickness() -> None:
+    body = bending_body(
+        geometry={"kind": "chs", "d": 100, "t": 3}, section_type="circular hollow section"
+    )
+    body.pop("axis")
+    del body["w_el"], body["w_pl"]
+    out = client.post(f"{V1}/bending", json=body).json()
+    # I = π (100⁴ − 94⁴) / 64 = 2.9566e6 mm⁴ → W_el = I / 50 ≈ 59 132 mm³ (checked against the
+    # section-properties endpoint for the same tube)
+    props = client.post(
+        f"{V1}/section-properties", json={"shape": "circular hollow section", "d": 100, "t": 3}
+    ).json()
+    assert out["w_el"] == pytest.approx(props["w_el_y"]["value"], rel=1e-5)
+    assert out["w_pl"] == pytest.approx(props["w_pl_y"], rel=1e-5)
+
+
+def test_bending_moduli_of_an_angle_are_not_taken_from_the_properties() -> None:
+    angle = {
+        "kind": "template",
+        "shape": "angle",
+        "h": 100,
+        "b": 75,
+        "t": 8,
+        "r": 10,
+        "k_sigma": {"leg": 0.43},
+    }
+    body = bending_body(geometry=angle, section_type="angle", neutral_axis=NEUTRAL_AXIS)
+    del body["w_el"], body["w_pl"]
+    r = client.post(f"{V1}/bending", json=body)
+    assert r.status_code == 422 and "principal axes" in r.json()["detail"]
+
+
 def test_bending_b633_midway_returns_epsilon_csm_max_and_the_design_axis() -> None:
     # a stocky T template (ε_csm/ε_y from B.5.1 = strain_ratio), a T-section about its major
     # axis: elastic axis z = 60 (d_t 60, d_c 40) gives ε_csm,t = ratio × 1.5; with ratio > 1 the
@@ -762,12 +876,20 @@ def test_bending_bad_inputs_are_422s() -> None:
 
 
 def test_bending_inputs_from_outside_annex_b_are_required() -> None:
-    for name in ("w_el", "w_pl", "lambda_lt", "gamma_m0", "omega", "section_type"):
+    for name in ("lambda_lt", "gamma_m0", "omega", "section_type"):
         body = bending_body()
         del body[name]
         response = client.post(f"{V1}/bending", json=body)
         assert response.status_code == 422, name
         assert name in response.text, name
+    # W_el and W_pl may be left out only where the section's own properties can give them (plates
+    # typed one by one have none): then the answer says what to give
+    for name in ("w_el", "w_pl"):
+        body = bending_body()
+        del body[name]
+        response = client.post(f"{V1}/bending", json=body)
+        assert response.status_code == 422, name
+        assert "W_el and W_pl" in response.text, name
 
 
 def test_bending_has_no_default_for_a_bending_k_sigma() -> None:

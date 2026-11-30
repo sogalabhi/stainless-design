@@ -22,11 +22,17 @@ Readings of the text (also written into the notes of the result):
   used is min{Ω ; C₁ε_u/ε_y} in both models, as in B.6; this is never above the printed cap.
 * The criteria (7.7), (7.8), (7.10) are printed in the standard, so each is reported as satisfied
   or not satisfied. They are not a design verdict of this program.
-* ε_Ed is typed by the user, already averaged over L_b,cs where they use 7.4.3.5(4)-(5).
+* ε_Ed is typed by the user, already averaged over L_b,cs where they use 7.4.3.5(4)-(5); or the
+  user types L_b,cs and the maximum strain of each element, and ε_Ed is the average over the
+  elements wholly within L_b,cs, taken where it is greatest (see `average_strain`). L_b,cs is typed
+  in both cases: the standard says "numerically or according to [10]", which is not in its text.
+* 7.4.3.3(4) and 7.4.3.4(3): with methods M4 and M5 the modulus E = 191 000 N/mm² (fifth
+  percentile) is required. The user's E is never replaced: a note and a warning say so.
 
 Units: N, mm, N/mm². Strains are dimensionless.
 """
 
+import itertools
 import math
 from dataclasses import dataclass
 from enum import Enum
@@ -54,8 +60,17 @@ PLASTIC_HINGE_NOTE = (
 BAND_NOTE = (
     "ε_csm is the strain limit of 7.4.3.5(3). ε_Ed is your value from the plastic zone analysis; "
     "7.4.3.5(4)-(5) allow it to be averaged over the elastic critical local buckling "
-    "half-wavelength L_b,cs, with an element length of at most L_b,cs. This program does not "
-    "average: type the averaged value."
+    "half-wavelength L_b,cs, with an element length of at most L_b,cs. Type the averaged value, "
+    "or give L_b,cs and the maximum strain of each element and the program averages."
+)
+AVERAGE_NOTE = (
+    "ε_Ed is the average of the element strains you gave, over the elements that lie wholly within "
+    "a length L_b,cs (7.4.3.5(4), (5)), taken where that average is greatest along the member. "
+    "L_b,cs is your input: the standard says it may be determined numerically or according to "
+    "[10], which is not in the standard's text, so its source is outside this program."
+)
+E_FIFTH_PERCENTILE = (
+    191_000.0  # 7.4.3.3(4), 7.4.3.4(3): N/mm², the characteristic (fifth percentile)
 )
 CAP_NOTE = (
     "Formula (7.9) prints the cap Ω only; its where-list also names C₁ (Table B.1). The cap used "
@@ -65,6 +80,87 @@ CRITERIA_NOTE = (
     "Formulae (7.7), (7.8) and (7.10) are criteria printed in 7.4.3.5; satisfied or not satisfied "
     "reports that criterion of the standard, not a design verdict of this program."
 )
+
+
+class AnalysisMethod(Enum):
+    """The method of EN 1993-1-1:2022, 7.2.2 the analysis follows (7.4.3.3(4), 7.4.3.4(3) name M4
+    and M5; any other method takes E as in 5.1.5)."""
+
+    M4 = "M4"
+    M5 = "M5"
+    OTHER = "other"
+
+
+@dataclass(frozen=True, slots=True)
+class StrainElement:
+    """One element of the analysis along the member: from `start` to `end` (mm, along the member)
+    with the maximum longitudinal compressive strain `strain` in it."""
+
+    start: float
+    end: float
+    strain: float
+
+
+@dataclass(frozen=True, slots=True)
+class AveragedStrain:
+    value: float  # ε_Ed: the greatest average over a length L_b,cs
+    count: int  # elements averaged (wholly within the window)
+    window_start: float  # the span of the elements averaged, where the average is greatest
+    window_end: float
+    peak: float  # the largest single element strain, for comparison
+
+
+def average_strain(l_b_cs: float, elements: tuple[StrainElement, ...]) -> AveragedStrain:
+    """7.4.3.5(4), (5): the average of the maximum strain over a length of member equal to L_b,cs,
+    over the number of elements that lie wholly within L_b,cs; no element is longer than L_b,cs.
+
+    The elements are taken in order along the member. Each run of neighbouring elements that fits
+    wholly within L_b,cs and cannot take another neighbour without exceeding it is one window; its
+    strains are averaged, and the greatest average over the windows is ε_Ed (the strain "at each
+    cross-section" is checked, so the governing window governs). Runs that are not full (a window
+    of L_b,cs that holds fewer elements than fit) are not averaged: they would only pick the peak.
+    """
+    if not math.isfinite(l_b_cs) or l_b_cs <= 0:
+        raise InvalidSectionError(f"L_b,cs must be a positive number, got {l_b_cs!r}.")
+    if not elements:
+        raise InvalidSectionError("Give at least one element (start, end, strain) with L_b,cs.")
+    tol = 1e-9 * l_b_cs
+    for el in elements:
+        if not all(math.isfinite(x) for x in (el.start, el.end, el.strain)):
+            raise InvalidSectionError("Element positions and strains must be finite numbers.")
+        if el.end <= el.start:
+            raise InvalidSectionError(
+                f"An element must end after it starts, got {el.start:g} to {el.end:g}."
+            )
+        if el.strain < 0:
+            raise InvalidSectionError(
+                f"An element strain must be zero or positive (compressive), got {el.strain!r}."
+            )
+        if el.end - el.start > l_b_cs + tol:
+            raise InvalidSectionError(
+                f"An element of length {el.end - el.start:g} is longer than L_b,cs = {l_b_cs:g}: "
+                "7.4.3.5(5) requires a maximum element length equal to L_b,cs."
+            )
+    ordered = sorted(elements, key=lambda el: el.start)
+    for before, after in itertools.pairwise(ordered):
+        if after.start < before.end - tol:
+            raise InvalidSectionError(
+                f"Elements overlap: one ends at {before.end:g}, the next starts at {after.start:g}."
+            )
+    best: AveragedStrain | None = None
+    peak = max(el.strain for el in ordered)
+    for i, first in enumerate(ordered):
+        j = i
+        while j + 1 < len(ordered) and ordered[j + 1].end - first.start <= l_b_cs + tol:
+            j += 1
+        if i > 0 and ordered[j].end - ordered[i - 1].start <= l_b_cs + tol:
+            continue  # a neighbour on the left still fits: this run is part of a larger window
+        run = ordered[i : j + 1]
+        mean = sum(el.strain for el in run) / len(run)
+        if best is None or mean > best.value:
+            best = AveragedStrain(mean, len(run), first.start, ordered[j].end, peak)
+    assert best is not None  # the first element always starts a run
+    return best
 
 
 class MaterialRoute(Enum):
@@ -89,19 +185,33 @@ class PlasticZoneInput:
     slenderness: float  # λ_p,cs, from B.5
     omega: float  # Ω
     route: MaterialRoute
-    eps_ed: float  # ε_Ed, the maximum compressive strain (typed, averaged where wished)
+    # ε_Ed, the maximum compressive strain: typed (averaged where wished), or None with l_b_cs
+    # and elements, and the program averages (7.4.3.5(4), (5))
+    eps_ed: float | None
     sigma: float | None = None  # σ, the maximum compressive stress (Ramberg-Osgood only), N/mm²
     v_ed: float | None = None  # V_Ed, N (both or neither with v_pl_rd)
     v_pl_rd: float | None = None  # V_pl,Rd, N
     f_d: float | None = None  # F_d (all of f_d, f_rk, gamma_m1 or none)
     f_rk: float | None = None  # F_Rk
     gamma_m1: float | None = None  # γ_M1
+    l_b_cs: float | None = None  # L_b,cs, typed (its source is outside the standard's text)
+    elements: tuple[StrainElement, ...] = ()
+    analysis_method: AnalysisMethod | None = None  # M4 or M5 require E = 191 000 N/mm²
 
     def __post_init__(self) -> None:
         for name, value in (("λ_p,cs", self.slenderness), ("Ω", self.omega)):
             if not math.isfinite(value) or value <= 0:
                 raise InvalidSectionError(f"{name} must be a positive number, got {value!r}.")
-        if not math.isfinite(self.eps_ed) or self.eps_ed < 0:
+        averaging = self.l_b_cs is not None or bool(self.elements)
+        if self.eps_ed is not None and averaging:
+            raise InvalidSectionError(
+                "Give ε_Ed, or L_b,cs with the element strains to average, not both."
+            )
+        if self.eps_ed is None and not averaging:
+            raise InvalidSectionError("Give ε_Ed, or L_b,cs with the element strains to average.")
+        if self.eps_ed is None and (self.l_b_cs is None or not self.elements):
+            raise InvalidSectionError("Averaging needs both L_b,cs and the element strains.")
+        if self.eps_ed is not None and (not math.isfinite(self.eps_ed) or self.eps_ed < 0):
             raise InvalidSectionError(f"ε_Ed must be zero or positive, got {self.eps_ed!r}.")
         if self.route is MaterialRoute.RAMBERG_OSGOOD and (
             self.sigma is None or not math.isfinite(self.sigma) or self.sigma <= 0
@@ -149,6 +259,9 @@ class PlasticZoneResult:
     notes: tuple[str, ...]
     trace: CalcTrace
     decision_path: tuple[DecisionStep, ...]
+    eps_ed: float = 0.0  # ε_Ed as used (typed, or averaged)
+    averaged: AveragedStrain | None = None  # set when ε_Ed was averaged over L_b,cs
+    warnings: tuple[str, ...] = ()  # 7.4.3.3(4), 7.4.3.4(3): E differs from 191 000 for M4, M5
 
 
 class CSMPlasticZone:
@@ -327,19 +440,55 @@ class CSMPlasticZone:
             code("7.4.3.5(3)"),
         )
 
-        r78 = d.eps_ed / eps_csm
+        averaged: AveragedStrain | None = None
+        if d.eps_ed is not None:
+            eps_ed = d.eps_ed
+        else:
+            assert d.l_b_cs is not None
+            averaged = average_strain(d.l_b_cs, d.elements)
+            eps_ed = averaged.value
+            step(
+                "L_b,cs",
+                "elastic critical local buckling half-wavelength (typed; its source is outside "
+                "the standard's text)",
+                "7.4.3.5(4)",
+                "input",
+                f"{d.l_b_cs:g}",
+                d.l_b_cs,
+                units.LENGTH,
+                tex(r"L_{b,cs} = <v>\,\mathrm{mm}", v=d.l_b_cs),
+                user_input("Entered by the user; 7.4.3.5(4): numerically or according to [10]"),
+            )
+            step(
+                "ε_Ed",
+                f"maximum compressive strain averaged over L_b,cs: {averaged.count} element(s) "
+                f"wholly within the window {averaged.window_start:g} to {averaged.window_end:g} "
+                f"mm, where the average is greatest (largest single element {averaged.peak:.6g})",
+                "7.4.3.5(4)",
+                "mean of the element strains within L_b,cs",
+                f"mean of {averaged.count} element strain(s) = {averaged.value:.6g}",
+                eps_ed,
+                dimless,
+                tex(
+                    r"\varepsilon_{Ed} = \frac{1}{n}\sum \varepsilon_i = <v>",
+                    v=eps_ed,
+                ),
+                code("7.4.3.5(4), (5); element strains and L_b,cs typed"),
+            )
+
+        r78 = eps_ed / eps_csm
         strain_check = Criterion("7.8", "ε_Ed / ε_csm", r78, 1.0, r78 <= 1.0)
         step(
             "ε_Ed/ε_csm",
             "strain criterion: " + ("satisfied" if strain_check.satisfied else "not satisfied"),
             _CLAUSE,
             "ε_Ed / ε_csm ≤ 1,0",
-            f"{d.eps_ed:.6g} / {eps_csm:.6g}",
+            f"{eps_ed:.6g} / {eps_csm:.6g}",
             r78,
             dimless,
             tex(
                 r"\frac{\varepsilon_{Ed}}{\varepsilon_{csm}} = \frac{<e>}{<c>} = <v> \le 1{,}0",
-                e=d.eps_ed,
+                e=eps_ed,
                 c=eps_csm,
                 v=r78,
             ),
@@ -391,7 +540,7 @@ class CSMPlasticZone:
                 ),
                 code("7.4.3.5(6), Formula (7.11)"),
             )
-            r710 = d.eps_ed / (rho_csm * eps_csm)
+            r710 = eps_ed / (rho_csm * eps_csm)
             shear_check = Criterion("7.10", "ε_Ed / (ρ_csm ε_csm)", r710, 1.0, r710 <= 1.0)
             step(
                 "ε_Ed/(ρ_csm ε_csm)",
@@ -399,13 +548,13 @@ class CSMPlasticZone:
                 + ("satisfied" if shear_check.satisfied else "not satisfied"),
                 _CLAUSE,
                 "ε_Ed / (ρ_csm ε_csm) ≤ 1",
-                f"{d.eps_ed:.6g} / ({rho_csm:.6g} × {eps_csm:.6g})",
+                f"{eps_ed:.6g} / ({rho_csm:.6g} × {eps_csm:.6g})",
                 r710,
                 dimless,
                 tex(
                     r"\frac{\varepsilon_{Ed}}{\rho_{csm}\varepsilon_{csm}} = "
                     r"\frac{<e>}{<p> \times <c>} = <v> \le 1",
-                    e=d.eps_ed,
+                    e=eps_ed,
                     p=rho_csm,
                     c=eps_csm,
                     v=r710,
@@ -453,7 +602,35 @@ class CSMPlasticZone:
                 code("7.4.3.5(2), Formula (7.7)"),
             )
 
-        notes = [PLASTIC_HINGE_NOTE, BAND_NOTE, CRITERIA_NOTE]
+        notes = [PLASTIC_HINGE_NOTE, AVERAGE_NOTE if averaged is not None else BAND_NOTE]
+        notes.append(CRITERIA_NOTE)
+        warnings: list[str] = []
+        e_used = model.material.elastic_modulus
+        clause_e = "7.4.3.3(4)" if bilinear else "7.4.3.4(3)"
+        quote = (
+            f"{clause_e}: with methods M4 and M5 the modulus of elasticity should be taken as the "
+            "characteristic (fifth percentile) value E = 191 000 N/mm²; for other methods as "
+            "given in 5.1.5."
+        )
+        if d.analysis_method in (AnalysisMethod.M4, AnalysisMethod.M5):
+            method = d.analysis_method.value
+            if e_used == E_FIFTH_PERCENTILE:
+                notes.append(
+                    f"{quote} Your method is {method} and your E is {e_used:g} N/mm²: as required."
+                )
+            else:
+                warnings.append(
+                    f"{quote} Your method is {method} but your E is {e_used:g} N/mm², not "
+                    f"191 000: ε_y = f_y / E and every result here use your E. "
+                    f"Nothing was replaced; give E = 191 000 N/mm²."
+                )
+        elif d.analysis_method is AnalysisMethod.OTHER:
+            notes.append(f"{quote} Your method is another one: E is as in 5.1.5 (your input).")
+        else:
+            notes.append(
+                f"{quote} The method of your analysis was not given: if it is M4 or M5, "
+                f"E must be 191 000 N/mm² (yours is {e_used:g})."
+            )
         if not bilinear:
             notes.append(CAP_NOTE)
         if shear_check is None:
@@ -504,6 +681,21 @@ class CSMPlasticZone:
                 code("7.4.3.5(3), Formula (" + formula_label + ")"),
             ),
         ]
+        if d.analysis_method is not None:
+            m4_m5 = d.analysis_method in (AnalysisMethod.M4, AnalysisMethod.M5)
+            path.append(
+                DecisionStep(
+                    "Does the analysis follow method M4 or M5 (EN 1993-1-1:2022, 7.2.2)?",
+                    (
+                        f"Yes ({d.analysis_method.value}): E = 191 000 N/mm² is required; yours is "
+                        f"{e_used:g}"
+                        if m4_m5
+                        else "No: E is as given in 5.1.5"
+                    ),
+                    "7.4.3.3(4), 7.4.3.4(3)",
+                    user_input("Your choice of analysis method"),
+                )
+            )
         if shear_check is None:
             path.append(
                 DecisionStep(
@@ -545,4 +737,7 @@ class CSMPlasticZone:
             notes=tuple(notes),
             trace=trace,
             decision_path=tuple(path),
+            eps_ed=eps_ed,
+            averaged=averaged,
+            warnings=tuple(warnings),
         )
