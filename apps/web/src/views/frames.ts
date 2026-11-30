@@ -55,7 +55,8 @@ export function readoutOf(frame: StageFrameOut, hogging: boolean): string {
   if (frame.resistance !== null) {
     return `${strain}, M = ${hogging ? "−" : ""}${formatFixed(knM(frame.resistance), 1)} kN·m`;
   }
-  if (frame.axial_force != null) return `${strain}, N = ${formatFixed(kn(Math.abs(frame.axial_force)), 1)} kN`;
+  // the engine's frame force is σ A: γ_M0 is not applied, so it differs from the design resistance in the header
+  if (frame.axial_force != null) return `${strain}, N = ${formatFixed(kn(Math.abs(frame.axial_force)), 1)} kN before γ_M0`;
   return `${strain}, σ = ${formatFixed(Math.abs(frame.stress), 1)} N/mm²`;
 }
 

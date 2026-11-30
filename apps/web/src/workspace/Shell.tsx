@@ -1,7 +1,8 @@
 import type { LoadCase, Project } from "./model";
 import { InputsPanel } from "./InputsPanel";
 import { Canvas } from "./Canvas";
-import { Drawer, ResultHeader } from "./ResultPanel";
+import { Drawer } from "./Drawer";
+import { ResultHeader } from "./ResultPanel";
 import { TopBar } from "./TopBar";
 import { useRuns } from "./queries";
 
@@ -17,7 +18,7 @@ export function Shell({ project, loadCase }: { project: Project; loadCase: LoadC
           <Canvas project={project} loadCase={loadCase} />
         </div>
       </div>
-      <Drawer loadCase={loadCase} />
+      <Drawer project={project} loadCase={loadCase} />
     </div>
   );
 }

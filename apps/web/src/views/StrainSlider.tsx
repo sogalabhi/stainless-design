@@ -1,6 +1,7 @@
 import type { LoadCase, Project } from "../workspace/model";
 import { useStore } from "../workspace/store";
 import { readoutOf, shareOfIndex, trackMarks } from "./frames";
+import { renderSymbols } from "../components/Symbols";
 import { useStageData } from "./useStageData";
 
 const THUMB = 14; // px, the width of the range thumb in views.css
@@ -39,7 +40,7 @@ export function StrainSlider({ project, loadCase }: { project: Project; loadCase
           onChange={(e) => setSlider(shareOfIndex(count, Number(e.target.value)))}
         />
       </div>
-      <output aria-live="polite">{readoutOf(data.frame, data.hogging)}</output>
+      <output aria-live="polite">{renderSymbols(readoutOf(data.frame, data.hogging))}</output>
     </div>
   );
 }

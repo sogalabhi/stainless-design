@@ -36,6 +36,11 @@ export type Store = {
   setExplain: (on: boolean) => void;
   drawer: DrawerTab | null;
   toggleDrawer: (tab: DrawerTab) => void;
+  openDrawer: (tab: DrawerTab) => void;
+  /** The trace step (by its symbol) the Full working tab scrolls to and marks; null when none is picked */
+  step: string | null;
+  /** Opens the Full working tab at the step */
+  selectStep: (symbol: string) => void;
   slider: number; // 0 to 1 along the engine frames of the shown load case (0 unloaded, 1 the strain limit); both drawings read it
   setSlider: (value: number) => void;
   /** The latest answer of the engine per project and load case (not saved with the project) */
@@ -69,6 +74,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [projects, dispatch] = useReducer(projectsReducer, undefined, () => loadProjects());
   const [explain, setExplainState] = useState<boolean>(() => loadExplain());
   const [drawer, setDrawer] = useState<DrawerTab | null>(null);
+  const [step, setStep] = useState<string | null>(null);
   const [slider, setSlider] = useState(1);
   const [runs, setRuns] = useState<Store["runs"]>({});
   const [summaries, setSummaries] = useState<Store["summaries"]>({});
@@ -91,6 +97,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setSummaries((all) => (all[projectId] === summary ? all : { ...all, [projectId]: summary }));
   }, []);
   const toggleDrawer = useCallback((tab: DrawerTab) => setDrawer((cur) => (cur === tab ? null : tab)), []);
+  const openDrawer = useCallback((tab: DrawerTab) => setDrawer(tab), []);
+  const selectStep = useCallback((symbol: string) => {
+    setStep(symbol);
+    setDrawer("working");
+  }, []);
 
   const store = useMemo<Store>(() => {
     const open = (project: Project) => navigate({ page: "workspace", projectId: project.id, loadCase: project.loadCase, view: project.view });
@@ -101,6 +112,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setExplain,
       drawer,
       toggleDrawer,
+      openDrawer,
+      step,
+      selectStep,
       slider,
       setSlider,
       runs,
@@ -150,7 +164,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         navigate({ page: "workspace", projectId: id, loadCase, view: next });
       },
     };
-  }, [projects, route, explain, setExplain, drawer, toggleDrawer, slider, runs, setRun, summaries, setSummary]);
+  }, [projects, route, explain, setExplain, drawer, toggleDrawer, openDrawer, step, selectStep, slider, runs, setRun, summaries, setSummary]);
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;
 }

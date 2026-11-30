@@ -83,3 +83,24 @@ export const INPUT_NAMES: Record<string, string> = {
   plasticAxis: "Plastic neutral axis",
   designAxisMethod: "Design axis from",
 };
+
+/**
+ * One plain sentence on why a step of the decision path matters, by the first clause the engine names for the step.
+ * Shown under a step while Explain is on; a clause without an entry shows none.
+ */
+const CLAUSE_WHY: [RegExp, string][] = [
+  [/^B\.6\.3\.3/, "One side reaches its limit first, so this rule checks both sides."],
+  [/^B\.6\.3\.2/, "The section is the same on both sides of the bending axis, so one strain limit serves both."],
+  [/^B\.6\.3\.1/, "A beam that twists sideways fails before the section does, so it must be braced against twisting."],
+  [/^B\.18/, "Between the ordinary and the full CSM resistance, in step with how far the beam may twist."],
+  [/^B\.(19|20)/, "Whether the strain limit passes first yield decides which formula gives the moment."],
+  [/^B\.6\.2|^B\.(15|16)/, "A section that buckles before it yields cannot use strain hardening; one that yields first can."],
+  [/^B\.6\.1/, "A tension member cannot buckle, so only the material limits how far it may strain."],
+  [/^B\.5/, "Slender plates buckle sooner, so they may strain less before the section fails."],
+  [/^B\.6(?!\.)/, "Slender plates buckle sooner, so they may strain less before the section fails."],
+];
+
+export function whyForClause(clause: string): string | null {
+  const first = clause.split(",")[0].trim();
+  return CLAUSE_WHY.find(([pattern]) => pattern.test(first))?.[1] ?? null;
+}

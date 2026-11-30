@@ -65,3 +65,11 @@ export function isLoadCase(value: string | undefined): value is LoadCase {
 export function isView(value: string | undefined): value is View {
   return value === "stress" || value === "3d" || value === "material" || value === "slenderness" || value === "interaction";
 }
+
+/** The summary keys that belong to each load case (bending has one per axis, or one for a tube). */
+export const SUMMARY_KEYS: Record<LoadCase, string[]> = {
+  tension: ["tension"],
+  compression: ["compression"],
+  bending: ["bending", "bending-major", "bending-minor"],
+  combined: ["combined"],
+};

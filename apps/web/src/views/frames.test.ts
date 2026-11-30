@@ -20,7 +20,7 @@ describe("the slider and its frames", () => {
     expect(readoutOf(frames[frames.length - 1], false)).toMatch(/^[\d.]+ × first yield, M = [\d.]+ kN·m$/);
     expect(readoutOf(frames[frames.length - 1], true)).toContain("M = −");
     const uniform: StageFrameOut = { ...frames[3], resistance: null, axial_force: 598200 };
-    expect(readoutOf(uniform, false)).toMatch(/, N = 598\.2 kN$/);
+    expect(readoutOf(uniform, false)).toMatch(/, N = 598\.2 kN before γ_M0$/);
     expect(readoutOf({ ...uniform, axial_force: null }, false)).toMatch(/, σ = [\d.]+ N\/mm²$/);
   });
 
