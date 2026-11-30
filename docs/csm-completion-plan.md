@@ -38,6 +38,15 @@ Biaxial bending is already in the standard and built for RHS and I (B.23, B.24);
 Each step: engine, trace, service, route, tests, glossary, input help, README and plan rows, one commit, time and tokens
 logged. Estimate from clause-timing.md: 8 to 23 minutes per step; about 3 to 4 hours of agent time in all.
 
+## Decision on the finite strip (user, 2026-11-30): option A
+
+The spike (`docs/pycufsm-spike.md`) passed every signature-curve target but pyCUFSM 0.2.0's cFSM mode split failed
+(errors at three-strip junctions, no distortional modes, errors for T and angle, garbage for the closed tube). So the
+finite strip route is built on the **signature curve only**: sigma_cr,cs is the first local minimum, identified by its
+half-wavelength against the plate widths (rule tested on the spike sections). **No G/D/L/O shares and no mode
+pictures for now**; the limit is stated in the results. Own cFSM or a patched pyCUFSM stay as a later option.
+Pins: `pycufsm==0.2.0`, `numpy<2.4`.
+
 ## Decisions needed from you
 
 - Finite strip: go ahead with pyCUFSM as decided on 2026-10-21 (spike first)? Needs `pycufsm==0.2.0`, numpy and SciPy

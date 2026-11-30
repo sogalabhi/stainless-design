@@ -9,7 +9,9 @@ description = "Continuous Strength Method (Annex B) calculations for stainless s
 readme = "README.md"
 requires-python = ">=3.11"
 # Vercel installs from here, and the web API is what it runs, so these two are required.
-dependencies = ["fastapi>=0.115", "plotly>=5.24"]
+# pycufsm is a 0.x release, so it is pinned. It breaks on NumPy 2.4 and later (it converts one-element
+# arrays to scalars, which NumPy 2.4 refused), hence the NumPy ceiling. See docs/pycufsm-spike.md.
+dependencies = ["fastapi>=0.115", "plotly>=5.24", "pycufsm==0.2.0", "numpy>=1.26,<2.4"]
 
 [project.scripts]
 stainless-csm-api = "stainless_csm.api.main:run"
@@ -44,5 +46,5 @@ mypy_path = "src"
 packages = ["stainless_csm"]
 
 [[tool.mypy.overrides]]
-module = ["matplotlib.*", "plotly.*"]
+module = ["matplotlib.*", "plotly.*", "pycufsm.*"]
 ignore_missing_imports = true
