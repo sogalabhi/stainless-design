@@ -12,6 +12,7 @@ from stainless_csm.core.decision import DecisionStep, prefixed
 from stainless_csm.core.enums import SectionType, StainlessFamily
 from stainless_csm.core.errors import (
     CSMError,
+    InvalidMaterialError,
     InvalidSectionError,
     MissingInputError,
     NotApplicableError,
@@ -27,6 +28,7 @@ from stainless_csm.csm.bending import (
     CSMBending,
     NeutralAxisInput,
     check_scope,
+    interpolates,
     require_neutral_axis,
     table_b2_rows,
 )
@@ -70,6 +72,7 @@ from stainless_csm.csm.scope import (
     check_lateral_torsional,
     check_member,
     check_section_type,
+    computed_note,
 )
 from stainless_csm.csm.slenderness import (
     PlateElement,
@@ -83,7 +86,17 @@ from stainless_csm.csm.stage import StageFrames, with_axial_force, with_resultan
 from stainless_csm.csm.tension import CSMTension, TensionInput, TensionResult
 from stainless_csm.data.repository import GradeRepository, csm_coefficients_for
 from stainless_csm.material_models.csm_bilinear import CSMBilinearModel
-from stainless_csm.materials.material import Material
+from stainless_csm.materials.cold_formed import (
+    ColdFormedInput,
+    ColdFormedProduct,
+    average_strengths,
+)
+from stainless_csm.materials.material import ColdFormedInfo, Material
+from stainless_csm.normal_method.templates import (
+    ComputedMcRd,
+    NormalMethodUnavailable,
+    computed_m_c_rd,
+)
 from stainless_csm.sections.detect import DetectedSection, detect_custom_section
 from stainless_csm.sections.properties import (
     CustomLink,
@@ -113,13 +126,33 @@ DEFAULT_DESIGNATION = "1.4307"
 
 
 @dataclass(frozen=True)
+class ColdFormedForm:
+    """f_ya and f_ua computed by 5.1.2.3 (Tables 5.3 and 5.4) from the basic f_y and f_u of the
+    material (a Table 5.1 grade, or the typed custom values) and the product. All typed."""
+
+    product: ColdFormedProduct
+    thickness: float  # t [mm]
+    elongation_after_fracture: float | None  # from the product standard, as a fraction
+    area: float | None = None  # gross area A [mm²]: press braked sections and RHS
+    corner_radius: float | None = None  # internal bend radius r [mm]
+    bend_radius_as_2t: bool = False  # Table 5.3: r may be taken as 2 t where it is not known
+    corners: int | None = None  # n_c of a press braked section
+    b: float | None = None  # RHS outer width [mm]
+    h: float | None = None  # RHS outer depth [mm]
+    d: float | None = None  # CHS outer diameter [mm]
+
+
+@dataclass(frozen=True)
 class MaterialForm:
     designation: str | None  # None means a custom material
     elastic_modulus: float  # E is an input, never assumed
     family: StainlessFamily = StainlessFamily.AUSTENITIC  # custom material only
     fy: float = 210.0  # custom material only
     fu: float = 500.0  # custom material only
-    enhanced: bool = False  # custom values enhanced by cold-forming (5.1.2.3)
+    enhanced: bool = False  # custom values enhanced by cold-forming, typed (5.1.2.3)
+    # "compute from 5.1.2.3": f_ya and f_ua replace f_y and f_u (B.3(3)); the basic values are
+    # those of the grade, or of the custom fields. Not together with `enhanced`.
+    cold_formed: ColdFormedForm | None = None
 
 
 def designations() -> list[str]:
@@ -137,11 +170,58 @@ def grade_note(designation: str) -> str | None:
 
 def build_material(form: MaterialForm) -> Material:
     """Raises a CSMError for inputs that make no physical sense."""
+    if form.cold_formed is not None:
+        return _cold_formed_material(form, form.cold_formed)
     if form.designation is None:
         source = "user-enhanced (cold-formed)" if form.enhanced else "user-defined"
         return Material.custom(form.family, form.fy, form.fu, form.elastic_modulus, source)
     grade = GradeRepository.load_default().get(form.designation)
     return Material.from_grade(grade, form.elastic_modulus)
+
+
+def _cold_formed_material(form: MaterialForm, cold: ColdFormedForm) -> Material:
+    """B.3(3) with f_ya and f_ua of 5.1.2.3: the basic values go in, the average strengths come
+    out as the material's f_y and f_u, with the working at the head of every trace."""
+    if form.enhanced:
+        raise InvalidMaterialError(
+            "Choose one way to enhance f_y and f_u: type the averages (custom enhanced values) or "
+            "compute them from 5.1.2.3, not both."
+        )
+    if form.designation is None:
+        family, fy, fu = form.family, form.fy, form.fu
+        basic = user_input("Entered by the user: the basic material (5.1.2.1(1))")
+    else:
+        grade = GradeRepository.load_default().get(form.designation)
+        family, fy, fu = grade.family, grade.fy, grade.fu
+        basic = Source(SourceKind.CODE, f"EN 1993-1-4:2025, Table 5.1, {form.designation}")
+    result = average_strengths(
+        ColdFormedInput(
+            product=cold.product,
+            family=family,
+            fy=fy,
+            fu=fu,
+            elastic_modulus=form.elastic_modulus,
+            thickness=cold.thickness,
+            elongation_after_fracture=cold.elongation_after_fracture,
+            area=cold.area,
+            corner_radius=cold.corner_radius,
+            bend_radius_as_2t=cold.bend_radius_as_2t,
+            corners=cold.corners,
+            b=cold.b,
+            h=cold.h,
+            d=cold.d,
+            basic_source=basic,
+        )
+    )
+    return Material.custom(
+        family,
+        result.fya,
+        result.fua,
+        form.elastic_modulus,
+        "computed from 5.1.2.3 (f_ya, f_ua)",
+        result.steps,
+        ColdFormedInfo(cold.product.value, fy, fu, result.notes),
+    )
 
 
 def material_hint(model: CSMBilinearModel) -> str:
@@ -733,9 +813,10 @@ def run_deflection(material: Material, form: DeflectionForm) -> DeflectionOutcom
 class BendingForm:
     """The section in bending: its B.5 inputs with the k_σ (or σ_cr,cs) of the *bending* stress
     pattern, the axis, W_el, W_pl, γM0 and λ_LT (all inputs, never assumed). For 0.2 < λ_LT <= 0.4,
-    B.18 also needs M_c,Rd of 8.2.4, an input. For a shape about an axis that is not one of
-    symmetry (B.6.3.3) `neutral_axis` is required, and w_el is the modulus relative to the fibre
-    that yields first."""
+    B.18 also needs M_c,Rd of 8.2.4: typed it wins; left out it is computed for a section template
+    (classification of 7.5, effective widths of 8.2.2, Formula (8.8)). For a shape about an axis
+    that is not one of symmetry (B.6.3.3) `neutral_axis` is required, and w_el is the modulus
+    relative to the fibre that yields first."""
 
     deformation: DeformationForm
     section_type: SectionType
@@ -747,7 +828,8 @@ class BendingForm:
     w_pl: float | None  # mm³
     gamma_m0: float
     lambda_lt: float
-    # M_c,Rd of 8.2.4 in N mm (an input, outside Annex B): needed only for 0.2 < λ_LT <= 0.4 (B.18)
+    # M_c,Rd of 8.2.4 in N mm: needed only for 0.2 < λ_LT <= 0.4 (B.18). Typed, it wins; left out,
+    # it is computed from the section template (8.2.4) and the trace says so
     m_c_rd: float | None = None
     # B.6.3.3: the typed depth and neutral-axis positions, measured from the extreme tension fibre
     neutral_axis: NeutralAxisInput | None = None
@@ -776,6 +858,7 @@ class BendingOutcome:
     w_el_source: ModulusSource = "typed"
     w_pl_source: ModulusSource = "typed"
     moduli_notes: tuple[str, ...] = ()  # which fibre, and that hogging uses the same value
+    m_c_rd_computed: ComputedMcRd | None = None  # B.18 with M_c,Rd computed by 8.2.4, not typed
 
 
 @dataclass(frozen=True)
@@ -1107,6 +1190,10 @@ def run_bending(model: CSMBilinearModel, form: BendingForm) -> BendingOutcome:
             "The section template and the section type of the bending check are different shapes."
         )
     moduli = _resolve_moduli(form, custom)
+    m_c_rd, m_c_rd_computed = form.m_c_rd, None
+    if m_c_rd is None and interpolates(form.lambda_lt):
+        m_c_rd_computed = _computed_m_c_rd(model, form, moduli)
+        m_c_rd = m_c_rd_computed.value
     outcome = run_deformation_capacity(model, form.deformation)
     loops = _outline(geometry, form)
     circular = outcome.family is SectionFamily.CIRCULAR_HOLLOW
@@ -1130,7 +1217,8 @@ def run_bending(model: CSMBilinearModel, form: BendingForm) -> BendingOutcome:
         w_pl=moduli.w_pl,
         gamma_m0=form.gamma_m0,
         lambda_lt=form.lambda_lt,
-        m_c_rd=form.m_c_rd,
+        m_c_rd=m_c_rd,
+        m_c_rd_computed=None if m_c_rd_computed is None else _computed_label(m_c_rd_computed),
         neutral_axis=form.neutral_axis,
         symmetric_about_axis=symmetric,
         w_el_from_section=moduli.w_el_from_section,
@@ -1148,6 +1236,9 @@ def run_bending(model: CSMBilinearModel, form: BendingForm) -> BendingOutcome:
             trace.add(step)
     for step in moduli.steps:
         trace.add(step)
+    if m_c_rd_computed is not None:
+        for step in m_c_rd_computed.trace:
+            trace.add(step)
     for step in result.trace:
         if step.clause in BENDING_CLAUSES:
             trace.add(step)
@@ -1161,7 +1252,57 @@ def run_bending(model: CSMBilinearModel, form: BendingForm) -> BendingOutcome:
         moduli.w_el_source,
         moduli.w_pl_source,
         moduli.notes,
+        m_c_rd_computed,
     )
+
+
+def _computed_label(computed: ComputedMcRd) -> str:
+    """The short text the B.18 step carries: class, modulus and axis of the 8.2.4 computation."""
+    return f"Class {computed.section_class}, {computed.basis}, about {computed.axis}"
+
+
+def _computed_m_c_rd(model: CSMBilinearModel, form: BendingForm, moduli: _Moduli) -> ComputedMcRd:
+    """M_c,Rd of 8.2.4 for B.18 when the user did not type it, from the section template.
+
+    The classification (7.5, Tables 7.2 to 7.4), the effective widths of a Class 4 section (8.2.2)
+    and Formula (8.8) use the W_el and W_pl of this run, f_y of the material and the typed γM0.
+    A section without a template (flat plates, a critical stress, nodes and links) cannot be
+    handled: the typed requirement stays, with the reason.
+    """
+    geometry = form.deformation.geometry
+    try:
+        if form.custom_links and geometry.kind is not GeometryKind.TEMPLATE:
+            raise NormalMethodUnavailable(
+                "the section is a custom shape drawn as nodes and links, which has no plates "
+                "to classify"
+            )
+        if geometry.kind is GeometryKind.TEMPLATE:
+            template = build_template(geometry)
+            about = _section_axis(form, None)
+        elif geometry.kind is GeometryKind.CHS:
+            v = _require(geometry.kind, d=geometry.d, t=geometry.t)
+            template = CHS(v["d"], v["t"])
+            about = "y"
+        else:
+            raise NormalMethodUnavailable(
+                "the section is given as flat plates or as a critical stress, not as a section "
+                "template, so its plates are not drawn and cannot be classified"
+            )
+        return computed_m_c_rd(
+            template,
+            f_y=model.material.fy,
+            gamma_m0=form.gamma_m0,
+            about=about,
+            w_el=moduli.w_el,
+            w_pl=moduli.w_pl,
+        )
+    except NormalMethodUnavailable as error:
+        raise MissingInputError(
+            f"Please give M_c,Rd, the bending resistance of 8.2.4: λ_LT = {form.lambda_lt:g} lies "
+            "between 0.2 and 0.4, so B.6.3.1(2) interpolates between M_csm,c,Rd and M_c,Rd "
+            f"(Formula B.18), and M_c,Rd cannot be computed here because {error}",
+            ("M_c,Rd",),
+        ) from error
 
 
 def _require_neutral_axis(
@@ -2080,6 +2221,9 @@ def run_summary(model: CSMBilinearModel, form: SummaryForm) -> SummaryOutcome:
         form.member_lambda_minor,
     )
     notes = [ENHANCED_NOTE] if form.material.enhanced else []
+    cold = model.material.cold_formed
+    if cold is not None:
+        notes.extend(computed_note(model.material.fy, model.material.fu, cold.notes))
     trace = CalcTrace()
     seen: dict[str, int] = {}
     for check in checks:

@@ -102,196 +102,70 @@ from stainless_csm.core import units
 from stainless_csm.core.errors import InvalidMaterialError, InvalidSectionError
 from stainless_csm.core.trace import CalcStep, Source, SourceKind, code
 from stainless_csm.materials.grade import Grade
-
-LABEL = "cross-section level; no member buckling"
-
-ELASTIC_MODULUS = 200_000.0  # N/mm2, EN 1993-1-4:2025, 5.1.5(1)
-POISSON = 0.3  # EN 1993-1-4:2025, 5.1.5(1)
-
-Action = Literal["compression", "bending_major", "bending_minor"]
-
-SCI_CITATION = (
-    "SCI Design Manual, Tables 5.3/5.4 (= EN 1993-1-5:2006 Tables 4.1, 4.2); "
-    "2024 edition not checked"
+from stainless_csm.normal_method.classification import (
+    ElementClassification,
+    NormalClassification,
+    classify_geometry,
 )
-_SCI = Source(SourceKind.TEXTBOOK, SCI_CITATION)
-_TOL = 1e-9
-_MAX_PASSES = 100
-_DAMP_AFTER = 20
-_CONVERGENCE = 1e-6
+from stainless_csm.normal_method.classification import (
+    step as _step,
+)
+from stainless_csm.normal_method.effective import (
+    EffectiveSection,
+    PlateEffective,
+    effective_geometry,
+)
+from stainless_csm.normal_method.plates import (
+    ELASTIC_MODULUS,
+    LABEL,
+    POISSON,
+    SCI_CITATION,
+    Action,
+    Axis,
+    Geometry,
+    Plate,
+    epsilon,
+    k_sigma_internal,
+    k_sigma_outstand,
+    rho_internal,
+    rho_outstand,
+)
+from stainless_csm.normal_method.resistance import (
+    Resistance,
+    bending_resistance_geometry,
+)
+from stainless_csm.normal_method.resistance import (
+    gamma_step as _gamma_step,
+)
+from stainless_csm.normal_method.resistance import (
+    require_gamma as _require_gamma,
+)
 
-# ---------------------------------------------------------------------------------------------
-# Buckling factors (SCI manual Tables 5.3 and 5.4) and reduction factors (8.1) to (8.4)
-# ---------------------------------------------------------------------------------------------
-
-
-def k_sigma_internal(psi: float) -> float:
-    """k_sigma of an internal element, SCI Table 5.3, for -3 <= psi <= 1."""
-    if not -3.0 - _TOL <= psi <= 1.0 + _TOL:
-        raise ValueError(f"psi must be between -3 and 1 for an internal element, got {psi!r}.")
-    if psi >= 1.0 - _TOL:
-        return 4.0
-    if psi > _TOL:
-        return 8.2 / (1.05 + psi)
-    if abs(psi) <= _TOL:
-        return 7.81
-    if psi > -1.0 + _TOL:
-        return 7.81 - 6.29 * psi + 9.78 * psi**2
-    if psi >= -1.0 - _TOL:
-        return 23.9
-    return 5.98 * (1.0 - psi) ** 2
-
-
-def k_sigma_outstand(psi: float, *, tip_compressed: bool) -> float:
-    """k_sigma of an outstand element, SCI Table 5.4.
-
-    ``tip_compressed`` True: the larger compressive stress sigma_1 is at the free edge and
-    psi = sigma_2 / sigma_1 is the ratio at the supported edge (-3 <= psi <= 1): 0,43; 0,57; 0,85;
-    0,57 - 0,21 psi + 0,07 psi^2. False: sigma_1 is at the supported edge and psi is the ratio at
-    the free edge (-1 <= psi <= 1): 0,43; 0,578 / (psi + 0,34); 1,70; 1,7 - 5 psi + 17,1 psi^2;
-    23,8.
-    """
-    low = -3.0 if tip_compressed else -1.0
-    if not low - _TOL <= psi <= 1.0 + _TOL:
-        raise ValueError(f"psi must be between {low:g} and 1 for this outstand case, got {psi!r}.")
-    if tip_compressed:
-        return 0.57 - 0.21 * psi + 0.07 * psi**2
-    if psi >= 1.0 - _TOL:
-        return 0.43
-    if psi > _TOL:
-        return 0.578 / (psi + 0.34)
-    if abs(psi) <= _TOL:
-        return 1.70
-    if psi > -1.0 + _TOL:
-        return 1.7 - 5.0 * psi + 17.1 * psi**2
-    return 23.8
-
-
-def rho_internal(lambda_p: float, psi: float, *, welded: bool) -> float:
-    """rho of an internal compression element: Formula (8.1) (welded) or (8.3) (other sections)."""
-    if welded:
-        limit = 0.328 + math.sqrt(0.100 - 0.003 * psi)
-        if lambda_p <= limit:
-            return 1.0
-        return min(1.0, (0.655 * lambda_p - 0.003 * (3.0 + psi)) / lambda_p**2)
-    limit = 0.386 + math.sqrt(0.089 - 0.02 * psi)
-    if lambda_p <= limit:
-        return 1.0
-    return min(1.0, (0.772 * lambda_p - 0.02 * (3.0 + psi)) / lambda_p**2)
-
-
-def rho_outstand(lambda_p: float, *, welded: bool) -> float:
-    """rho of an outstand compression element: Formula (8.2) (welded) or (8.4) (other sections)."""
-    if welded:
-        if lambda_p <= 0.639:
-            return 1.0
-        return min(1.0, (0.655 * lambda_p - 0.01) / lambda_p**2)
-    if lambda_p <= 0.748:
-        return 1.0
-    return min(1.0, (lambda_p - 0.188) / lambda_p**2)
-
-
-def epsilon(fy: float) -> float:
-    """Material parameter, EN 1993-1-4:2025, 5.1.5(3), Formula (5.2): sqrt(235 / f_y)."""
-    if not math.isfinite(fy) or fy <= 0:
-        raise InvalidMaterialError(f"f_y must be a positive number, got {fy!r}.")
-    return math.sqrt(235.0 / fy)
-
-
-# ---------------------------------------------------------------------------------------------
-# Result types
-# ---------------------------------------------------------------------------------------------
-
-
-@dataclass(frozen=True)
-class ElementClassification:
-    """One plate group (or one angle criterion) against the limits of Tables 7.2 to 7.4."""
-
-    name: str
-    kind: Literal["internal", "outstand", "angle"]
-    c: float
-    t: float
-    c_over_t: float
-    stress: str
-    limit_class1: float | None
-    limit_class2: float | None
-    limit_class3: float | None
-    element_class: int
-    table: str
-
-
-@dataclass(frozen=True)
-class NormalClassification:
-    """Classification of a section for one action (7.5)."""
-
-    designation: str
-    grade: str
-    action: Action
-    welded: bool
-    fy: float
-    epsilon: float
-    elements: tuple[ElementClassification, ...]
-    section_class: int
-    trace: tuple[CalcStep, ...]
-    notes: tuple[str, ...]
-    label: str = LABEL
-
-
-@dataclass(frozen=True)
-class PlateEffective:
-    """Effective width result of one plate (8.2.2(5))."""
-
-    name: str
-    kind: Literal["internal", "outstand"]
-    c: float
-    t: float
-    psi: float | None  # None: the plate has no compressed part
-    k_sigma: float | None
-    lambda_p: float | None
-    rho: float
-    rho_other_fabrication: float
-    removed_width: float
-
-
-@dataclass(frozen=True)
-class EffectiveSection:
-    """Effective properties for one action (8.2.2). Resistances use them only for Class 4."""
-
-    designation: str
-    grade: str
-    action: Action
-    welded: bool
-    fy: float
-    epsilon: float
-    area_gross: float
-    area_eff: float
-    w_el: float | None  # gross elastic modulus of the axis (bending only)
-    w_eff: float | None  # bending only
-    e_n_major: float | None  # compression only: shift of the centroid along the section depth
-    e_n_minor: float | None  # compression only: shift along the width
-    iterations: int
-    converged: bool
-    plates: tuple[PlateEffective, ...]
-    trace: tuple[CalcStep, ...]
-    notes: tuple[str, ...]
-    label: str = LABEL
-
-
-@dataclass(frozen=True)
-class Resistance:
-    """A design resistance N_Rd (N) or M_Rd (N mm) with the class and property behind it."""
-
-    symbol: str
-    value: float
-    unit: str
-    section_class: int | None  # None for tension
-    basis: str
-    section_property: float
-    fy: float
-    gamma_m0: float
-    trace: tuple[CalcStep, ...]
-    notes: tuple[str, ...]
-    label: str = LABEL
+__all__ = [
+    "ELASTIC_MODULUS",
+    "LABEL",
+    "POISSON",
+    "SCI_CITATION",
+    "Action",
+    "CrossSectionCheck",
+    "EffectiveSection",
+    "ElementClassification",
+    "NormalClassification",
+    "PlateEffective",
+    "Resistance",
+    "axial_compression_resistance",
+    "axial_tension_resistance",
+    "bending_resistance_major",
+    "bending_resistance_minor",
+    "check",
+    "classify",
+    "effective_section",
+    "epsilon",
+    "k_sigma_internal",
+    "k_sigma_outstand",
+    "rho_internal",
+    "rho_outstand",
+]
 
 
 @dataclass(frozen=True)
@@ -326,48 +200,8 @@ class CrossSectionCheck:
 
 
 # ---------------------------------------------------------------------------------------------
-# Geometry: plates and gross properties
+# Geometry of the catalogue sections (printed A and I, flat widths of Tables 7.2 to 7.4)
 # ---------------------------------------------------------------------------------------------
-
-_Point = tuple[float, float]
-
-
-@dataclass(frozen=True)
-class _Plate:
-    """A flat plate. ``a`` is the root (outstand) or one end (internal); ``b`` the other end.
-
-    ``c`` is the flat width of Tables 7.2 to 7.4; ``b_bar`` the width of Formula (8.5), which is
-    also the distance a to b (so it equals c except for angles).
-    """
-
-    name: str
-    group: str
-    kind: Literal["internal", "outstand"]
-    t: float
-    c: float
-    b_bar: float
-    a: _Point
-    b: _Point
-
-
-@dataclass(frozen=True)
-class _Axis:
-    z_from: Literal["x", "y"]  # which coordinate is the distance across the bending axis
-    z_c: float
-    z_lo: float
-    z_hi: float
-    inertia: float
-    w_el: float
-
-
-@dataclass(frozen=True)
-class _Geometry:
-    shape: str
-    plates: tuple[_Plate, ...]
-    area: float
-    major: _Axis
-    minor: _Axis
-    flat_notes: tuple[str, ...]
 
 
 def _positive(value: float | None, name: str, section: CatalogueSection) -> float:
@@ -376,7 +210,7 @@ def _positive(value: float | None, name: str, section: CatalogueSection) -> floa
     return float(value)
 
 
-def _hollow_geometry(section: CatalogueSection) -> _Geometry:
+def _hollow_geometry(section: CatalogueSection) -> Geometry:
     """Square or rectangular hollow section: four internal plates, c = h - 3t and b - 3t.
 
     8.2.2(5) (printed in the plan as "c = h - 3t or b - 3t"): the flat width is the outside
@@ -391,25 +225,34 @@ def _hollow_geometry(section: CatalogueSection) -> _Geometry:
     if web_c <= 0 or flange_c <= 0:
         raise InvalidSectionError(f"{section.designation}: a flat width is not positive.")
     walls = (
-        _Plate("left web", "web", "internal", t, web_c, web_c, (t / 2, h / 2 - web_c / 2),
+        Plate("left web", "web", "internal", t, web_c, web_c, (t / 2, h / 2 - web_c / 2),
                (t / 2, h / 2 + web_c / 2)),
-        _Plate("right web", "web", "internal", t, web_c, web_c, (b - t / 2, h / 2 - web_c / 2),
+        Plate("right web", "web", "internal", t, web_c, web_c, (b - t / 2, h / 2 - web_c / 2),
                (b - t / 2, h / 2 + web_c / 2)),
-        _Plate("bottom flange", "flange", "internal", t, flange_c, flange_c,
+        Plate("bottom flange", "flange", "internal", t, flange_c, flange_c,
                (b / 2 - flange_c / 2, t / 2), (b / 2 + flange_c / 2, t / 2)),
-        _Plate("top flange", "flange", "internal", t, flange_c, flange_c,
+        Plate("top flange", "flange", "internal", t, flange_c, flange_c,
                (b / 2 - flange_c / 2, h - t / 2), (b / 2 + flange_c / 2, h - t / 2)),
     )  # fmt: skip
-    major = _Axis("y", h / 2, 0.0, h, section.second_moment_major, section.w_el_major)
-    minor = _Axis("x", b / 2, 0.0, b, section.second_moment_minor, section.w_el_minor)
+    major = Axis("y", h / 2, 0.0, h, section.second_moment_major, section.w_el_major)
+    minor = Axis("x", b / 2, 0.0, b, section.second_moment_minor, section.w_el_minor)
     note = (
         f"{section.shape} flat widths (8.2.2(5)): web c = h - 3t = {web_c:.4g} mm, flange "
         f"c = b - 3t = {flange_c:.4g} mm; the corner radius is not used (IS 4923 outside 2t)."
     )
-    return _Geometry(section.shape, walls, section.area_mm2, major, minor, (note,))
+    return Geometry(
+        section.shape,
+        walls,
+        section.area_mm2,
+        major,
+        minor,
+        (note,),
+        designation=section.designation,
+        is_hollow=True,
+    )
 
 
-def _geometry(section: CatalogueSection, welded: bool) -> _Geometry:
+def _geometry(section: CatalogueSection, welded: bool) -> Geometry:
     r = 0.0 if welded else section.r1
     deduction = "no root radius deducted (welded)" if welded else f"root radius r1 = {r:g} deducted"
     if section.shape == "equal_angle":
@@ -421,18 +264,20 @@ def _geometry(section: CatalogueSection, welded: bool) -> _Geometry:
                 f"{section.designation}: leg flat width {c:g} is not positive."
             )
         plates = (
-            _Plate("leg 1", "leg", "outstand", t, c, leg, (0.0, t / 2), (leg, t / 2)),
-            _Plate("leg 2", "leg", "outstand", t, c, leg, (t / 2, 0.0), (t / 2, leg)),
+            Plate("leg 1", "leg", "outstand", t, c, leg, (0.0, t / 2), (leg, t / 2)),
+            Plate("leg 2", "leg", "outstand", t, c, leg, (t / 2, 0.0), (t / 2, leg)),
         )
         z_c = leg - section.second_moment_major / section.w_el_major
-        axis = _Axis("y", z_c, 0.0, leg, section.second_moment_major, section.w_el_major)
-        return _Geometry(
+        axis = Axis("y", z_c, 0.0, leg, section.second_moment_major, section.w_el_major)
+        return Geometry(
             "equal_angle",
             plates,
             section.area_mm2,
             axis,
             axis,
             (f"Angle legs: outstand c = A - t - r1 ({deduction}); b-bar = h = A for (8.5).",),
+            designation=section.designation,
+            angle_legs=(leg, leg, t),
         )
     if section.is_hollow:
         return _hollow_geometry(section)
@@ -446,7 +291,7 @@ def _geometry(section: CatalogueSection, welded: bool) -> _Geometry:
         xw = b / 2
         root_l, root_r = b / 2 - tw / 2 - r, b / 2 + tw / 2 + r
         flange_plates = tuple(
-            _Plate(
+            Plate(
                 f"{side} {pos} flange outstand",
                 "flange outstand",
                 "outstand",
@@ -459,13 +304,13 @@ def _geometry(section: CatalogueSection, welded: bool) -> _Geometry:
             for pos, y in (("bottom", tf / 2), ("top", h - tf / 2))
             for side, root, tip in (("left", root_l, 0.0), ("right", root_r, b))
         )
-        major = _Axis("y", h / 2, 0.0, h, section.second_moment_major, section.w_el_major)
-        minor = _Axis("x", b / 2, 0.0, b, section.second_moment_minor, section.w_el_minor)
+        major = Axis("y", h / 2, 0.0, h, section.second_moment_major, section.w_el_major)
+        minor = Axis("x", b / 2, 0.0, b, section.second_moment_minor, section.w_el_minor)
     else:
         flange_c = b - tw - r
         xw = tw / 2
         flange_plates = tuple(
-            _Plate(
+            Plate(
                 f"{pos} flange outstand",
                 "flange outstand",
                 "outstand",
@@ -478,42 +323,23 @@ def _geometry(section: CatalogueSection, welded: bool) -> _Geometry:
             for pos, y in (("bottom", tf / 2), ("top", h - tf / 2))
         )
         x_c = b - section.second_moment_minor / section.w_el_minor
-        major = _Axis("y", h / 2, 0.0, h, section.second_moment_major, section.w_el_major)
-        minor = _Axis("x", x_c, 0.0, b, section.second_moment_minor, section.w_el_minor)
+        major = Axis("y", h / 2, 0.0, h, section.second_moment_major, section.w_el_major)
+        minor = Axis("x", x_c, 0.0, b, section.second_moment_minor, section.w_el_minor)
     if web_c <= 0 or flange_c <= 0:
         raise InvalidSectionError(f"{section.designation}: a flat width is not positive.")
-    web = _Plate("web", "web", "internal", tw, web_c, web_c, (xw, tf + r), (xw, h - tf - r))
+    web = Plate("web", "web", "internal", tw, web_c, web_c, (xw, tf + r), (xw, h - tf - r))
     note = (
         f"{section.shape} flat widths: web c = h - 2 tf - 2 r ({deduction}) = {web_c:.4g} mm, "
         f"flange outstand c = {flange_c:.4g} mm; tf is the printed mean thickness."
     )
-    return _Geometry(section.shape, (*flange_plates, web), section.area_mm2, major, minor, (note,))
-
-
-# ---------------------------------------------------------------------------------------------
-# Classification (7.5)
-# ---------------------------------------------------------------------------------------------
-
-
-def _step(
-    symbol: str,
-    description: str,
-    clause: str,
-    formula: str,
-    substituted: str,
-    value: float,
-    unit: str,
-    source: Source | None = None,
-) -> CalcStep:
-    return CalcStep(
-        symbol,
-        description,
-        clause,
-        formula,
-        substituted,
-        value,
-        unit,
-        source=source or code(clause),
+    return Geometry(
+        section.shape,
+        (*flange_plates, web),
+        section.area_mm2,
+        major,
+        minor,
+        (note,),
+        designation=section.designation,
     )
 
 
@@ -543,55 +369,6 @@ def _resolve_fy(grade: Grade, fy: float | None) -> tuple[float, list[CalcStep], 
     return value, steps, notes
 
 
-def _class_from(ratio: float, limits: tuple[float | None, float | None, float | None]) -> int:
-    for number, limit in enumerate(limits, 1):
-        if limit is not None and ratio <= limit + 1e-12:
-            return number
-    return 4
-
-
-def _internal_limits(
-    action: Action, shape: str, welded: bool, eps: float, group: str = "web"
-) -> tuple[tuple[float, float, float], str, str]:
-    hollow_bending = shape in ("SHS", "RHS") and (
-        (action == "bending_major" and group == "web")
-        or (action == "bending_minor" and group == "flange")
-    )
-    if hollow_bending or (action == "bending_major" and shape in ("I", "channel")):
-        class3 = 87.0 if welded else 99.0
-        axis = "minor" if action == "bending_minor" else "major"
-        return (
-            (72 * eps, 76 * eps, class3 * eps),
-            f"bending about the {axis} axis (psi = -1)",
-            "bending",
-        )
-    class3 = 35.4 if welded else 37.0
-    return (33 * eps, 35 * eps, class3 * eps), "uniform compression", "compression"
-
-
-def _outstand_limits(
-    action: Action, shape: str, welded: bool, eps: float, geom: _Geometry
-) -> tuple[tuple[float, float, float], str, str]:
-    if action == "bending_minor" and shape == "I":
-        plate = next(p for p in geom.plates if p.group == "flange outstand")
-        axis = geom.minor
-        z_root = plate.a[0] - axis.z_c
-        z_tip = plate.b[0] - axis.z_c
-        tip_is_far = abs(z_tip) >= abs(z_root)
-        psi = (z_root / z_tip) if tip_is_far else (z_tip / z_root)
-        psi = max(-3.0 if tip_is_far else -1.0, min(1.0, psi))
-        k = k_sigma_outstand(psi, tip_compressed=tip_is_far)
-        class3 = (17.0 if welded else 21.0) * eps * math.sqrt(k)
-        return (
-            (9 * eps, 10 * eps, class3),
-            f"bending about the minor axis (alpha_c = 1; elastic psi = {psi:.3f}, "
-            f"k_sigma = {k:.3f})",
-            "bending",
-        )
-    class3 = 11.5 if welded else 14.0
-    return (9 * eps, 10 * eps, class3 * eps), "uniform compression", "compression"
-
-
 def classify(
     section: CatalogueSection,
     grade: Grade,
@@ -602,369 +379,15 @@ def classify(
 ) -> NormalClassification:
     """Class of each plate and of the section for one action, 7.5 and Tables 7.2 to 7.4."""
     f_y, steps, notes = _resolve_fy(grade, fy)
-    eps = epsilon(f_y)
-    geom = _geometry(section, welded)
-    trace = [
-        *steps,
-        _step(
-            "epsilon",
-            "Material parameter",
-            "5.1.5(3)",
-            "sqrt(235 / f_y)",
-            f"sqrt(235 / {f_y:g})",
-            eps,
-            units.DIMENSIONLESS,
-            code("5.1.5(3), Formula (5.2)"),
-        ),
-    ]
-    notes.extend(geom.flat_notes)
-    if section.is_hollow:
-        notes.append(
-            "Hollow section: every wall is an internal plate (Table 7.2); stress per wall from the "
-            "gross section: uniform compression, or bending (psi = -1) for the walls whose stress "
-            "varies across the flat (webs in major, flanges in minor axis bending); the "
-            "'other sections' rows are used unless welded=True."
-        )
-    elements: list[ElementClassification] = []
-    seen: set[str] = set()
-    for plate in geom.plates:
-        if plate.group in seen:
-            continue
-        seen.add(plate.group)
-        ratio = plate.c / plate.t
-        if plate.kind == "internal":
-            if action == "bending_minor" and section.shape == "I":
-                elements.append(
-                    ElementClassification(
-                        "web",
-                        "internal",
-                        plate.c,
-                        plate.t,
-                        ratio,
-                        "on the neutral axis in minor-axis bending (not stressed)",
-                        None,
-                        None,
-                        None,
-                        1,
-                        "Table 7.2",
-                    )
-                )
-                notes.append(
-                    "I-section web in minor-axis bending lies on the neutral axis: Class 1."
-                )
-                continue
-            limits, stress, _ = _internal_limits(action, section.shape, welded, eps, plate.group)
-            table = "Table 7.2"
-            if action == "bending_minor" and not section.is_hollow:
-                notes.append(
-                    "Channel minor-axis bending: web classified with the (conservative) "
-                    "uniform-compression limits."
-                )
-        else:
-            limits, stress, _ = _outstand_limits(action, section.shape, welded, eps, geom)
-            table = "Table 7.3"
-            if action == "bending_minor" and section.shape != "I":
-                notes.append(
-                    f"{section.shape} minor-axis bending: outstands classified with the "
-                    "(conservative) uniform-compression limits."
-                )
-        cls = _class_from(ratio, limits)
-        elements.append(
-            ElementClassification(
-                plate.group,
-                plate.kind,
-                plate.c,
-                plate.t,
-                ratio,
-                stress,
-                limits[0],
-                limits[1],
-                limits[2],
-                cls,
-                table,
-            )
-        )
-    if section.shape == "equal_angle":
-        leg = _positive(section.leg, "leg", section)
-        t = _positive(section.t, "t", section)
-        for name, ratio, lim in (
-            ("angle h/t", leg / t, 15 * eps),
-            ("angle (b + h)/(2 t)", (leg + leg) / (2 * t), 11.5 * eps),
-        ):
-            elements.append(
-                ElementClassification(
-                    name,
-                    "angle",
-                    leg,
-                    t,
-                    ratio,
-                    "compression (angle, any action)",
-                    None,
-                    None,
-                    lim,
-                    3 if ratio <= lim + 1e-12 else 4,
-                    "Table 7.4",
-                )
-            )
-        notes.append(
-            "Angles: Table 7.4 has only a Class 3 limit, so an angle is Class 3 at best; the legs "
-            "are "
-            "also checked as outstands of Table 7.3 (c = A - t - r1) and every action uses the "
-            "uniform-compression limits (conservative)."
-        )
-    section_class = max(e.element_class for e in elements)
-    for e in elements:
-        lims = ", ".join(
-            f"{v:.4g}" if v is not None else "-"
-            for v in (e.limit_class1, e.limit_class2, e.limit_class3)
-        )
-        trace.append(
-            _step(
-                f"class({e.name})",
-                f"{e.table}, {e.stress}: c/t = {e.c_over_t:.4g}, limits Class 1/2/3 = {lims}",
-                f"7.5(1), {e.table}",
-                "smallest class whose limit is not exceeded",
-                f"c/t = {e.c_over_t:.4g}",
-                float(e.element_class),
-                units.DIMENSIONLESS,
-                code(f"7.5(1), {e.table}"),
-            )
-        )
-    other = _classify_class_only(section, grade, action, not welded, f_y)
-    notes.append(
-        f"With welded={not welded} the {action} class would be {other} (welded={welded} used)."
-    )
-    trace.append(
-        _step(
-            "class",
-            f"Section class for {action}",
-            "7.5(1)",
-            "largest element class",
-            ", ".join(str(e.element_class) for e in elements),
-            float(section_class),
-            units.DIMENSIONLESS,
-        )
-    )
-    return NormalClassification(
-        section.designation,
+    return classify_geometry(
+        _geometry(section, welded),
         grade.designation,
-        action,
-        welded,
         f_y,
-        eps,
-        tuple(elements),
-        section_class,
-        tuple(trace),
-        tuple(notes),
-    )
-
-
-def _classify_class_only(
-    section: CatalogueSection, grade: Grade, action: Action, welded: bool, f_y: float
-) -> int:
-    eps = epsilon(f_y)
-    geom = _geometry(section, welded)
-    classes: list[int] = []
-    seen: set[str] = set()
-    for plate in geom.plates:
-        if plate.group in seen:
-            continue
-        seen.add(plate.group)
-        if plate.kind == "internal":
-            if action == "bending_minor" and section.shape == "I":
-                classes.append(1)
-                continue
-            limits, _, _ = _internal_limits(action, section.shape, welded, eps, plate.group)
-        else:
-            limits, _, _ = _outstand_limits(action, section.shape, welded, eps, geom)
-        classes.append(_class_from(plate.c / plate.t, limits))
-    if section.shape == "equal_angle":
-        leg = _positive(section.leg, "leg", section)
-        t = _positive(section.t, "t", section)
-        ok = leg / t <= 15 * eps + 1e-12 and leg / t <= 11.5 * eps + 1e-12
-        classes.append(3 if ok else 4)
-    return max(classes)
-
-
-# ---------------------------------------------------------------------------------------------
-# Effective cross-section (8.2.2)
-# ---------------------------------------------------------------------------------------------
-
-
-@dataclass(frozen=True)
-class _Strip:
-    area: float
-    x: float
-    y: float
-    width: float
-    t: float
-    vertical: bool
-
-
-@dataclass(frozen=True)
-class _Outcome:
-    psi: float | None
-    k_sigma: float | None
-    lambda_p: float | None
-    rho: float
-    rho_other: float
-    strip: _Strip | None
-    clamped: bool
-
-
-def _direction(p: _Point, q: _Point) -> _Point:
-    dx, dy = q[0] - p[0], q[1] - p[1]
-    length = math.hypot(dx, dy)
-    return dx / length, dy / length
-
-
-def _outcome(plate: _Plate, sigma_a: float, sigma_b: float, eps: float, welded: bool) -> _Outcome:
-    s_max = max(sigma_a, sigma_b)
-    if s_max <= _TOL:
-        return _Outcome(None, None, None, 1.0, 1.0, None, False)
-    length = plate.b_bar
-    clamped = False
-    if plate.kind == "internal":
-        psi = min(sigma_a, sigma_b) / s_max
-        psi_k = max(-3.0, psi)
-        clamped = psi_k != psi
-        k = k_sigma_internal(psi_k)
-        lam = (plate.b_bar / plate.t) / (27.7 * eps * math.sqrt(k))
-        rho = rho_internal(lam, psi_k, welded=welded)
-        rho_other = rho_internal(lam, psi_k, welded=not welded)
-        if rho >= 1.0 - 1e-12:
-            return _Outcome(psi, k, lam, 1.0, rho_other, None, clamped)
-        b_c = length if psi >= 0 else length / (1.0 - psi)
-        b_eff = rho * b_c
-        be1 = (2.0 / (5.0 - psi_k) if psi_k >= 0 else 0.4) * b_eff
-        start, end = (plate.a, plate.b) if sigma_a >= sigma_b else (plate.b, plate.a)
-        distance = be1 + (b_c - b_eff) / 2
-    else:
-        tip_compressed = sigma_b >= sigma_a
-        if tip_compressed:
-            psi = sigma_a / sigma_b
-            psi_k = max(-3.0, psi)
-        else:
-            psi = sigma_b / sigma_a
-            psi_k = max(-1.0, psi)
-        clamped = psi_k != psi
-        k = k_sigma_outstand(psi_k, tip_compressed=tip_compressed)
-        lam = (plate.b_bar / plate.t) / (27.7 * eps * math.sqrt(k))
-        rho = rho_outstand(lam, welded=welded)
-        rho_other = rho_outstand(lam, welded=not welded)
-        if rho >= 1.0 - 1e-12:
-            return _Outcome(psi, k, lam, 1.0, rho_other, None, clamped)
-        b_c = length if psi >= 0 else length / (1.0 - psi)
-        b_eff = rho * b_c
-        zone_start = length - b_c if tip_compressed else 0.0
-        start, end = plate.a, plate.b
-        distance = zone_start + b_eff + (b_c - b_eff) / 2
-    ux, uy = _direction(start, end)
-    removed = b_c - b_eff
-    strip = _Strip(
-        removed * plate.t,
-        start[0] + ux * distance,
-        start[1] + uy * distance,
-        removed,
-        plate.t,
-        abs(uy) > 0.5,
-    )
-    return _Outcome(psi, k, lam, rho, rho_other, strip, clamped)
-
-
-def _effective_props(
-    geom: _Geometry, axis: _Axis, strips: list[_Strip]
-) -> tuple[float, float, float]:
-    """A_eff, neutral axis position z_eff and I_eff (about it) from the printed gross A and I."""
-    removed = sum(s.area for s in strips)
-    z_strips = [(s.y if axis.z_from == "y" else s.x) for s in strips]
-    area_eff = geom.area - removed
-    z_eff = geom.area * axis.z_c - sum(s.area * z for s, z in zip(strips, z_strips, strict=True))
-    z_eff /= area_eff
-    inertia = axis.inertia + geom.area * (axis.z_c - z_eff) ** 2
-    for s, z in zip(strips, z_strips, strict=True):
-        along_z = s.vertical == (axis.z_from == "y")
-        own = s.t * s.width**3 / 12 if along_z else s.width * s.t**3 / 12
-        inertia -= own + s.area * (z - z_eff) ** 2
-    return area_eff, z_eff, inertia
-
-
-@dataclass(frozen=True)
-class _Solved:
-    area_eff: float
-    z_eff: float
-    i_eff: float
-    w_eff: float | None
-    iterations: int
-    converged: bool
-    outcomes: tuple[_Outcome, ...]
-    strips: tuple[_Strip, ...]
-
-
-def _solve_compression(geom: _Geometry, eps: float, welded: bool) -> _Solved:
-    outcomes = tuple(_outcome(p, 1.0, 1.0, eps, welded) for p in geom.plates)
-    strips = [o.strip for o in outcomes if o.strip is not None]
-    area_eff, z_eff, i_eff = _effective_props(geom, geom.major, strips)
-    return _Solved(area_eff, z_eff, i_eff, None, 1, True, outcomes, tuple(strips))
-
-
-def _solve_bending(geom: _Geometry, axis: _Axis, eps: float, welded: bool) -> _Solved:
-    best: _Solved | None = None
-    depth = axis.z_hi - axis.z_lo
-    for sense in (1.0, -1.0):
-        z_na = axis.z_c
-        converged = False
-        solved: _Solved | None = None
-        for count in range(1, _MAX_PASSES + 1):
-            outcomes = []
-            for p in geom.plates:
-                za = p.a[1] if axis.z_from == "y" else p.a[0]
-                zb = p.b[1] if axis.z_from == "y" else p.b[0]
-                outcomes.append(_outcome(p, sense * (za - z_na), sense * (zb - z_na), eps, welded))
-            strips = [o.strip for o in outcomes if o.strip is not None]
-            area_eff, z_eff, i_eff = _effective_props(geom, axis, strips)
-            far = max(axis.z_hi - z_eff, z_eff - axis.z_lo)
-            # The printed Z is rounded; an effective modulus never exceeds the gross one.
-            w_pass = min(i_eff / far, axis.w_el)
-            solved = _Solved(
-                area_eff, z_eff, i_eff, w_pass, count, False, tuple(outcomes), tuple(strips)
-            )
-            if abs(z_eff - z_na) <= _CONVERGENCE * depth:
-                converged = True
-                break
-            z_na = z_eff if count <= _DAMP_AFTER else 0.5 * (z_na + z_eff)
-        assert solved is not None
-        solved = _Solved(
-            solved.area_eff,
-            solved.z_eff,
-            solved.i_eff,
-            solved.w_eff,
-            solved.iterations,
-            converged,
-            solved.outcomes,
-            solved.strips,
-        )
-        if best is None or (solved.w_eff or 0.0) < (best.w_eff or 0.0):
-            best = solved
-    assert best is not None
-    return best
-
-
-def _plate_results(geom: _Geometry, solved: _Solved) -> tuple[PlateEffective, ...]:
-    return tuple(
-        PlateEffective(
-            p.name,
-            p.kind,
-            p.c,
-            p.t,
-            o.psi,
-            o.k_sigma,
-            o.lambda_p,
-            o.rho,
-            o.rho_other,
-            o.strip.width if o.strip else 0.0,
-        )
-        for p, o in zip(geom.plates, solved.outcomes, strict=True)
+        steps,
+        notes,
+        action=action,
+        welded=welded,
+        other=_geometry(section, not welded),
     )
 
 
@@ -982,216 +405,20 @@ def effective_section(
     stress ratio is iterated on the effective section, W_eff of the weaker bending sense.
     """
     f_y, steps, notes = _resolve_fy(grade, fy)
-    eps = epsilon(f_y)
-    geom = _geometry(section, welded)
-    trace: list[CalcStep] = [
-        *steps,
-        _step(
-            "epsilon",
-            "Material parameter",
-            "5.1.5(3)",
-            "sqrt(235 / f_y)",
-            f"sqrt(235 / {f_y:g})",
-            eps,
-            units.DIMENSIONLESS,
-            code("5.1.5(3), Formula (5.2)"),
-        ),
-    ]
-    notes.extend(geom.flat_notes)
-    notes.append(
-        f"E = {ELASTIC_MODULUS:g} N/mm2 and nu = {POISSON:g} (5.1.5(1)); lambda_p from (8.5) "
-        "(27,7 already contains them)."
-    )
-    other = not welded
-    axis_label: str | None
-    w_el: float | None
-    w_eff: float | None
-    e_major: float | None
-    e_minor: float | None
-    if action == "compression":
-        solved = _solve_compression(geom, eps, welded)
-        alt = _solve_compression(geom, eps, other)
-        axis_major = geom.major
-        axis_minor = geom.minor
-        z_minor = _effective_props(geom, axis_minor, list(solved.strips))[1]
-        e_major = solved.z_eff - axis_major.z_c
-        e_minor = z_minor - axis_minor.z_c
-        w_el = w_eff = None
-        alt_text = f"A_eff = {alt.area_eff:.6g} mm2"
-        axis_label = None
-        if section.shape == "equal_angle":
-            e_minor = e_major
-    else:
-        axis_label = "major" if action == "bending_major" else "minor"
-        axis = (
-            geom.major if (axis_label == "major" or section.shape == "equal_angle") else geom.minor
-        )
-        solved = _solve_bending(geom, axis, eps, welded)
-        alt = _solve_bending(geom, axis, eps, other)
-        w_el, w_eff = axis.w_el, solved.w_eff
-        e_major = e_minor = None
-        alt_text = f"W_eff = {alt.w_eff:.6g} mm3"
-        if section.shape == "equal_angle" and axis_label == "minor":
-            notes.append(
-                "Equal angle: both axes are the axis parallel to a leg; the major result is used."
-            )
-        notes.append(
-            f"Bending: {solved.iterations} pass(es) on the weaker sense, neutral axis "
-            f"{'converged' if solved.converged else 'DID NOT converge'} "
-            f"(tolerance {_CONVERGENCE:g} of depth); "
-            f"alternative fabrication needed {alt.iterations} pass(es)."
-        )
-        if not solved.converged:
-            notes.append("The iteration did not converge in 100 passes; the last pass is reported.")
-    plates = _plate_results(geom, solved)
-    for p, po in zip(plates, _plate_results(geom, alt), strict=True):
-        if p.psi is None:
-            continue
-        if p.rho < 1.0 or po.rho < 1.0:
-            notes.append(
-                f"{p.name}: rho = {p.rho:.4f} (welded={welded}), "
-                f"{po.rho:.4f} (welded={other}); psi = {p.psi:.3f}, lambda_p = {p.lambda_p:.4f}."
-            )
-    notes.append(f"With welded={other}: {alt_text} (welded={welded} used).")
-    if section.shape == "equal_angle":
-        notes.append(
-            "Angle effective legs: b-bar = h = A for each leg, the strip is removed from that "
-            "length "
-            "(corner overlap ignored); bending is about the axis parallel to a leg."
-        )
-    if any(o.clamped for o in solved.outcomes):
-        notes.append(
-            "psi outside the tabulated range of k_sigma was clamped to the range limit (k_sigma is "
-            "then equal to or below the true value)."
-        )
-    sci_flagged = False
-    for p in plates:
-        if p.psi is None or p.k_sigma is None or p.lambda_p is None:
-            continue
-        sym = f"rho({p.name})"
-        if not sci_flagged:
-            sci_flagged = True
-        trace.append(
-            _step(
-                f"k_sigma({p.name})",
-                f"Buckling factor, psi = {p.psi:.4f}",
-                "8.2.2(5)",
-                "SCI Table 5.3 (internal) / 5.4 (outstand)",
-                f"psi = {p.psi:.4f}",
-                p.k_sigma,
-                units.DIMENSIONLESS,
-                _SCI,
-            )
-        )
-        trace.append(
-            _step(
-                f"lambda_p({p.name})",
-                "Relative plate slenderness",
-                "8.2.2(5), Formula (8.5)",
-                "(b-bar / t) / (27,7 eps sqrt(k_sigma))",
-                f"({p.c:.4g} / {p.t:.4g}) / (27,7 x {eps:.4f} x sqrt({p.k_sigma:.4f}))"
-                if section.shape != "equal_angle"
-                else f"b-bar / t = {section.leg:g} / {p.t:.4g}, k_sigma = {p.k_sigma:.4f}",
-                p.lambda_p,
-                units.DIMENSIONLESS,
-                code("8.2.2(5), Formula (8.5)"),
-            )
-        )
-        formula = {
-            (True, "internal"): "(8.1)",
-            (True, "outstand"): "(8.2)",
-            (False, "internal"): "(8.3)",
-            (False, "outstand"): "(8.4)",
-        }[(welded, p.kind)]
-        trace.append(
-            _step(
-                sym,
-                f"Reduction factor, Formula {formula}",
-                f"8.2.2(5), Formula {formula}",
-                f"rho from Formula {formula}",
-                f"lambda_p = {p.lambda_p:.4f}",
-                p.rho,
-                units.DIMENSIONLESS,
-                code(f"8.2.2(5), Formula {formula}"),
-            )
-        )
-    trace.append(
-        _step(
-            "A",
-            "Gross area (SP 6(1) printed)",
-            "input",
-            "printed value",
-            f"{geom.area:.6g}",
-            geom.area,
-            "mm2",
-            Source(SourceKind.INPUT, "SP 6(1):1964 printed area"),
-        )
-    )
-    trace.append(
-        _step(
-            "A_eff",
-            "Effective area: gross minus ineffective strips",
-            "8.2.2(2)",
-            "A - sum(ineffective widths x t)",
-            f"{geom.area:.6g} - {geom.area - solved.area_eff:.6g}",
-            solved.area_eff,
-            "mm2",
-        )
-    )
-    if w_eff is not None:
-        trace.append(
-            _step(
-                "W_eff",
-                f"Effective elastic modulus, {axis_label} axis (weaker sense)",
-                "8.2.2(2)",
-                "I_eff / max distance to an extreme fibre",
-                f"{solved.i_eff:.6g} / {solved.i_eff / w_eff:.6g}",
-                w_eff,
-                "mm3",
-            )
-        )
-    return EffectiveSection(
-        section.designation,
+    return effective_geometry(
+        _geometry(section, welded),
         grade.designation,
-        action,
-        welded,
         f_y,
-        eps,
-        geom.area,
-        solved.area_eff,
-        w_el,
-        w_eff,
-        e_major,
-        e_minor,
-        solved.iterations,
-        solved.converged,
-        plates,
-        tuple(trace),
-        tuple(notes),
+        steps,
+        notes,
+        action=action,
+        welded=welded,
     )
 
 
 # ---------------------------------------------------------------------------------------------
 # Resistances (8.2.3, 8.2.4) and the check
 # ---------------------------------------------------------------------------------------------
-
-
-def _require_gamma(gamma_m0: float) -> None:
-    if not math.isfinite(gamma_m0) or gamma_m0 <= 0:
-        raise InvalidMaterialError(f"gamma_M0 must be a positive number, got {gamma_m0!r}.")
-
-
-def _gamma_step(gamma_m0: float) -> CalcStep:
-    return _step(
-        "gamma_M0",
-        "Partial factor, typed by the caller",
-        "8.1(1)",
-        "typed by the caller",
-        f"{gamma_m0:g}",
-        gamma_m0,
-        units.DIMENSIONLESS,
-        Source(SourceKind.INPUT, "gamma_m0 argument (8.1(1) NOTE recommends 1,10)"),
-    )
 
 
 def axial_tension_resistance(
@@ -1298,50 +525,28 @@ def _bending(
     cls: int | None,
 ) -> Resistance:
     _require_gamma(gamma_m0)
-    action: Action = "bending_major" if axis == "major" else "bending_minor"
-    c = classify(section, grade, action=action, welded=welded, fy=fy)
-    used = c.section_class if cls is None else cls
+    f_y, steps, notes = _resolve_fy(grade, fy)
     w_pl = section.w_pl_major if axis == "major" else section.w_pl_minor
     w_el = section.w_el_major if axis == "major" else section.w_el_minor
-    notes = list(c.notes)
-    extra: tuple[CalcStep, ...] = ()
-    if used <= 2:
-        modulus, basis, symbol = w_pl, "W_pl f_y", "W_pl"
-        notes.append(
-            "W_pl is the printed plastic modulus S of IS 4923 (corner radii included)."
-            if section.is_hollow
-            else "W_pl is the plastic modulus of the idealised section (sections.py), not printed."
-        )
-    elif used == 3:
-        modulus, basis, symbol = w_el, "W_el f_y", "W_el"
-    else:
-        eff = effective_section(section, grade, action=action, welded=welded, fy=fy)
-        assert eff.w_eff is not None
-        modulus, basis, symbol = eff.w_eff, "W_eff f_y", "W_eff"
-        notes.extend(eff.notes)
-        extra = eff.trace
-    value = modulus * c.fy / gamma_m0
-    name = f"M_c,Rd,{axis}"
-    trace = (
-        *c.trace,
-        *extra,
-        _gamma_step(gamma_m0),
-        _step(
-            name,
-            f"Bending resistance about the {axis} axis, Class {used}",
-            "8.2.4(1)",
-            f"{symbol} f_y / gamma_M0",
-            f"{modulus:.6g} x {c.fy:g} / {gamma_m0:g}",
-            value,
-            units.MOMENT,
-            code("8.2.4(1), Formula (8.8)"),
-        ),
+    w_pl_note = (
+        "W_pl is the printed plastic modulus S of IS 4923 (corner radii included)."
+        if section.is_hollow
+        else "W_pl is the plastic modulus of the idealised section (sections.py), not printed."
     )
-    notes.append(
-        "Class 3 uses W_el f_y; 8.2.1(3) excludes the semi-compact rules of EN 1993-1-1 Annex B."
-    )
-    return Resistance(
-        name, value, units.MOMENT, used, basis, modulus, c.fy, gamma_m0, trace, tuple(notes)
+    return bending_resistance_geometry(
+        _geometry(section, welded),
+        grade.designation,
+        f_y,
+        steps,
+        notes,
+        gamma_m0,
+        axis=axis,
+        w_el=w_el,
+        w_pl=w_pl,
+        w_pl_note=w_pl_note,
+        welded=welded,
+        other=_geometry(section, not welded),
+        cls=cls,
     )
 
 

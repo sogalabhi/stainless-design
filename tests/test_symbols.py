@@ -5,14 +5,15 @@ import pytest
 
 from helpers import GAMMA_M0, NU, OMEGA, grade_material
 from stainless_csm import services
-from stainless_csm.core.enums import SectionType
+from stainless_csm.core.enums import SectionType, StainlessFamily
 from stainless_csm.csm.bending import BendingAxis, DesignAxisMethod, NeutralAxisInput
 from stainless_csm.csm.deformation_capacity import SectionFamily
 from stainless_csm.csm.scope import MemberType
 from stainless_csm.csm.tension import CSMTension, TensionInput
 from stainless_csm.material_models.csm_bilinear import CSMBilinearModel
-from stainless_csm.sections.properties import CustomLink, CustomNode
-from stainless_csm.sections.templates import Fabrication, PlateRole
+from stainless_csm.normal_method.templates import computed_m_c_rd
+from stainless_csm.sections.properties import CustomLink, CustomNode, section_properties
+from stainless_csm.sections.templates import Fabrication, ISection, PlateRole
 from stainless_csm.symbols import (
     README_END,
     README_START,
@@ -70,6 +71,29 @@ def trace_symbols() -> set[str]:
     model = CSMBilinearModel(grade_material("1.4307"))
     tension = CSMTension(TensionInput(model, 1000.0, SectionType.I_SECTION, GAMMA_M0)).calculate()
     found = {s.symbol for s in tension.trace}
+    # 5.1.2.3: the working of f_ya and f_ua of each cold-formed product, and of each family
+    cold_forms = (
+        (StainlessFamily.AUSTENITIC, services.ColdFormedProduct.PRESS_BRAKED),
+        (StainlessFamily.DUPLEX, services.ColdFormedProduct.RHS),
+        (StainlessFamily.FERRITIC, services.ColdFormedProduct.CHS),
+    )
+    for family, product in cold_forms:
+        cold = services.ColdFormedForm(
+            product,
+            3.0,
+            0.2,
+            area=800.0,
+            corner_radius=None,
+            bend_radius_as_2t=True,
+            corners=2,
+            b=50.0,
+            h=100.0,
+            d=100.0,
+        )
+        built = services.build_material(
+            services.MaterialForm(None, 200_000.0, family, 300.0, 600.0, False, cold)
+        )
+        found |= {s.symbol for s in CSMBilinearModel(built).trace}
     geometries = (
         services.GeometryForm(
             services.GeometryKind.PLATES,
@@ -280,6 +304,15 @@ def trace_symbols() -> set[str]:
             bending=services.CombinedAxisForm(tube, 30e3, 40e3, 0.1),
         )
         found |= {s.symbol for s in services.run_combined(model, chs_combined).trace}
+    # M_c,Rd of 8.2.4 for B.18: a Class 1 and a Class 4 template (A_eff, W_eff, rho_p, k_sigma(psi))
+    stocky = ISection(200, 120, 8, 6, Fabrication.ROLLED, r=0)
+    slender = ISection(400, 120, 3, 6, Fabrication.ROLLED, r=0)
+    for i_section in (stocky, slender):
+        props = section_properties(i_section)
+        computed = computed_m_c_rd(
+            i_section, f_y=210.0, gamma_m0=GAMMA_M0, about="y", w_el=props.w_el_y, w_pl=props.w_pl_y
+        )
+        found |= {s.symbol for s in computed.trace}
     # B.1 to B.3: the working of the scope checks (cross-section, lateral-torsional, member limits)
     summary = services.SummaryForm(
         services.MaterialForm("1.4307", 200_000.0),

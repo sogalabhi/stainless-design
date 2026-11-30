@@ -40,7 +40,7 @@
       "name": "Values enhanced by cold-forming",
       "what": "Tick this if f_y and f_u are the averaged values of a cold-formed section, which include the strength gained by cold work.",
       "why": "B.3(3) allows the CSM to use these enhanced values for cold-formed sections.",
-      "where": "Work out f_ya and f_ua as in 5.1.2.3 and enter them as f_y and f_u. Leave this unticked for the values of Table 5.1.",
+      "where": "Work out f_ya and f_ua as in 5.1.2.3 and enter them as f_y and f_u, or use 'Compute f_ya and f_ua' instead. Leave this unticked for the values of Table 5.1.",
       "source": "In EN 1993-1-4 (B.3(3))"
     },
     "sectionType": {
@@ -234,10 +234,10 @@
     },
     "mCRd": {
       "name": "Bending resistance M_c,Rd",
-      "what": "The design bending resistance of the cross-section from 8.2.4, the value the CSM resistance is compared with.",
+      "what": "The design bending resistance of the cross-section from 8.2.4, the value the CSM resistance is compared with. Optional for a section template.",
       "why": "Only B.18 uses it, when 0.2 < λ_LT ≤ 0.4: the resistance is interpolated between M_csm,c,Rd and M_c,Rd.",
-      "where": "8.2.4, the ordinary cross-section bending resistance. It is outside Annex B, so you work it out and give it here.",
-      "source": "Outside EN 1993-1-4: you provide it"
+      "where": "8.2.4, Formula 8.8. A typed value wins. Left out, a section template gets it from the class of 7.5 and W_pl, W_el or W_eff; other sections need it typed.",
+      "source": "In EN 1993-1-4 (8.2.4)"
     },
     "kSigmaBending": {
       "name": "Plate buckling factor k_σ in bending",
@@ -462,6 +462,55 @@
       "why": "M4 and M5 require the fifth percentile E = 191 000 N/mm². The program warns when your E differs; it never replaces it.",
       "where": "7.4.3.3(4) and 7.4.3.4(3). Your choice; left empty, a note reminds you of the requirement.",
       "source": "In EN 1993-1-4 (7.4.3.3(4), 7.4.3.4(3))"
+    },
+    "coldFormed": {
+      "name": "Compute f_ya and f_ua (5.1.2.3)",
+      "what": "Tick this to have f_ya and f_ua calculated from the product and its dimensions, instead of typing them in as f_y and f_u.",
+      "why": "B.3(3) lets the CSM use f_ya and f_ua of a cold-formed section. The working (Tables 5.3 and 5.4) is shown at the head of the calculation.",
+      "where": "5.1.2.3, Tables 5.3 and 5.4, for press braked sections, RHS and CHS. f_y and f_u are those of the grade or custom values above. Do not also tick the typed option.",
+      "source": "In EN 1993-1-4 (5.1.2.3)"
+    },
+    "coldProduct": {
+      "name": "Cold-formed product",
+      "what": "Which product the section is: a press braked open section, a cold-formed rectangular hollow section or a cold-formed circular hollow section.",
+      "why": "Table 5.3 gives a different enhancement for each. Hot rolled, welded and other sections are not enhanced by this rule.",
+      "where": "Your fabrication route. 5.1.2.3(2) gives rules for these three products only; CP350 and CP500 material is excluded (5.1.2.3(1)).",
+      "source": "In EN 1993-1-4 (5.1.2.3(2))"
+    },
+    "coldThickness": {
+      "name": "Thickness t of the formed section",
+      "what": "The wall or plate thickness of the cold-formed section.",
+      "why": "It sets the forming strains ε_c, ε_f and ε_CHS and the corner area A_c of Table 5.3.",
+      "where": "The manufacturer's section table or the drawings. The standard gives no values.",
+      "source": "Outside EN 1993-1-4: you provide it"
+    },
+    "elongation": {
+      "name": "Elongation after fracture ε_fr",
+      "what": "The elongation after fracture of the steel, as a fraction (0.45 for 45 %).",
+      "why": "Table 5.3 limits the ultimate strain ε_u to it. It often governs, so it changes f_ya.",
+      "where": "The product standard or the mill certificate. EN 1993-1-4 gives no value and the tool does not assume one.",
+      "source": "Outside EN 1993-1-4: you provide it"
+    },
+    "bendRadius": {
+      "name": "Internal bend radius r",
+      "what": "The internal radius of the 90 degree corners of a press braked section or RHS. Or choose r = 2 t.",
+      "why": "It sets the corner forming strain ε_c = t / (2 (2 r + t)): a tighter bend hardens the corner more.",
+      "where": "The fabrication drawing. Table 5.3 allows r = 2 t where r is not known; that is a choice you tick, never a default.",
+      "source": "In EN 1993-1-4 (Table 5.3)"
+    },
+    "corners": {
+      "name": "Number of corners n_c",
+      "what": "The number of 90 degree corners of a press braked section (an RHS always has four).",
+      "why": "It gives the corner area A_c, and so the weight of the enhanced corners in the average f_ya.",
+      "where": "Count the bends on the drawing. Table 5.3 defines n_c as the number of 90 degree corners in the section.",
+      "source": "In EN 1993-1-4 (Table 5.3)"
+    },
+    "coldArea": {
+      "name": "Gross area A of the formed section",
+      "what": "The gross cross-sectional area of the press braked section or RHS.",
+      "why": "f_ya is the average over this area, with the corners weighted by A_c / A.",
+      "where": "The section table or the drawing; the tool does not know the shape of a press braked section. Not needed for a CHS.",
+      "source": "Outside EN 1993-1-4: you provide it"
     }
   }
 }

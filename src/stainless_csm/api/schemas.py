@@ -25,7 +25,37 @@ class GraphView(StrEnum):
     TRUE_SCALE = "true_scale"
 
 
+class ColdFormedProductKey(StrEnum):
+    PRESS_BRAKED = "press_braked"
+    RHS = "rhs"
+    CHS = "chs"
+
+
 # --- requests --------------------------------------------------------------------------
+
+
+class ColdFormedInput(BaseModel):
+    """Compute f_ya and f_ua from 5.1.2.3 (Tables 5.3 and 5.4) for a cold-formed product (B.3(3)).
+
+    The basic f_y and f_u are those of the grade, or the custom fy and fu. Which fields are needed
+    depends on the product; a missing one is reported by name, nothing is assumed.
+    """
+
+    product: ColdFormedProductKey
+    thickness: float = Field(description="t [mm]")
+    elongation_after_fracture: float | None = Field(
+        default=None,
+        description="Elongation after fracture of the product standard, as a fraction (0.45)",
+    )
+    area: float | None = Field(default=None, description="Gross area A [mm2] (press braked, RHS)")
+    corner_radius: float | None = Field(default=None, description="Internal bend radius r [mm]")
+    bend_radius_as_2t: bool = Field(
+        default=False, description="Table 5.3: take r = 2 t where r is not known"
+    )
+    corners: int | None = Field(default=None, description="n_c of a press braked section")
+    b: float | None = Field(default=None, description="RHS outer width [mm]")
+    h: float | None = Field(default=None, description="RHS outer depth [mm]")
+    d: float | None = Field(default=None, description="CHS outer diameter [mm]")
 
 
 class MaterialInput(BaseModel):
@@ -37,6 +67,10 @@ class MaterialInput(BaseModel):
     fu: float | None = Field(default=None, description="Ultimate strength [N/mm2], custom only")
     elastic_modulus: float = Field(description="E [N/mm2], an input")
     enhanced: bool = Field(default=False, description="Custom values enhanced by cold-forming")
+    cold_formed: ColdFormedInput | None = Field(
+        default=None,
+        description="Compute f_ya and f_ua from 5.1.2.3 (not together with `enhanced`)",
+    )
 
     @model_validator(mode="after")
     def custom_material_needs_all_values(self) -> Self:
@@ -94,6 +128,12 @@ class MaterialOut(BaseModel):
     elastic_modulus: float
     source: str
     note: str | None
+    cold_formed_product: str | None = Field(
+        default=None, description="Set when fy and fu are f_ya and f_ua computed by 5.1.2.3"
+    )
+    basic_fy: float | None = Field(default=None, description="f_y before 5.1.2.3 [N/mm2]")
+    basic_fu: float | None = Field(default=None, description="f_u before 5.1.2.3 [N/mm2]")
+    cold_formed_notes: list[str] = Field(default_factory=list)
 
 
 class ModelValuesOut(BaseModel):
@@ -764,8 +804,9 @@ class BendingCase(BaseModel):
     lambda_lt: float = Field(description="Relative slenderness for lateral-torsional buckling")
     m_c_rd: float | None = Field(
         default=None,
-        description="M_c,Rd from 8.2.4 [N mm], an input, needed only for 0.2 < lambda_LT <= 0.4 "
-        "(Formula B.18)",
+        description="M_c,Rd from 8.2.4 [N mm], needed only for 0.2 < lambda_LT <= 0.4 (Formula "
+        "B.18). Typed, it wins; left out, it is computed for a section template (classification "
+        "of 7.5, effective widths of 8.2.2, Formula 8.8) and the response says so",
     )
     neutral_axis: NeutralAxisRequest | None = Field(
         default=None,
@@ -831,7 +872,19 @@ class BendingResponse(BaseModel):
     plastic_moment: float = Field(description="W_pl f_y / gamma_M0 [N mm], a reference line")
     resistance: float = Field(description="M_csm,c,Rd [N mm]")
     m_c_rd: float | None = Field(
-        description="M_c,Rd from 8.2.4 as typed [N mm]; only for 0.2 < lambda_LT <= 0.4"
+        description="M_c,Rd from 8.2.4 [N mm], typed or computed; only for 0.2 < lambda_LT <= 0.4"
+    )
+    m_c_rd_source: Literal["typed", "computed"] | None = Field(
+        default=None, description="Where M_c,Rd came from; a typed value always wins"
+    )
+    m_c_rd_class: int | None = Field(
+        default=None,
+        description="Section class (7.5) behind a computed M_c,Rd: 1 or 2 gives W_pl, 3 gives "
+        "W_el, 4 gives W_eff in Formula 8.8",
+    )
+    m_c_rd_basis: str | None = Field(
+        default=None,
+        description="The Formula 8.8 product behind a computed M_c,Rd, for example 'W_pl f_y'",
     )
     interpolated_resistance: float | None = Field(
         description="M_csm,int,Rd [N mm], Formula B.18; only for 0.2 < lambda_LT <= 0.4"
@@ -912,7 +965,8 @@ class CombinedAxisRequest(BaseModel):
     lambda_lt: float = Field(description="Relative slenderness for lateral-torsional buckling")
     m_c_rd: float | None = Field(
         default=None,
-        description="M_c,Rd from 8.2.4 [N mm], an input, needed only for 0.2 < lambda_LT <= 0.4",
+        description="M_c,Rd from 8.2.4 [N mm], needed only for 0.2 < lambda_LT <= 0.4. Typed, it "
+        "wins; left out, it is computed for a section template",
     )
 
 

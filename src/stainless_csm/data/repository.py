@@ -90,6 +90,41 @@ def strain_hardening_exponent_for(family: StainlessFamily) -> float:
 
 
 @dataclass(frozen=True, slots=True)
+class ColdFormedParameters:
+    """The numbers printed in Tables 5.3 and 5.4 of EN 1993-1-4:2025, 5.1.2.3."""
+
+    enhancement_factor: float  # 0,85 in f_yc, f_yf and f_yCHS
+    proof_strain_offset: float  # 0,002 in epsilon_p0,2
+    flat_strain_thickness_divisor: float  # 900 in epsilon_f = t/900 + ...
+    rhs_corner_extra_area_factor: float  # 4 in A_c = ... + 4 n_c t^2
+    rhs_corners: int  # four 90 degree corners of a rectangular hollow section
+    bend_radius_factor_if_unknown: float  # r may be taken as 2t if not known
+    ultimate_strain_factor: dict[StainlessFamily, float]  # epsilon_u = k (1 - f_y/f_u)
+    fua_constant: dict[StainlessFamily, float]  # Table 5.4: f_ua = f_ya / (c + s f_ya / E)
+    fua_slope: dict[StainlessFamily, float]
+
+
+@cache
+def cold_formed_parameters() -> ColdFormedParameters:
+    """Tables 5.3 and 5.4 (5.1.2.3): the parameters of the average strengths f_ya and f_ua."""
+    raw = _read_json("cold_formed_strength.json")
+    t53, t54 = raw["table_5_3"], raw["table_5_4"]
+    return ColdFormedParameters(
+        enhancement_factor=float(t53["enhancement_factor"]),
+        proof_strain_offset=float(t53["proof_strain_offset"]),
+        flat_strain_thickness_divisor=float(t53["flat_strain_thickness_divisor"]),
+        rhs_corner_extra_area_factor=float(t53["rhs_corner_extra_area_factor"]),
+        rhs_corners=int(t53["rhs_corners"]),
+        bend_radius_factor_if_unknown=float(t53["bend_radius_factor_if_unknown"]),
+        ultimate_strain_factor={
+            family: float(t53["ultimate_strain_factor"][family.value]) for family in StainlessFamily
+        },
+        fua_constant={family: float(t54[family.value]["constant"]) for family in StainlessFamily},
+        fua_slope={family: float(t54[family.value]["slope"]) for family in StainlessFamily},
+    )
+
+
+@dataclass(frozen=True, slots=True)
 class BendingParameterRow:
     """One printed row of Table B.2, the CSM bending parameter α."""
 

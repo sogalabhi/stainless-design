@@ -155,6 +155,7 @@ class CSMBilinearModel(MaterialModel):
         stress = r"\,\mathrm{N/mm^2}"
         return CalcTrace(
             [
+                *m.derivation,
                 step(
                     "E",
                     "modulus of elasticity (input)",

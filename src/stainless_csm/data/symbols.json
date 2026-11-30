@@ -41,13 +41,223 @@
       "symbol": "f_ya, f_ua",
       "latex": "f_{ya},\\ f_{ua}",
       "name": "Average strengths of cold-formed sections",
-      "meaning": "Yield and ultimate strength raised by cold-forming; may replace f_y and f_u (B.3(3)); an input.",
+      "meaning": "Yield and ultimate strength raised by cold-forming; may replace f_y and f_u (B.3(3)); typed or computed (5.1.2.3).",
       "unit": "N/mm²",
       "clause": "B.3(3)",
       "topics": [
         "material"
       ],
-      "detail": "Cold-forming (press braking, rolling, drawing) hardens the corners and sometimes the flats of a section, raising its strength above the plain sheet values. B.3(3) allows the raised values f_ya and f_ua to replace f_y and f_u when they are known. In this tool they are simply typed in as custom values; they are not computed here.",
+      "detail": "Cold-forming (press braking, rolling, drawing) hardens the corners and sometimes the flats of a section, raising its strength above the plain sheet values. B.3(3) allows the raised values f_ya and f_ua to replace f_y and f_u. In this tool you either type them as custom values, or choose \"compute from 5.1.2.3\" and give the product dimensions: the working (Tables 5.3 and 5.4) is then shown.",
+      "diagram": "csm_curve"
+    },
+    {
+      "group": "Cold-formed sections (5.1.2.3)",
+      "symbol": "ε_p0.2",
+      "latex": "\\varepsilon_{p0.2}",
+      "name": "Strain at the 0,2 % proof strength",
+      "meaning": "0,002 + f_y / E: the total strain at the proof strength, the start of the enhancement curve.",
+      "unit": "-",
+      "clause": "5.1.2.3, Table 5.3",
+      "topics": [
+        "material"
+      ],
+      "detail": "Table 5.3 describes the strain hardening of the basic material by a power law that starts at the 0,2 % proof strength. This is the strain there: the plastic offset of 0,002 plus the elastic strain f_y/E. The forming strains of the corners and flats are compared with it.",
+      "diagram": "csm_curve"
+    },
+    {
+      "group": "Cold-formed sections (5.1.2.3)",
+      "symbol": "ε_fr",
+      "latex": "\\varepsilon_{fr}",
+      "name": "Elongation after fracture",
+      "meaning": "Elongation after fracture of the product standard; typed. It caps the ultimate strain ε_u.",
+      "unit": "-",
+      "clause": "input",
+      "topics": [
+        "material"
+      ],
+      "detail": "Table 5.3 limits the ultimate strain to the elongation after fracture ε_f of the product standard. This tool calls it ε_fr, because the standard uses ε_f for the strain in the flat faces of a hollow section as well. It is a fact about the product you buy, so you give it; nothing is assumed.",
+      "diagram": "csm_curve"
+    },
+    {
+      "group": "Cold-formed sections (5.1.2.3)",
+      "symbol": "ε_u,cf",
+      "latex": "\\varepsilon_{u}",
+      "name": "Ultimate strain of the enhancement",
+      "meaning": "ε_u = 1 − f_y/f_u (ferritic 0,6 times that), but not more than the elongation ε_fr (Table 5.3).",
+      "unit": "-",
+      "clause": "5.1.2.3, Table 5.3",
+      "topics": [
+        "material"
+      ],
+      "detail": "The ultimate strain of the power law that fixes the enhancement. It is the same expression as Formula B.5 of the CSM with C₃ = 1 (0,6 for ferritic), but here it is limited by the elongation after fracture, so it can differ from the ε_u of the material model.",
+      "diagram": "csm_curve"
+    },
+    {
+      "group": "Cold-formed sections (5.1.2.3)",
+      "symbol": "n_p",
+      "latex": "n_p",
+      "name": "Strain hardening exponent of the enhancement",
+      "meaning": "ln(f_y/f_u) / ln(ε_p0,2/ε_u): the exponent of the power law of Table 5.3.",
+      "unit": "-",
+      "clause": "5.1.2.3, Table 5.3",
+      "topics": [
+        "material"
+      ],
+      "detail": "The power law passes through the proof strength at ε_p0,2 and through f_u at ε_u; n_p is the exponent that makes it do so. It is not the Ramberg-Osgood n of 7.4.3.5. The enhanced strength 0,85 f_y (ε/ε_p0,2 + 1)^n_p is evaluated at the strain induced by forming.",
+      "diagram": "csm_curve"
+    },
+    {
+      "group": "Cold-formed sections (5.1.2.3)",
+      "symbol": "ε_c",
+      "latex": "\\varepsilon_c",
+      "name": "Forming strain in the corners",
+      "meaning": "t / (2 (2 r + t)): the strain induced in the corner regions of a press braked section or RHS.",
+      "unit": "-",
+      "clause": "5.1.2.3, Table 5.3",
+      "topics": [
+        "material"
+      ],
+      "detail": "Bending a plate of thickness t round an internal radius r strains the corner. Table 5.3 gives this strain as t/(2(2r + t)); a tight bend (small r) strains and hardens the corner more. It is the strain at which the enhanced corner strength f_yc is evaluated.",
+      "diagram": "csm_curve"
+    },
+    {
+      "group": "Cold-formed sections (5.1.2.3)",
+      "symbol": "ε_f",
+      "latex": "\\varepsilon_f",
+      "name": "Forming strain in the flat faces of an RHS",
+      "meaning": "t/900 + π t / (2 (b + h − 2 t)): the strain induced in the flat portions of a cold-formed RHS.",
+      "unit": "-",
+      "clause": "5.1.2.3, Table 5.3",
+      "topics": [
+        "material"
+      ],
+      "detail": "Forming a rectangular hollow section from strip (or round tube) also strains the flat faces, a little. Table 5.3 gives that strain as t/900 + πt/(2(b + h − 2t)); it is the strain at which the enhanced flat strength f_yf is evaluated. Press braked sections keep f_y in their flats.",
+      "diagram": "csm_curve"
+    },
+    {
+      "group": "Cold-formed sections (5.1.2.3)",
+      "symbol": "ε_CHS",
+      "latex": "\\varepsilon_{CHS}",
+      "name": "Forming strain in a circular hollow section",
+      "meaning": "t / (2 (d − t)): the strain induced in the wall of a cold-formed circular hollow section.",
+      "unit": "-",
+      "clause": "5.1.2.3, Table 5.3",
+      "topics": [
+        "material"
+      ],
+      "detail": "Rolling a strip into a tube strains the whole wall by about t/(2(d − t)), where d is the outer diameter. Table 5.3 uses it for the enhanced yield strength of the wall, f_yCHS, which is also the average strength f_ya of the section.",
+      "diagram": "csm_curve"
+    },
+    {
+      "group": "Cold-formed sections (5.1.2.3)",
+      "symbol": "f_yc",
+      "latex": "f_{yc}",
+      "name": "Enhanced yield strength of the corners",
+      "meaning": "0,85 f_y (ε_c/ε_p0,2 + 1)^n_p, limited to f_y ≤ f_yc ≤ f_u (Table 5.3).",
+      "unit": "N/mm²",
+      "clause": "5.1.2.3, Table 5.3",
+      "topics": [
+        "material"
+      ],
+      "detail": "The corners of a cold-formed section are hardened by the forming. Table 5.3 gives their yield strength as 0,85 f_y (ε_c/ε_p0,2 + 1)^n_p and states that it lies between f_y and f_u; the tool applies both limits and says so when one governs.",
+      "diagram": "csm_curve"
+    },
+    {
+      "group": "Cold-formed sections (5.1.2.3)",
+      "symbol": "f_yf",
+      "latex": "f_{yf}",
+      "name": "Yield strength of the flat portions",
+      "meaning": "f_y for a press braked section; 0,85 f_y (ε_f/ε_p0,2 + 1)^n_p, limited to f_y and f_u, for an RHS.",
+      "unit": "N/mm²",
+      "clause": "5.1.2.3, Table 5.3",
+      "topics": [
+        "material"
+      ],
+      "detail": "The flats of a press braked section are not worked by the forming, so they keep f_y. In a cold-formed RHS they are strained a little (ε_f), and Table 5.3 gives them a small enhancement between f_y and f_u.",
+      "diagram": "csm_curve"
+    },
+    {
+      "group": "Cold-formed sections (5.1.2.3)",
+      "symbol": "f_yCHS",
+      "latex": "f_{yCHS}",
+      "name": "Enhanced yield strength of a circular hollow section",
+      "meaning": "0,85 f_y (ε_CHS/ε_p0,2 + 1)^n_p, limited to f_y ≤ f_yCHS ≤ f_u (Table 5.3).",
+      "unit": "N/mm²",
+      "clause": "5.1.2.3, Table 5.3",
+      "topics": [
+        "material"
+      ],
+      "detail": "The whole wall of a cold-formed circular hollow section is hardened by the forming strain ε_CHS. Table 5.3 gives its yield strength by the same power law as the corners, and this value is the average f_ya of the section.",
+      "diagram": "csm_curve"
+    },
+    {
+      "group": "Cold-formed sections (5.1.2.3)",
+      "symbol": "n_c",
+      "latex": "n_c",
+      "name": "Number of corners",
+      "meaning": "Number of 90 degree corners in the section; typed for a press braked section (4 for an RHS).",
+      "unit": "-",
+      "clause": "5.1.2.3, Table 5.3",
+      "topics": [
+        "material"
+      ],
+      "detail": "Table 5.3 counts the 90 degree corners of the section, each with the internal radius r. For a press braked section you give the count, because only you know how many bends there are; an RHS has four, which is geometry, not an input.",
+      "diagram": "csm_curve"
+    },
+    {
+      "group": "Cold-formed sections (5.1.2.3)",
+      "symbol": "A_c",
+      "latex": "A_c",
+      "name": "Corner area",
+      "meaning": "n_c π (t/4)(2 r + t) (+ 4 n_c t² for an RHS): the total cross-sectional area of the corners (Table 5.3).",
+      "unit": "mm²",
+      "clause": "5.1.2.3, Table 5.3",
+      "topics": [
+        "material"
+      ],
+      "detail": "The part of the gross area that is hardened as a corner. Table 5.3 gives it as the area of n_c quarter rings, n_c π (t/4)(2r + t), and adds 4 n_c t² for a rectangular hollow section, where the corner zone is taken to extend a little into the flats.",
+      "diagram": "csm_curve"
+    },
+    {
+      "group": "Cold-formed sections (5.1.2.3)",
+      "symbol": "r",
+      "latex": "r",
+      "name": "Internal bend radius",
+      "meaning": "Internal radius of the corners of a press braked section or RHS; typed, or r = 2 t where it is not known (Table 5.3).",
+      "unit": "mm",
+      "clause": "5.1.2.3, Table 5.3",
+      "topics": [
+        "material"
+      ],
+      "detail": "The internal radius of the bend sets the forming strain ε_c: a smaller radius hardens the corner more. Table 5.3 lets you take r = 2 t when it is not known. That is a choice you make in the tool, never a default it makes for you.",
+      "diagram": "csm_curve"
+    },
+    {
+      "group": "Cold-formed sections (5.1.2.3)",
+      "symbol": "f_ya",
+      "latex": "f_{ya}",
+      "name": "Average yield strength",
+      "meaning": "Weighted average of the corner and flat yield strengths of the cold-formed section (Table 5.3).",
+      "unit": "N/mm²",
+      "clause": "5.1.2.3, Table 5.3",
+      "topics": [
+        "material"
+      ],
+      "detail": "The yield strength of the whole section after forming: (f_yc A_c + f_yf (A − A_c)) / A for a press braked section or RHS, f_yCHS for a CHS. B.3(3) lets it replace f_y in the CSM. It is not used for members that are heat treated, or within 50 mm of a weld (5.1.2.1(2)).",
+      "diagram": "csm_curve"
+    },
+    {
+      "group": "Cold-formed sections (5.1.2.3)",
+      "symbol": "f_ua",
+      "latex": "f_{ua}",
+      "name": "Average tensile strength",
+      "meaning": "f_ya / (0,2 + 185 f_ya/E) (ferritic 0,46 and 145): tensile strength of the cold-formed section (Table 5.4).",
+      "unit": "N/mm²",
+      "clause": "5.1.2.3, Table 5.4",
+      "topics": [
+        "material"
+      ],
+      "detail": "The tensile strength that goes with the average yield strength f_ya, by the expression of Table 5.4. B.3(3) lets it replace f_u in the CSM. The table does not cap it at the basic f_u, so the tool uses it as calculated and notes it when it is larger.",
       "diagram": "csm_curve"
     },
     {
@@ -1095,15 +1305,99 @@
       "symbol": "M_c,Rd",
       "latex": "M_{c,Rd}",
       "name": "Bending resistance of the cross-section (8.2.4)",
-      "meaning": "The ordinary design bending resistance of 8.2.4; B.3(1) allows M_csm,c,Rd in its place; an input for B.18.",
+      "meaning": "The ordinary design bending resistance of 8.2.4; B.3(1) allows M_csm,c,Rd in its place; typed, or computed for B.18.",
       "unit": "N mm",
-      "clause": "input; B.3(1), Formula B.3",
+      "clause": "8.2.4, Formula (8.8); B.3(1), Formula B.3",
       "topics": [
         "bending",
         "summary"
       ],
-      "detail": "M_c,Rd comes from 8.2.4, which is outside Annex B, so it is an input where B.18 needs it (0.2 < λ_LT ≤ 0.4). B.3(1) also says M_c,Rd may be replaced by the CSM resistance M_csm,c,Rd (Formula B.3), which is how the summary names the bending result. If M_csm,c,Rd is not greater than M_c,Rd, B.6.3.1(2) gives no CSM resistance and M_c,Rd of 8.2.4 applies.",
+      "detail": "M_c,Rd comes from 8.2.4, which is outside Annex B, but B.18 needs it (0.2 < λ_LT ≤ 0.4). A typed value always wins; left out, it is computed for a section template: the class of 7.5 picks W_pl (Class 1 or 2), W_el (Class 3) or W_eff (Class 4) in Formula (8.8), M_c,Rd = M_Rk / γ_M0, and the working says so. B.3(1) also says M_c,Rd may be replaced by the CSM resistance M_csm,c,Rd (Formula B.3), which is how the summary names the bending result. If M_csm,c,Rd is not greater than M_c,Rd, B.6.3.1(2) gives no CSM resistance and M_c,Rd of 8.2.4 applies.",
       "diagram": "bending"
+    },
+    {
+      "group": "Bending resistance of 8.2.4 (for B.18)",
+      "symbol": "ε",
+      "latex": "\\varepsilon",
+      "name": "Material parameter",
+      "meaning": "The factor sqrt(235 / f_y) that scales every width-to-thickness limit of Tables 7.2 to 7.4.",
+      "unit": "-",
+      "clause": "5.1.5(3), Formula (5.2)",
+      "topics": [
+        "bending"
+      ],
+      "detail": "ε = √(235 / f_y) (Formula 5.2) makes the class limits depend on the strength of the steel: a higher f_y gives a smaller ε and so a stricter limit on c/t. 7.5(1) multiplies it by the numbers of Tables 7.2 to 7.4. It is not the strain ε_y.",
+      "diagram": "plate"
+    },
+    {
+      "group": "Bending resistance of 8.2.4 (for B.18)",
+      "symbol": "class",
+      "latex": "\\text{class}",
+      "name": "Cross-section class",
+      "meaning": "The class (1 to 4) of a part or of the whole section, from c/t against the limits of Tables 7.2 to 7.4.",
+      "unit": "-",
+      "clause": "7.5(1)",
+      "topics": [
+        "bending"
+      ],
+      "detail": "Each compressed part is placed in Class 1, 2, 3 or 4 by its c/t against the limits of Tables 7.2 (internal), 7.3 (outstand) and 7.4 (angles and tubes); a part beyond the Class 3 limit is Class 4. The section takes the highest class of its parts. Class 1 or 2 uses W_pl, Class 3 W_el, Class 4 W_eff in Formula (8.8).",
+      "diagram": "plate"
+    },
+    {
+      "group": "Bending resistance of 8.2.4 (for B.18)",
+      "symbol": "k_σ(ψ)",
+      "latex": "k_{\\sigma}(\\psi)",
+      "name": "Buckling factor of the effective width",
+      "meaning": "The plate buckling factor for the stress ratio ψ of a compressed part, from the SCI Design Manual tables.",
+      "unit": "-",
+      "clause": "8.2.2(5), SCI Design Manual Tables 5.3 and 5.4",
+      "topics": [
+        "bending"
+      ],
+      "detail": "For a Class 4 part the effective width needs k_σ for the stress ratio ψ on that part. The values are those of EN 1993-1-5 Tables 4.1 and 4.2, which are not in the standard set available here; the SCI Design Manual Tables 5.3 and 5.4 reproduce them and are cited in the working. This is not the typed k_σ of B.9.",
+      "diagram": "plate"
+    },
+    {
+      "group": "Bending resistance of 8.2.4 (for B.18)",
+      "symbol": "ρ_p",
+      "latex": "\\rho_p",
+      "name": "Plate reduction factor",
+      "meaning": "The reduction factor of a compressed plate, Formulae 8.1 to 8.4, applied to its width.",
+      "unit": "-",
+      "clause": "8.2.2(5), Formulae (8.1) to (8.4)",
+      "topics": [
+        "bending"
+      ],
+      "detail": "ρ_p scales the compressed width of a Class 4 plate: the strip (1 − ρ_p) of the compressed part is taken out. Formulae (8.3) and (8.4) apply to most sections, (8.1) and (8.2) to welded sections (not laser welded). It is not the ρ of the shear check in 7.12.",
+      "diagram": "plate"
+    },
+    {
+      "group": "Bending resistance of 8.2.4 (for B.18)",
+      "symbol": "A_eff",
+      "latex": "A_{eff}",
+      "name": "Effective area",
+      "meaning": "The gross area less the ineffective strips of the compressed plates (8.2.2).",
+      "unit": "mm²",
+      "clause": "8.2.2(2)",
+      "topics": [
+        "bending"
+      ],
+      "detail": "A_eff is the area that remains after the ineffective strips of the Class 4 plates are removed. In bending it is shown with the effective modulus; the resistance uses W_eff, not A_eff.",
+      "diagram": "section"
+    },
+    {
+      "group": "Bending resistance of 8.2.4 (for B.18)",
+      "symbol": "W_eff",
+      "latex": "W_{eff}",
+      "name": "Effective elastic modulus",
+      "meaning": "The elastic modulus of the effective section, for the weaker bending sense; used for a Class 4 section.",
+      "unit": "mm³",
+      "clause": "8.2.2(2), 8.2.4(1)",
+      "topics": [
+        "bending"
+      ],
+      "detail": "W_eff = I_eff / the distance to the extreme fibre of the effective section, after the ineffective strips are removed and the neutral axis has moved. The stress ratio ψ of each plate is iterated on the effective section. Of the two bending senses the smaller W_eff is kept. Formula (8.8) uses it for a Class 4 section.",
+      "diagram": "section"
     },
     {
       "group": "Bending (B.6.3)",

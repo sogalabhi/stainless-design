@@ -12,7 +12,7 @@ Internal units are always **N, mm, N/mm²**. Conversion to kN happens only when 
 | Clause | Content | Status |
 |---|---|---|
 | B.1, B.2 | Use of the annex, scope: I-sections, channels, T-sections, angles, RHS and CHS that satisfy the B.5 slenderness limits and the member limits of 8.3.2.1(3) and 8.3.3.1(3) | done 2026-11-29 (backend; website not yet): `POST /api/v1/summary` returns one check each for the section type (the six shapes; a custom drawing that is none of them, or disagrees with the chosen type, is "outside B.2" with the reason), the cross-section slenderness of each load case against the B.5 limit (1.60 plates, 0.60 tubes), lateral-torsional buckling (λ_LT ≤ 0.4) and flexural buckling per axis (λ̄ ≤ λ̄0 of **Table 8.3**, from `data/member_slenderness.json`, by member type, axis and steel family). Each check is *satisfied*, *not satisfied* or *not checked* (a status, not a refusal) with the reason and clause. The member type (Table 8.3) and λ̄ for each axis (member design, N_cr) are typed, no default; without them the check says "not checked: give λ̄ (member design, 8.3.2.1)". **B.2 cites "8.3.3.1(3)" but the printed clause is 8.3.3(3)**; the checks name the printed clause and say so |
-| B.3 | General: CSM resistances replace 8.2 resistances; cold-formed f_ya, f_ua may be used | done 2026-11-29 (backend; website not yet): `POST /api/v1/summary` runs every load case whose inputs are complete (tension, compression, bending about each axis, combined) and names each result as B.3(1) does: N_t,Rd = N_csm,t,Rd (B.1), N_c,Rd = N_csm,c,Rd (B.2), M_c,Rd = M_csm,c,Rd (B.3), and the B.6.4 criterion in place of EN 1993-1-1:2022, 8.2.9 (B.3(2)). A case is *computed*, *not applicable* (with the reason), *waiting for inputs* (which ones) or *invalid* (the message); none stops the others. f_ya and f_ua are still typed as custom enhanced values; the summary notes B.3(3) when they are used |
+| B.3 | General: CSM resistances replace 8.2 resistances; cold-formed f_ya, f_ua may be used | done 2026-11-29 (backend; website not yet): `POST /api/v1/summary` runs every load case whose inputs are complete (tension, compression, bending about each axis, combined) and names each result as B.3(1) does: N_t,Rd = N_csm,t,Rd (B.1), N_c,Rd = N_csm,c,Rd (B.2), M_c,Rd = M_csm,c,Rd (B.3), and the B.6.4 criterion in place of EN 1993-1-1:2022, 8.2.9 (B.3(2)). A case is *computed*, *not applicable* (with the reason), *waiting for inputs* (which ones) or *invalid* (the message); none stops the others. f_ya and f_ua are either typed as custom enhanced values, or computed from 5.1.2.3 (Tables 5.3 and 5.4: press braked sections, cold-formed RHS and CHS) by giving the product, t, r (or r = 2 t as an explicit choice), n_c, A, b, h or d and the elongation after fracture, with the working at the head of every calculation (`material.cold_formed` on any route); the table parameters are data in `data/cold_formed_strength.json`. The summary notes B.3(3) either way, and says which |
 | decision path | not a clause: the "which rule applies?" map (docs/ui-redesign-plan.md, 2a) | done 2026-11-29 (backend): every result of tension, compression, bending and combined carries `decision_path`, a list of plain questions with the answer, clause and source (for example "Is the beam braced against twisting? λ_LT = 0.3" → "Partly: 0.2 < λ_LT ≤ 0.4, so the gain is reduced" → B.6.3.1(2), B.18), built by the engine from the branch it took and never re-derived by a front end. The summary carries them per case |
 | B.4 | Material model: Formulas B.4, B.5, Table B.1, Figure B.1 | done |
 | B.5.1 | Base curves, Formulas B.6 (flat plates) and B.7 (circular hollow sections), with the Ω cap | done |
@@ -22,7 +22,7 @@ Internal units are always **N, mm, N/mm²**. Conversion to kN happens only when 
 | B.6.1 | Tension, Formulas B.12 to B.14 (resistance only; no force check) | done |
 | B.6.2 | Compression, Formulas B.15 to B.17 (resistance only; no force check) | done |
 | B.6.3.1(1), B.6.3.2 | Bending about an axis of symmetry, Formulas B.19 and B.20, Table B.2 (resistance only; no moment check) | done (phase 2): I-section (major, minor), rectangular and circular hollow sections, channel (major), T-section (minor); λ_LT up to 0.2 |
-| B.6.3.1(2) | Interpolation, Formula B.18, for 0.2 < λ_LT ≤ 0.4 | done: M_c,Rd of 8.2.4 is an input (needed only in this range); if M_csm,c,Rd is not greater than M_c,Rd the tool says there is no CSM resistance (use 8.2.4). λ_LT above 0.4 is refused (B.6.3.1 does not apply; use 8.2.4) |
+| B.6.3.1(2), 8.2.4 | Interpolation, Formula B.18, for 0.2 < λ_LT ≤ 0.4, with M_c,Rd of 8.2.4 | done: a typed M_c,Rd wins; left out, it is computed for a section template (7.5 classification with Tables 7.2 to 7.4, 8.2.2(5) effective widths for Class 4, Formula 8.8 with W_pl, W_el or W_eff; γ_M0 and f_y as in the run) and the working says `M_c,Rd [8.2.4, computed]`, with the class. The code is in `src/stainless_csm/normal_method/` (the comparison study uses the same rules). The six templates: I, channel, T, angle (Class 3 at best; Class 4 not iterated), RHS, CHS (Class 4 refused, 8.2.2(6) and Table 7.4 point to EN 1993-1-6). A section given as plates, a critical stress or drawn nodes has no plates to classify: M_c,Rd stays a typed input and the message says why. Class 4 uses k_σ(ψ) from the SCI Design Manual Tables 5.3 and 5.4, because EN 1993-1-5 is not available (flagged in the working). If M_csm,c,Rd is not greater than M_c,Rd the tool says there is no CSM resistance (use 8.2.4). λ_LT above 0.4 is refused (B.6.3.1 does not apply; use 8.2.4) |
 | B.6.3.3 | Bending about an axis that is not one of symmetry (channel minor, T-section major, angles) | done 2026-11-29 (backend; website fields not yet): ε_csm,t from a linear strain distribution, ε_csm,max, then B.19 or B.20 with W_el for the fibre that yields first. Typed inputs: depth along the bending direction, elastic neutral axis, plastic neutral axis (midway method only) and the design-axis method (midway, or equilibrium after Gere and Timoshenko, 10.7; the equilibrium route is not built for angles). B.18 applies on top |
 | B.6.4.1 | Combined bending and axial compression, rectangular hollow sections, Formulae B.21 to B.24 (B.21 or B.22 for one axis, B.23 for biaxial bending, B.24 for λ_p,cs above 0.60) | done 2026-11-29 (backend; website not yet): `POST /api/v1/combined` runs B.5 and B.6.2 in compression and B.5 and B.6.3 about each axis with a moment, then the criterion. N_Ed (compression only), M_y,Ed and M_z,Ed are typed; n_csm of 1 or more is "not satisfied" with the reason. b, h and t come from the template, the detected custom section, or typed values. **B.6.4 is the one place where a verdict (satisfied or not satisfied) is shown, and it is the Annex B criterion alone, not member buckling (8.3).** The response also carries the points of the interaction curves |
 | B.6.4.2 | Combined loading, I-sections: B.25 (major axis), B.26 and B.27 (minor axis), B.23 with α_csm,y = 2 and α_csm,z = 5 n_csm (not below 1), B.24 for λ_p,cs above 0.60 | done 2026-11-29 (backend; website not yet): the same `POST /api/v1/combined` with `section_type` "I-section". The flange width b and thickness t_f of a = (A − 2 b t_f) / A come from the template, or a drawn I with equal flanges, or are typed (`i_b`, `i_t_f`); for unequal flanges the tool asks you to type them, because the standard does not say which flange. B.25 is applied as a cap at M_csm,y,Rd (the standard prints "<"); n_csm of 1 or more (where B.27 gives zero) is "not satisfied" with the reason. Same verdict label: the Annex B criterion alone |
@@ -52,7 +52,7 @@ argument). The working shows such a value as "input", never as a clause.
 | σ_1,Ed,ser, σ_2,Ed,ser, σ_com,Ed,ser, σ_cr,dist, the deflection computed with E (serviceability) | 9.1(3), 9.2 |
 | L_b,cs and the element strains of the plastic zone analysis; the analysis method M4, M5 or other | 7.4.3.3(4), 7.4.3.4(3), 7.4.3.5(4), (5) |
 | λ_LT | B.6.3.1 (the gate: up to 0.2 B.19 and B.20, 0.2 to 0.4 B.18, above 0.4 not applicable) |
-| M_c,Rd | 8.2.4 (outside Annex B; needed only for 0.2 < λ_LT ≤ 0.4, B.18) |
+| M_c,Rd | 8.2.4 (outside Annex B; needed only for 0.2 < λ_LT ≤ 0.4, B.18). Typed, it wins; left out, it is computed from the section template by 7.5, 8.2.2(5) and Formula 8.8 |
 | Member type (Table 8.3), and λ̄ about each axis from member design | B.2: λ̄ ≤ λ̄0 (8.3.2.1(3)); optional, "not checked" without them |
 | k_σ of each plate role for **bending** about the chosen axis (or a typed σ_cr,cs for bending), separate from the compression ones | B.9 for the section in bending |
 | Area A | B.12, B.15, B.16, B.21, B.22 (a_w, a_f) |
@@ -60,7 +60,8 @@ argument). The working shows such a value as "input", never as a clause.
 | b, h, t of a rectangular hollow section, when neither a template nor a drawing gives them | B.21, B.22 |
 | b and t_f of an I-section, when neither a template nor an equal-flange drawing gives them (always for unequal flanges) | B.25 to B.27 (a) |
 | "Section has holes" (tension only; B.6.2 has no holes clause) | B.12 |
-| f_y, f_u and the family (or f_ya, f_ua when cold-formed, B.3(3)) | B.4 |
+| f_y, f_u and the family (or f_ya, f_ua when cold-formed, B.3(3), typed or computed from 5.1.2.3) | B.4 |
+| For f_ya, f_ua computed from 5.1.2.3: the product, t, the elongation after fracture, and A, r (or r = 2 t), n_c, b, h or d as the product needs | B.3(3), Tables 5.3, 5.4 |
 
 Table 8.3 (λ̄0, the member limits that B.2 refers to) is a second lookup from the same standard, in
 `data/member_slenderness.json`. Apart from it, the only lookup that is not an Annex B formula is the grade library (Table 5.1, with corrosion
@@ -99,7 +100,32 @@ generated from it (`python -m stainless_csm.symbols`) and a test keeps the two i
 |---|---|---|---|
 | f_y | Yield strength: The 0.2 % proof strength: the stress where the steel starts to yield; an input. | N/mm² | input |
 | f_u | Ultimate tensile strength: The highest stress the steel reaches before it fails; an input. | N/mm² | input |
-| f_ya, f_ua | Average strengths of cold-formed sections: Yield and ultimate strength raised by cold-forming; may replace f_y and f_u (B.3(3)); an input. | N/mm² | B.3(3) |
+| f_ya, f_ua | Average strengths of cold-formed sections: Yield and ultimate strength raised by cold-forming; may replace f_y and f_u (B.3(3)); typed or computed (5.1.2.3). | N/mm² | B.3(3) |
+
+**Cold-formed sections (5.1.2.3)**
+
+| Symbol | Meaning | Unit | Clause |
+|---|---|---|---|
+| ε_p0.2 | Strain at the 0,2 % proof strength: 0,002 + f_y / E: the total strain at the proof strength, the start of the enhancement curve. | - | 5.1.2.3, Table 5.3 |
+| ε_fr | Elongation after fracture: Elongation after fracture of the product standard; typed. It caps the ultimate strain ε_u. | - | input |
+| ε_u,cf | Ultimate strain of the enhancement: ε_u = 1 − f_y/f_u (ferritic 0,6 times that), but not more than the elongation ε_fr (Table 5.3). | - | 5.1.2.3, Table 5.3 |
+| n_p | Strain hardening exponent of the enhancement: ln(f_y/f_u) / ln(ε_p0,2/ε_u): the exponent of the power law of Table 5.3. | - | 5.1.2.3, Table 5.3 |
+| ε_c | Forming strain in the corners: t / (2 (2 r + t)): the strain induced in the corner regions of a press braked section or RHS. | - | 5.1.2.3, Table 5.3 |
+| ε_f | Forming strain in the flat faces of an RHS: t/900 + π t / (2 (b + h − 2 t)): the strain induced in the flat portions of a cold-formed RHS. | - | 5.1.2.3, Table 5.3 |
+| ε_CHS | Forming strain in a circular hollow section: t / (2 (d − t)): the strain induced in the wall of a cold-formed circular hollow section. | - | 5.1.2.3, Table 5.3 |
+| f_yc | Enhanced yield strength of the corners: 0,85 f_y (ε_c/ε_p0,2 + 1)^n_p, limited to f_y ≤ f_yc ≤ f_u (Table 5.3). | N/mm² | 5.1.2.3, Table 5.3 |
+| f_yf | Yield strength of the flat portions: f_y for a press braked section; 0,85 f_y (ε_f/ε_p0,2 + 1)^n_p, limited to f_y and f_u, for an RHS. | N/mm² | 5.1.2.3, Table 5.3 |
+| f_yCHS | Enhanced yield strength of a circular hollow section: 0,85 f_y (ε_CHS/ε_p0,2 + 1)^n_p, limited to f_y ≤ f_yCHS ≤ f_u (Table 5.3). | N/mm² | 5.1.2.3, Table 5.3 |
+| n_c | Number of corners: Number of 90 degree corners in the section; typed for a press braked section (4 for an RHS). | - | 5.1.2.3, Table 5.3 |
+| A_c | Corner area: n_c π (t/4)(2 r + t) (+ 4 n_c t² for an RHS): the total cross-sectional area of the corners (Table 5.3). | mm² | 5.1.2.3, Table 5.3 |
+| r | Internal bend radius: Internal radius of the corners of a press braked section or RHS; typed, or r = 2 t where it is not known (Table 5.3). | mm | 5.1.2.3, Table 5.3 |
+| f_ya | Average yield strength: Weighted average of the corner and flat yield strengths of the cold-formed section (Table 5.3). | N/mm² | 5.1.2.3, Table 5.3 |
+| f_ua | Average tensile strength: f_ya / (0,2 + 185 f_ya/E) (ferritic 0,46 and 145): tensile strength of the cold-formed section (Table 5.4). | N/mm² | 5.1.2.3, Table 5.4 |
+
+**Material and the CSM model (B.4)**
+
+| Symbol | Meaning | Unit | Clause |
+|---|---|---|---|
 | E | Modulus of elasticity: Stiffness of the elastic range, the slope of the first line; an input. | N/mm² | input |
 | ν | Poisson's ratio: Ratio of lateral to axial strain in the elastic range; an input. | - | input |
 | ε_y | Yield strain: Elastic strain at the yield strength, f_y / E. | - | B.4 |
@@ -210,7 +236,23 @@ generated from it (`python -m stainless_csm.symbols`) and a test keeps the two i
 | M_el | Elastic moment: W_el f_y / γ_M0, the moment at first yield; a reference line, equal to Formula B.19 at ε_csm/ε_y = 1.0. | N mm | B.6.3.2, 8.2.4(1) |
 | M_pl | Plastic moment: W_pl f_y / γ_M0, the factor in front of the bracket of Formula B.20; a reference line. | N mm | B.6.3.2, 8.2.4(1) |
 | M_csm,c,Rd | CSM bending resistance: Design value of the CSM bending moment resistance of the cross-section about an axis of symmetry. | N mm | B.6.3.2 |
-| M_c,Rd | Bending resistance of the cross-section (8.2.4): The ordinary design bending resistance of 8.2.4; B.3(1) allows M_csm,c,Rd in its place; an input for B.18. | N mm | input; B.3(1), Formula B.3 |
+| M_c,Rd | Bending resistance of the cross-section (8.2.4): The ordinary design bending resistance of 8.2.4; B.3(1) allows M_csm,c,Rd in its place; typed, or computed for B.18. | N mm | 8.2.4, Formula (8.8); B.3(1), Formula B.3 |
+
+**Bending resistance of 8.2.4 (for B.18)**
+
+| Symbol | Meaning | Unit | Clause |
+|---|---|---|---|
+| ε | Material parameter: The factor sqrt(235 / f_y) that scales every width-to-thickness limit of Tables 7.2 to 7.4. | - | 5.1.5(3), Formula (5.2) |
+| class | Cross-section class: The class (1 to 4) of a part or of the whole section, from c/t against the limits of Tables 7.2 to 7.4. | - | 7.5(1) |
+| k_σ(ψ) | Buckling factor of the effective width: The plate buckling factor for the stress ratio ψ of a compressed part, from the SCI Design Manual tables. | - | 8.2.2(5), SCI Design Manual Tables 5.3 and 5.4 |
+| ρ_p | Plate reduction factor: The reduction factor of a compressed plate, Formulae 8.1 to 8.4, applied to its width. | - | 8.2.2(5), Formulae (8.1) to (8.4) |
+| A_eff | Effective area: The gross area less the ineffective strips of the compressed plates (8.2.2). | mm² | 8.2.2(2) |
+| W_eff | Effective elastic modulus: The elastic modulus of the effective section, for the weaker bending sense; used for a Class 4 section. | mm³ | 8.2.2(2), 8.2.4(1) |
+
+**Bending (B.6.3)**
+
+| Symbol | Meaning | Unit | Clause |
+|---|---|---|---|
 | M_csm,int,Rd | Interpolated CSM bending resistance: Design CSM bending resistance for 0.2 < λ_LT ≤ 0.4, between M_csm,c,Rd and M_c,Rd. | N mm | B.6.3.1(2), Formula B.18 |
 | h_b | Depth along the bending direction: Distance between the extreme tension fibre and the extreme compression fibre; an input. | mm | B.6.3.3(3), input |
 | z_el | Elastic neutral axis position: Distance from the extreme tension fibre to the elastic neutral axis (through the centroid); an input. | mm | B.6.3.3(3), input |
@@ -467,7 +509,7 @@ axis, z-z for the minor one), copied only on a click. The tab shows ε_csm/ε_y,
 formula applied (B.19 below 1.0, B.20 from 1.0) and why, Table B.2 with the row used lit, a chart of M_csm,c,Rd
 against ε_csm/ε_y with W_el f_y / γ_M0 and W_pl f_y / γ_M0 as reference lines and your section as a dot, and an
 illustration of strain and stress across the depth at ε_csm. λ_LT above 0.4 is refused ("B.6.3.1 does not apply;
-use 8.2.4"); the shapes that need B.6.3.3 show "arrives in phase 3". The engine and API already do B.18 (0.2 to 0.4, with M_c,Rd as an input); the tab has no M_c,Rd field yet, so it shows "Please give M_c,Rd" in that range, which is
+use 8.2.4"); the shapes that need B.6.3.3 show "arrives in phase 3". The engine and API already do B.18 (0.2 to 0.4, with M_c,Rd as an input); the tab has no M_c,Rd field yet; for a section template the engine now computes it by 8.2.4 (`m_c_rd_source` in the response), and for any other section it shows "Please give M_c,Rd" in that range, which is
 a case not built yet and not a refusal of the standard.
 
 **Explore** shows stocky against slender live. It uses the same dock inputs as the other tabs and

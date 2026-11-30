@@ -44,6 +44,16 @@ ENHANCED_NOTE = (
 )
 
 
+def computed_note(fya: float, fua: float, extra: tuple[str, ...]) -> list[str]:
+    """B.3(3) where f_y and f_u are f_ya and f_ua computed from 5.1.2.3 (working in the trace)."""
+    return [
+        f"B.3(3): f_y and f_u are replaced by the average enhanced values f_ya = {fya:.1f} N/mm² "
+        f"and f_ua = {fua:.1f} N/mm², computed from 5.1.2.3 (Tables 5.3 and 5.4) for the "
+        "cold-formed product you described; the working is at the head of the calculation.",
+        *extra,
+    ]
+
+
 class ScopeStatus(Enum):
     SATISFIED = "satisfied"
     NOT_SATISFIED = "not satisfied"

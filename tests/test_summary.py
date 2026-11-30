@@ -222,10 +222,26 @@ def test_a_gap_inside_a_case_names_the_missing_input() -> None:
     assert case.reason is not None and "please give" in case.reason
 
 
-def test_bending_in_the_b18_range_waits_for_m_c_rd() -> None:
-    form = services.SummaryForm(material_form(), bending=(bending_form(lambda_lt=0.3),))
+def test_bending_in_the_b18_range_waits_for_m_c_rd_without_a_template() -> None:
+    """A section given as plates has no template to classify: M_c,Rd of 8.2.4 stays an input."""
+    plates = services.GeometryForm(
+        services.GeometryKind.PLATES, plates=(services.PlateForm("web", 100, 5, 23.9),)
+    )
+    form = services.SummaryForm(
+        material_form(),
+        bending=(
+            bending_form(lambda_lt=0.3, deformation=services.DeformationForm(plates, OMEGA, NU)),
+        ),
+    )
     case = by_key(services.run_summary(model(), form))["bending-major"]
     assert case.status is services.CaseStatus.WAITING and case.missing == ("M_c,Rd",)
+    assert case.reason is not None and "section template" in case.reason
+
+
+def test_bending_in_the_b18_range_computes_m_c_rd_for_a_template() -> None:
+    form = services.SummaryForm(material_form(), bending=(bending_form(lambda_lt=0.3),))
+    case = by_key(services.run_summary(model(), form))["bending-major"]
+    assert case.status is services.CaseStatus.COMPUTED
 
 
 def test_an_unsymmetric_bending_waits_for_the_neutral_axis_inputs() -> None:

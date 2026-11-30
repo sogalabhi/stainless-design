@@ -375,8 +375,10 @@ class BendingInput:
     # the section's width along the bending depth, for the neutral axis of the Stage's frames; the
     # resistance does not use it
     profile: WidthProfile | None = None
-    # M_c,Rd of 8.2.4 in N mm: an input, used only by B.18 (0.2 < λ_LT <= 0.4)
+    # M_c,Rd of 8.2.4 in N mm: typed, or computed by the caller (then `m_c_rd_computed` says how);
+    # used only by B.18 (0.2 < λ_LT <= 0.4)
     m_c_rd: float | None = None
+    m_c_rd_computed: str | None = None
     # B.6.3.3: the typed neutral-axis inputs, needed for a shape about an axis that is not one of
     # symmetry (W_el is then the modulus relative to the fibre that yields first)
     neutral_axis: NeutralAxisInput | None = None
@@ -432,6 +434,7 @@ class BendingResult:
     trace: CalcTrace
     # B.18, for 0.2 < λ_LT <= 0.4 only: M_c,Rd as typed and M_csm,int,Rd, both N mm
     m_c_rd: float | None = None
+    m_c_rd_computed: str | None = None  # how M_c,Rd was computed (8.2.4); None when it was typed
     interpolated_resistance: float | None = None
     # B.6.3.3, for a shape about an axis that is not one of symmetry only
     max_strain: MaxStrainResult | None = None
@@ -887,6 +890,7 @@ class CSMBending:
             notes=tuple(notes),
             trace=trace,
             m_c_rd=data.m_c_rd if b18 else None,
+            m_c_rd_computed=data.m_c_rd_computed if b18 else None,
             interpolated_resistance=interpolated,
             max_strain=max_strain,
             decision_path=decision_path,
@@ -1164,17 +1168,37 @@ class CSMBending:
         m_c_rd = data.m_c_rd
         assert m_c_rd is not None  # require_m_c_rd ran first
         moment_unit = r"\,\mathrm{N\,mm}"
-        step(
-            "M_c,Rd",
-            "bending resistance of the cross-section from 8.2.4 (your input; outside Annex B)",
-            "M_c,Rd (8.2.4)",
-            f"{m_c_rd:g}",
-            m_c_rd,
-            units.MOMENT,
-            tex(r"M_{c,Rd} = <v>" + moment_unit, v=m_c_rd),
-            user_input("Entered by the user: the 8.2.4 resistance that B.6.3.1(2) compares with"),
-            clause=_GATE_CLAUSE,
-        )
+        if data.m_c_rd_computed is None:
+            step(
+                "M_c,Rd",
+                "bending resistance of the cross-section from 8.2.4 (your input; outside Annex B)",
+                "M_c,Rd (8.2.4)",
+                f"{m_c_rd:g}",
+                m_c_rd,
+                units.MOMENT,
+                tex(r"M_{c,Rd} = <v>" + moment_unit, v=m_c_rd),
+                user_input(
+                    "Entered by the user: the 8.2.4 resistance that B.6.3.1(2) compares with"
+                ),
+                clause=_GATE_CLAUSE,
+            )
+        else:
+            step(
+                "M_c,Rd",
+                "bending resistance of the cross-section from 8.2.4, computed from the section "
+                f"({data.m_c_rd_computed}); the working is above",
+                "M_c,Rd (8.2.4, computed)",
+                f"{m_c_rd:g}",
+                m_c_rd,
+                units.MOMENT,
+                tex(r"M_{c,Rd} = <v>" + moment_unit, v=m_c_rd),
+                Source(
+                    SourceKind.DERIVED,
+                    "Computed by 8.2.4, Formula (8.8), from the classification of 7.5 and the "
+                    "effective widths of 8.2.2; every step above cites its clause",
+                ),
+                clause=_GATE_CLAUSE,
+            )
         greater = m_csm_c_rd > m_c_rd
         step(
             "M_csm,c,Rd vs M_c,Rd",

@@ -1,0 +1,21 @@
+{
+  "_comment": "EN 1993-1-4:2025, 5.1.2.3: the parameters of Table 5.3 (p.16, average yield strength f_ya of press braked sections and cold-formed hollow sections) and Table 5.4 (p.17, average tensile strength f_ua). Read from the page images, not only the extracted text. Every number printed in the two tables that is not a dimension or a material value of the user is here; the formulas are in materials/cold_formed.py.",
+  "table_5_3": {
+    "enhancement_factor": 0.85,
+    "proof_strain_offset": 0.002,
+    "flat_strain_thickness_divisor": 900,
+    "rhs_corner_extra_area_factor": 4,
+    "rhs_corners": 4,
+    "bend_radius_factor_if_unknown": 2,
+    "ultimate_strain_factor": {
+      "austenitic": 1.0,
+      "duplex": 1.0,
+      "ferritic": 0.6
+    }
+  },
+  "table_5_4": {
+    "austenitic": { "constant": 0.20, "slope": 185 },
+    "duplex": { "constant": 0.20, "slope": 185 },
+    "ferritic": { "constant": 0.46, "slope": 145 }
+  }
+}

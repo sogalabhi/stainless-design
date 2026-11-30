@@ -30,10 +30,34 @@ from stainless_csm.csm.stage import StageFrames
 from stainless_csm.csm.stress_resultants import Resultants
 from stainless_csm.data.repository import GradeRepository, csm_coefficients_for, member_limit_rows
 from stainless_csm.material_models.csm_bilinear import CSMBilinearModel
+from stainless_csm.materials.cold_formed import ColdFormedProduct
 from stainless_csm.materials.material import Material
 from stainless_csm.sections import detect
 from stainless_csm.sections import properties as props
 from stainless_csm.sections.templates import Fabrication, PlateRole, TemplatePlate
+
+_PRODUCTS = {
+    s.ColdFormedProductKey.PRESS_BRAKED: ColdFormedProduct.PRESS_BRAKED,
+    s.ColdFormedProductKey.RHS: ColdFormedProduct.RHS,
+    s.ColdFormedProductKey.CHS: ColdFormedProduct.CHS,
+}
+
+
+def _cold_formed_form(data: s.ColdFormedInput | None) -> services.ColdFormedForm | None:
+    if data is None:
+        return None
+    return services.ColdFormedForm(
+        product=_PRODUCTS[data.product],
+        thickness=data.thickness,
+        elongation_after_fracture=data.elongation_after_fracture,
+        area=data.area,
+        corner_radius=data.corner_radius,
+        bend_radius_as_2t=data.bend_radius_as_2t,
+        corners=data.corners,
+        b=data.b,
+        h=data.h,
+        d=data.d,
+    )
 
 
 def material_form(data: s.MaterialInput) -> services.MaterialForm:
@@ -44,6 +68,7 @@ def material_form(data: s.MaterialInput) -> services.MaterialForm:
         fu=data.fu if data.fu is not None else 500.0,
         elastic_modulus=data.elastic_modulus,
         enhanced=data.enhanced,
+        cold_formed=_cold_formed_form(data.cold_formed),
     )
 
 
@@ -69,6 +94,7 @@ def grades() -> list[s.GradeOut]:
 
 def material_out(material: Material, designation: str | None) -> s.MaterialOut:
     note = services.grade_note(designation) if designation else None
+    info = material.cold_formed
     return s.MaterialOut(
         family=material.family,
         fy=material.fy,
@@ -76,6 +102,10 @@ def material_out(material: Material, designation: str | None) -> s.MaterialOut:
         elastic_modulus=material.elastic_modulus,
         source=material.source,
         note=note,
+        cold_formed_product=info.product if info else None,
+        basic_fy=info.basic_fy if info else None,
+        basic_fu=info.basic_fu if info else None,
+        cold_formed_notes=list(info.notes) if info else [],
     )
 
 

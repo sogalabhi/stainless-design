@@ -260,6 +260,13 @@ def bending(request: s.BendingRequest) -> s.BendingResponse:
         plastic_moment=result.plastic_moment,
         resistance=result.resistance,
         m_c_rd=result.m_c_rd,
+        m_c_rd_source=None
+        if result.m_c_rd is None
+        else ("typed" if outcome.m_c_rd_computed is None else "computed"),
+        m_c_rd_class=None
+        if outcome.m_c_rd_computed is None
+        else outcome.m_c_rd_computed.section_class,
+        m_c_rd_basis=None if outcome.m_c_rd_computed is None else outcome.m_c_rd_computed.basis,
         interpolated_resistance=result.interpolated_resistance,
         design_resistance=result.design_resistance,
         max_strain=mappers.max_strain_out(result),
@@ -268,6 +275,7 @@ def bending(request: s.BendingRequest) -> s.BendingResponse:
         frames=mappers.stage_frames_out(result.frames),
         notes=custom_notes
         + list(outcome.moduli_notes)
+        + ([] if outcome.m_c_rd_computed is None else list(outcome.m_c_rd_computed.notes))
         + list(deformation.notes)
         + list(result.notes),
         trace=mappers.trace_steps(outcome.trace),
