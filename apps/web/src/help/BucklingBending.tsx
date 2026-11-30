@@ -1,6 +1,6 @@
 import { Sym } from "../components/Symbols";
 import { StatusBox } from "../components/ui";
-import { FailureKindsDiagram, MomentRotationDiagram } from "./diagrams";
+import { FailureKindsDiagram, MomentRotationDiagram, NeutralAxisShiftDiagram } from "./diagrams";
 
 const ROWS: { topic: string; is800: string; csm: string }[] = [
   {
@@ -11,12 +11,12 @@ const ROWS: { topic: string; is800: string; csm: string }[] = [
   {
     topic: "Local buckling",
     is800: "Width-to-thickness limits per class. Class 4 sections use effective widths.",
-    csm: "A slenderness λ_cs from σ_cr, then the strain limit ε_csm/ε_y from a continuous base curve (B.5). Built.",
+    csm: "A slenderness λ_cs from σ_cr, then the strain limit ε_csm/ε_y from a continuous base curve (B.5).",
   },
   {
     topic: "Plastic bending",
     is800: "Flat yield: f_y over the full depth gives the plastic moment M_pl for class 1 and 2, and the elastic moment M_el for class 3. No strain hardening.",
-    csm: "The stress follows the hardening line up to ε_csm, so a stocky section can go above M_pl (B.6.3). The resistance formulas are planned; the stress picture is on the Visualise tab.",
+    csm: "The stress follows the hardening line up to ε_csm, so a stocky section can go above M_pl (B.6.3). Formulae B.19 and B.20 give the resistance; the Strain · stress view draws the stress block.",
   },
   {
     topic: "Material curve",
@@ -46,7 +46,7 @@ export function BucklingBending() {
             <dt>Overall buckling</dt>
             <dd>
               The whole member bows sideways under compression. It depends on length and stiffness,
-              not on how thin the walls are. Not part of Annex B and not built in this tool.
+              not on how thin the walls are. Not part of Annex B and not checked in this tool.
             </dd>
           </div>
           <div>
@@ -83,7 +83,7 @@ export function BucklingBending() {
       <section className="help-card" aria-labelledby="bb-forces">
         <h2 id="bb-forces">The forces in the stress block</h2>
         <p>
-          Turn on <strong>Forces</strong> on the Section Stage to see the stress block as two forces, the way
+          The <strong>Strain · stress</strong> view draws the stress block as two forces, the way
           a mechanics-of-materials textbook draws it (Gere &amp; Timoshenko, Fig. 10-4). The compression side
           adds up to one force <Sym text="F_c" /> and the tension side to one force <Sym text="F_t" />. In
           pure bending they are equal, and each acts at the centroid of its part of the block, a distance{" "}
@@ -96,20 +96,11 @@ export function BucklingBending() {
             The website only draws its numbers.
           </li>
           <li>
-            Hover a fibre to see the force that reaches it from the nearer edge and the width of the section
-            there, and hover an arrow to see the parts that make up that force: the elastic core, the yielded
-            zone held at <Sym text="f_y" />, and the hardening above it.
-          </li>
-          <li>
-            The 3D cut shows the same two forces standing at their heights, or the stress volume pulled apart
-            into those parts.
-          </li>
-          <li>
-            This is a picture and a readout. It is never the resistance: <Sym text="M_csm,c,Rd" /> stays the
-            value of Formulae B.19 and B.20, and the moment of the block differs from it a little, for the
-            three reasons listed under the readout.
+            This is a picture. It is never the resistance: <Sym text="M_csm,c,Rd" /> stays the value of
+            Formulae B.19 and B.20, and the moment of the drawn block can differ from it a little.
           </li>
         </ul>
+        <NeutralAxisShiftDiagram />
       </section>
 
       <section className="help-card" aria-labelledby="bb-compare">
@@ -144,19 +135,14 @@ export function BucklingBending() {
       <section className="help-card" aria-labelledby="bb-try">
         <h2 id="bb-try">See it with your own section</h2>
         <p>
-          The <strong>4 · Visualise</strong> tab uses the material and section you enter and redraws
-          everything as you change them: a slider makes the same section thicker or thinner, the
-          3D view puts stocky and slender versions side by side, and the charts show where each one
-          sits on the base curve and on the material curve.
+          The canvas redraws as you change the inputs. The load slider takes the section from unloaded to its strain
+          limit; the Strain · stress view shows the stress block growing, the 3D view shows the member, and the Material
+          and Slenderness views show where the section sits on the material curve and on the base curve.
         </p>
         <ul className="plain">
           <li>
-            The wave size in 3D is only a picture of &quot;more slender, more buckling&quot;. The CSM
-            does not calculate a buckled shape.
-          </li>
-          <li>
-            The bending picture shows stress across the depth, not a moment, because the bending
-            resistance (B.6.3) is not built yet.
+            The wave size in 3D is only a picture of &quot;more slender, more buckling&quot;. The CSM does not calculate a
+            buckled shape.
           </li>
         </ul>
       </section>

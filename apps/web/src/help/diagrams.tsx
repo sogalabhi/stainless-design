@@ -60,7 +60,9 @@ export function Figure({
         <title>{label}</title>
         {children}
       </svg>
-      <figcaption>{renderSymbols(caption)}</figcaption>
+      <figcaption>
+        {renderSymbols(caption.replace(/\s*Not to scale\.?\s*$/, ""))} <span className="dg-tag">Concept, not to scale.</span>
+      </figcaption>
     </figure>
   );
 }
@@ -119,7 +121,7 @@ export function CompareCurvesDiagram() {
   return (
     <Figure
       label="Classic elastic-plastic model compared with the CSM model"
-      caption="Both models are the same up to yield. After that, the classic model stays flat at f_y and the CSM model keeps rising. The shaded gap is strength that stainless steel really has and a stocky section can use, and the classic model leaves it unused. Not to scale."
+      caption="Both models are the same up to yield. After that, the classic model stays flat at f_y and the CSM model keeps rising. The hatched area is strength that stainless steel really has and a stocky section can use, and the classic model leaves it unused. Not to scale."
       width={560}
       height={300}
     >
@@ -157,11 +159,11 @@ export function PlateDiagram() {
           <line x1={280} y1={86 + i * 20} x2={286} y2={92 + i * 20} className="dg-guide" />
         </g>
       ))}
-      <line x1={140} y1={40} x2={140} y2={76} className="dg-line dg-orange" markerEnd={arrow} />
-      <line x1={230} y1={40} x2={230} y2={76} className="dg-line dg-orange" markerEnd={arrow} />
-      <line x1={140} y1={240} x2={140} y2={204} className="dg-line dg-orange" markerEnd={arrow} />
-      <line x1={230} y1={240} x2={230} y2={204} className="dg-line dg-orange" markerEnd={arrow} />
-      <T x={185} y={32} className="dg-text dg-orange-text">compression σ</T>
+      <line x1={140} y1={40} x2={140} y2={76} className="dg-line dg-load" markerEnd={arrow} />
+      <line x1={230} y1={40} x2={230} y2={76} className="dg-line dg-load" markerEnd={arrow} />
+      <line x1={140} y1={240} x2={140} y2={204} className="dg-line dg-load" markerEnd={arrow} />
+      <line x1={230} y1={240} x2={230} y2={204} className="dg-line dg-load" markerEnd={arrow} />
+      <T x={185} y={32} className="dg-text dg-load-text">compression σ</T>
       <line x1={90} y1={262} x2={280} y2={262} className="dg-dim" markerStart={arrow} markerEnd={arrow} />
       <T x={185} y={280}>b̄ (flat width)</T>
 
@@ -244,10 +246,10 @@ export function TensionDiagram() {
       height={290}
     >
       <rect x={60} y={110} width={150} height={44} className="dg-plate" />
-      <line x1={58} y1={132} x2={20} y2={132} className="dg-line dg-orange" markerEnd={arrow} />
-      <line x1={212} y1={132} x2={250} y2={132} className="dg-line dg-orange" markerEnd={arrow} />
-      <T x={30} y={104} className="dg-text dg-orange-text">N</T>
-      <T x={240} y={104} className="dg-text dg-orange-text">N</T>
+      <line x1={58} y1={132} x2={20} y2={132} className="dg-line dg-pull" markerEnd={arrow} />
+      <line x1={212} y1={132} x2={250} y2={132} className="dg-line dg-pull" markerEnd={arrow} />
+      <T x={30} y={104} className="dg-text dg-pull-text">N</T>
+      <T x={240} y={104} className="dg-text dg-pull-text">N</T>
       <line x1={135} y1={96} x2={135} y2={168} className="dg-guide dg-dash" />
       <T x={135} y={190}>area A</T>
       <T x={135} y={220} className="dg-text dg-muted">resistance N_csm,t,Rd = A f_csm,t / γ_M0</T>
@@ -281,10 +283,10 @@ export function CompressionDiagram() {
       height={290}
     >
       <rect x={60} y={90} width={150} height={44} className="dg-plate" />
-      <line x1={20} y1={112} x2={58} y2={112} className="dg-line dg-orange" markerEnd={arrow} />
-      <line x1={250} y1={112} x2={212} y2={112} className="dg-line dg-orange" markerEnd={arrow} />
-      <T x={30} y={104} className="dg-text dg-orange-text">N</T>
-      <T x={240} y={104} className="dg-text dg-orange-text">N</T>
+      <line x1={20} y1={112} x2={58} y2={112} className="dg-line dg-load" markerEnd={arrow} />
+      <line x1={250} y1={112} x2={212} y2={112} className="dg-line dg-load" markerEnd={arrow} />
+      <T x={30} y={104} className="dg-text dg-load-text">N</T>
+      <T x={240} y={104} className="dg-text dg-load-text">N</T>
       <line x1={135} y1={76} x2={135} y2={148} className="dg-guide dg-dash" />
       <T x={135} y={172}>area A</T>
       <T x={135} y={202} className="dg-text dg-muted">resistance N_csm,Rd</T>
@@ -319,8 +321,8 @@ export function BendingDiagram() {
       <rect x={50} y={184} width={90} height={14} className="dg-plate" />
       <line x1={30} y1={139} x2={160} y2={139} className="dg-guide dg-dash" />
       <T x={170} y={143} anchor="start" className="dg-text dg-muted">y-y</T>
-      <path d="M 62 60 Q 95 40 128 60" className="dg-line dg-orange" markerEnd={arrow} />
-      <T x={95} y={34} className="dg-text dg-orange-text">M</T>
+      <path d="M 62 60 Q 95 40 128 60" className="dg-line dg-load" markerEnd={arrow} />
+      <T x={95} y={34} className="dg-text dg-load-text">M</T>
       <T x={95} y={224} className="dg-text dg-muted">W_el, W_pl about y-y</T>
       <T x={95} y={252} className="dg-text dg-muted">resistance M_csm,c,Rd</T>
 
@@ -345,7 +347,7 @@ export function BendingDiagram() {
 export function WorkflowDiagram() {
   const box = (x: number, y: number, w: number, title: string, line: string, built: boolean) => (
     <g>
-      <rect x={x} y={y} width={w} height={64} rx={8} className={built ? "dg-box dg-box-built" : "dg-box"} />
+      <rect x={x} y={y} width={w} height={64} className={built ? "dg-box dg-box-built" : "dg-box"} />
       <T x={x + w / 2} y={y + 26} className="dg-text dg-strong">{title}</T>
       <T x={x + w / 2} y={y + 46} className="dg-text dg-muted">{line}</T>
     </g>
@@ -356,18 +358,18 @@ export function WorkflowDiagram() {
   return (
     <Figure
       label="How the three modules connect"
-      caption="Tension needs no slenderness (a tension member does not buckle), so it goes straight from the material curve to the resistance. Resistances that involve buckling start from the section's slenderness and read the stress at ε_csm from the same material curve. Filled boxes are built in this tool."
+      caption="Tension needs no slenderness (a tension member does not buckle), so it goes straight from the material curve to the resistance. Resistances that involve buckling start from the section's slenderness and read the stress at ε_csm from the same material curve. "
       width={560}
       height={250}
     >
-      <T x={20} y={22} anchor="start" className="dg-text dg-muted">Tension (built)</T>
+      <T x={20} y={22} anchor="start" className="dg-text dg-muted">Tension</T>
       {box(20, 34, 150, "B.4 Material", "curve, ε_y, C₁ε_u, E_sh", true)}
       {link(172, 198, 66)}
       {box(200, 34, 160, "B.14 strain limit", "min{15 ; C₁ε_u/ε_y}", true)}
       {link(362, 388, 66)}
       {box(390, 34, 150, "B.12 / B.13", "f_csm,t and N_csm,t,Rd", true)}
 
-      <T x={20} y={142} anchor="start" className="dg-text dg-muted">Compression (B.6.2) and bending (B.6.3.2): both built, the rest to come</T>
+      <T x={20} y={142} anchor="start" className="dg-text dg-muted">Compression (B.6.2) and bending (B.6.3.2)</T>
       {box(20, 154, 126, "B.5.2", "slenderness λ_cs", true)}
       {link(148, 164, 186)}
       {box(166, 154, 134, "B.5.1", "curve and cap Ω", true)}
@@ -408,7 +410,7 @@ export function FailureKindsDiagram() {
     <polygon points={`${x},${y} ${x - 9},${y + 14} ${x + 9},${y + 14}`} className="dg-box" />
   );
   const load = (x: number, y0: number, y1: number) => (
-    <line x1={x} y1={y0} x2={x} y2={y1} className="dg-line dg-orange" markerEnd={arrow} />
+    <line x1={x} y1={y0} x2={x} y2={y1} className="dg-line dg-load" markerEnd={arrow} />
   );
   return (
     <Figure
@@ -448,7 +450,7 @@ export function MomentRotationDiagram() {
   return (
     <Figure
       label="Moment against rotation for the four IS 800 classes and for a continuous CSM curve"
-      caption="Each grey curve is a class: class 1 holds the plastic moment M_pl through a long rotation, class 2 reaches it and falls soon, class 3 reaches only the elastic moment M_el, class 4 buckles before it. The blue curve is a stainless section under the CSM: one continuous curve, rising above M_pl, and each section stops at its own point where local buckling ends it. Not to scale."
+      caption="Each grey curve is a class: class 1 holds the plastic moment M_pl through a long rotation, class 2 reaches it and falls soon, class 3 reaches only the elastic moment M_el, class 4 buckles before it. The dark curve is a stainless section under the CSM: one continuous curve, rising above M_pl, and each section stops at its own point where local buckling ends it. Not to scale."
       width={560}
       height={320}
     >
@@ -477,6 +479,50 @@ export function MomentRotationDiagram() {
   );
 }
 
+/** B.6.3.3: where the neutral axis sits for a section that is not symmetric, with the plastic and the CSM stress blocks. */
+export function NeutralAxisShiftDiagram() {
+  return (
+    <Figure
+      label="A T-section in bending with its plastic neutral axis and the lower CSM neutral axis, and the two stress blocks"
+      caption="Left: a T-section bent about its horizontal axis, flange in compression. The plastic block holds f_y on both sides, so its neutral axis splits the area in two equal halves. In the CSM block the stress goes on rising above f_y (hatched), and the tension side, which is more strained, carries more force per area, so the axis that balances the forces moves toward the tension side. The positions drawn are schematic. Not to scale."
+      width={560}
+      height={256}
+    >
+      <T x={60} y={22} className="dg-text dg-strong">Section</T>
+      <T x={250} y={22} className="dg-text dg-strong">Plastic stress block</T>
+      <T x={445} y={22} className="dg-text dg-strong">CSM stress block</T>
+
+      <rect x={10} y={50} width={100} height={14} className="dg-plate" />
+      <rect x={55} y={64} width={10} height={136} className="dg-plate" />
+      <line x1={4} y1={64} x2={120} y2={64} className="dg-guide dg-dash" />
+      <line x1={4} y1={96} x2={120} y2={96} className="dg-axisline" />
+      <T x={124} y={68} anchor="start" className="dg-text dg-muted">plastic axis</T>
+      <T x={124} y={100} anchor="start" className="dg-text dg-accent-text">CSM axis</T>
+
+      <line x1={250} y1={44} x2={250} y2={206} className="dg-axis" />
+      <rect x={210} y={50} width={40} height={14} className="dg-comp-block" />
+      <rect x={250} y={64} width={40} height={136} className="dg-tens-block" />
+      <line x1={196} y1={64} x2={304} y2={64} className="dg-guide dg-dash" />
+      <T x={218} y={44} className="dg-text dg-load-text">f_y</T>
+      <T x={282} y={216} className="dg-text dg-pull-text">f_y</T>
+
+      <line x1={445} y1={44} x2={445} y2={206} className="dg-axis" />
+      <line x1={405} y1={44} x2={405} y2={206} className="dg-guide dg-dash" />
+      <line x1={485} y1={44} x2={485} y2={206} className="dg-guide dg-dash" />
+      <polygon points="445,96 405,66 399,50 445,50" className="dg-comp-block" />
+      <polygon points="405,66 399,50 405,50" className="dg-hatched" />
+      <polygon points="445,96 485,126 512,200 445,200" className="dg-tens-block" />
+      <polygon points="485,126 512,200 485,200" className="dg-hatched" />
+      <line x1={392} y1={96} x2={528} y2={96} className="dg-axisline" />
+      <T x={405} y={216} className="dg-text dg-load-text">f_y</T>
+      <T x={485} y={216} className="dg-text dg-pull-text">f_y</T>
+      <T x={445} y={238} className="dg-text dg-muted">hatched: strength above f_y</T>
+      <T x={250} y={238} className="dg-text dg-muted">flat at f_y</T>
+      <T x={60} y={238} className="dg-text dg-muted">flange in compression</T>
+    </Figure>
+  );
+}
+
 export const DIAGRAMS: Record<string, () => ReactNode> = {
   csm_curve: CsmCurveDiagram,
   plate: PlateDiagram,
@@ -492,6 +538,9 @@ export function DiagramDefs() {
   return (
     <svg width={0} height={0} className="dg-defs" aria-hidden="true" focusable="false">
       <defs>
+        <pattern id="dg-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <line x1="0" y1="0" x2="0" y2="5" className="dg-hatch-line" />
+        </pattern>
         <marker id="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
           <path d="M 0 0 L 10 5 L 0 10 z" className="dg-arrow-head" />
         </marker>

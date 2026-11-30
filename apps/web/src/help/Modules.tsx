@@ -71,15 +71,6 @@ export function Modules() {
               </>,
             ],
             [
-              "Reading the chart",
-              <>
-                Blue is the CSM curve, grey is the classic elastic-plastic curve. The band between
-                them is the extra strength stainless steel gives. <em>Schematic</em> spaces the key
-                strains evenly so every label is readable; <em>true scale</em> shows the real
-                proportions, where the elastic part is a very small sliver.
-              </>,
-            ],
-            [
               "Watch for",
               <>
                 If <Sym text="f_y" /> is very close to <Sym text="f_u" />, the hardening line
@@ -130,13 +121,6 @@ export function Modules() {
               </>,
             ],
             [
-              "Reading the chart",
-              <>
-                The same curve as the Material step, with the design point marked. The shaded band
-                is the extra strength this member actually uses.
-              </>,
-            ],
-            [
               "Watch for",
               <>
                 B.6.1(1) covers sections without holes. With holes the tool stops and points to the
@@ -168,13 +152,13 @@ export function Modules() {
                 This is what makes the method <em>continuous</em>. A stocky section can reach several
                 times <Sym text="ε_y" /> and uses a lot of hardening; a slender one buckles around
                 yield or earlier and gets none. Compression (B.6.2) reads the stress at this
-                strain from the B.4 curve; bending (B.6.3, not built yet) will too.
+                strain from the B.4 curve; bending (B.6.3) does too.
               </>,
             ],
             [
               "You give",
               <>
-                The section dimensions of one of the six shapes (the Section group draws them as you
+                The section dimensions of one of the six shapes (the section sketch draws them as you
                 type; the engine derives the flat width <Sym text="c" /> of each plate as 8.2.2(5)
                 draws it) and one <Sym text="k_σ" /> per plate, or <Sym text="d" /> and{" "}
                 <Sym text="t" /> for a tube, or each plate's <Sym text="b̄" />, <Sym text="t" /> and{" "}
@@ -188,14 +172,6 @@ export function Modules() {
                 Per plate <Sym text="σ_cr,p" /> and <Sym text="λ_p" />, then <Sym text="σ_cr,cs" />,{" "}
                 <Sym text="λ_cs" />, the zone, <Sym text="ε_csm/ε_y" /> and whether the cap or the
                 formula set it.
-              </>,
-            ],
-            [
-              "Reading the chart",
-              <>
-                Find your slenderness on the bottom axis. Left of the switch the section is stocky
-                and capped, then slender and falling, and beyond the upper limit the method does not
-                apply.
               </>,
             ],
             [
@@ -241,8 +217,7 @@ export function Modules() {
             [
               "You give",
               <>
-                Nothing new. It uses the section type and the geometry from the Deformation group, the
-                area <Sym text="A" /> and <Sym text="γ_M0" /> from the Section group, and the material.
+                Nothing new. It uses the section type and the section and its plates, the area <Sym text="A" /> and <Sym text="γ_M0" />, and the material.
               </>,
             ],
             [
@@ -250,16 +225,6 @@ export function Modules() {
               <>
                 <Sym text="ε_csm/ε_y" />, which formula applied, <Sym text="f_csm" /> (only with B.16)
                 and <Sym text="N_csm,Rd" />, each with its working.
-              </>,
-            ],
-            [
-              "Reading the charts",
-              <>
-                The first chart shows the resistance, as a multiple of <Sym text="A f_y / γ_M0" />,
-                against the slenderness, with the two formulas, the cap and your section. The ring
-                marks where the ratio is 1.0: Formula B.15 meets B.16 there. The second chart shows
-                the point <Sym text="f_csm" /> on the material curve, with the strength above{" "}
-                <Sym text="f_y" /> shaded.
               </>,
             ],
             [
@@ -303,8 +268,7 @@ export function Modules() {
             [
               "You give",
               <>
-                The axis of bending, <Sym text="W_el" /> and <Sym text="W_pl" /> about it (the Use
-                buttons in the Section geometry window copy them), <Sym text="λ_LT" />, and a{" "}
+                The axis of bending, <Sym text="W_el" /> and <Sym text="W_pl" /> about it (the section sketch can give them), <Sym text="λ_LT" />, and a{" "}
                 <Sym text="k_σ" /> for each plate in bending. These differ from the compression ones
                 because the stress pattern differs: a web in pure bending is held back less than one in
                 uniform compression.
@@ -314,25 +278,18 @@ export function Modules() {
               "You get",
               <>
                 <Sym text="ε_csm/ε_y" />, <Sym text="α" />, which formula applied and{" "}
-                <Sym text="M_csm,c,Rd" /> in kN m, each with its working, and Table B.2 with your row lit.
-              </>,
-            ],
-            [
-              "Reading the charts",
-              <>
-                The first chart plots the resistance against the strain limit, with the elastic and
-                plastic moments as dotted lines and your section as a dot. The second shows strain and
-                stress across the depth of a symmetric section when its compression edge reaches the
-                strain limit; it is an illustration, and the moment itself comes from B.19 or B.20.
+                <Sym text="M_csm,c,Rd" /> in kN m, each with its working.
               </>,
             ],
             [
               "Watch for",
               <>
-                Only <Sym text="λ_LT" /> up to 0.2 is calculated: between 0.2 and 0.4 Formula B.18 will
-                interpolate (a later phase) and above 0.4 B.6.3 does not apply, so use 8.2.4. Bending
-                about an axis that is not one of symmetry (channel minor axis, T-section major axis,
-                angles) follows B.6.3.3 and arrives in a later phase.
+                Up to <Sym text="λ_LT" /> = 0.2 the resistance is <Sym text="M_csm,c,Rd" />. Between 0.2 and 0.4
+                Formula B.18 interpolates between it and <Sym text="M_c,Rd" /> of 8.2.4, which you type or the
+                engine computes for a section template. Above 0.4 B.6.3 does not apply, so use 8.2.4. About an
+                axis that is not a mirror line (channel minor axis, T-section major axis, angles) B.6.3.3 is
+                followed with the neutral axis inputs; the angle of the axis is not solved and the mid-distance
+                approximation of B.6.3.3(3) is used, as the result says.
               </>,
             ],
           ]}

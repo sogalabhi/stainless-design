@@ -1,0 +1,83 @@
+/* Help page: flat sections, ruled by 1 px lines, Archivo. Sketches use the drawing colours of the workspace. */
+.help-page .page { max-width: 1000px; }
+.help-tabs { display: flex; flex-wrap: wrap; gap: var(--space-4); border-bottom: 1px solid var(--color-neutral-300); margin: var(--space-3) 0 var(--space-4); }
+.help-tabs .tab { padding: var(--space-2) 2px; margin-bottom: -1px; }
+.help-stack { display: grid; gap: var(--space-4); }
+.help-card { border-top: 1px solid var(--color-neutral-300); padding-top: var(--space-3); max-width: 860px; }
+.help-stack > .help-card:first-child { border-top: 0; padding-top: 0; }
+.help-card h2 { font-size: var(--text-lg); margin: 0 0 var(--space-2); }
+.help-card h3 { font-size: var(--text-md); margin: var(--space-4) 0 var(--space-1); }
+.help-card p, .help-card li, .help-card dd { max-width: 72ch; }
+.help-card p { margin: var(--space-2) 0; }
+.help .lead, .help-page .lead { font-weight: 600; margin: var(--space-1) 0 var(--space-2); }
+.help-page .muted { color: var(--color-text-muted); }
+.help-page ul.plain, .help-page ol.plain { padding-left: var(--space-5); margin: var(--space-2) 0; }
+.help-page ul.plain li, .help-page ol.plain li { margin-bottom: var(--space-1); }
+.help-page .facts { margin: var(--space-3) 0; }
+.help-page .facts > div { display: grid; grid-template-columns: 160px 1fr; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--color-rule); }
+.help-page .facts dt { font-weight: 600; }
+.help-page .facts dd { margin: 0; }
+.help-page .compare table, .help-page .table-wrap table { width: 100%; border-collapse: collapse; }
+.help-page .compare th, .help-page .compare td { text-align: left; vertical-align: top; padding: var(--space-2) var(--space-3) var(--space-2) 0; border-bottom: 1px solid var(--color-rule); }
+.help-page .compare tbody th { width: 150px; font-weight: 600; }
+.help-page .compare thead th { border-bottom: 1px solid var(--color-text); }
+.help-page .status { display: block; padding: var(--space-2) 0; color: var(--color-text-muted); }
+.help-page .status svg { display: none; }
+.help-page .collapsible summary { cursor: pointer; padding: var(--space-1) 0; color: var(--color-accent-700); }
+.help-page .field { display: grid; gap: var(--space-1); min-width: 220px; }
+.help-page .field input, .help-page .field select { border: 0; border-bottom: 1.5px solid var(--color-neutral-500); background: transparent; padding: 4px 0; }
+.help-page .field input:focus, .help-page .field select:focus { border-bottom-color: var(--color-accent); outline: none; }
+.symbol-filters { display: flex; flex-wrap: wrap; gap: var(--space-4); margin: var(--space-3) 0; }
+.symbol-group h3 { margin: var(--space-4) 0 var(--space-1); }
+.symbol-card { border-bottom: 1px solid var(--color-rule); }
+.symbol-card summary { display: grid; grid-template-columns: 170px 1fr auto; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; cursor: pointer; }
+.symbol-name { font-weight: 600; }
+.symbol-unit { color: var(--color-text-muted); font-size: var(--text-sm); }
+.symbol-body { padding: 0 0 var(--space-3) var(--space-3); }
+.symbol-body p { max-width: 72ch; }
+
+/* sketches */
+.dg-defs { position: absolute; width: 0; height: 0; }
+.diagram { margin: var(--space-3) 0; max-width: 640px; }
+.diagram svg { width: 100%; height: auto; display: block; }
+.diagram figcaption { color: var(--color-text-muted); font-size: var(--text-sm); margin-top: var(--space-1); max-width: 72ch; }
+.dg-tag { white-space: nowrap; }
+.dg-text { fill: var(--color-text); font-family: var(--font-body); font-size: 13px; }
+.dg-muted { fill: var(--color-text-muted); }
+.dg-strong { font-weight: 600; }
+.dg-blue-text { fill: var(--color-text); font-weight: 600; }
+.dg-orange-text { fill: var(--color-accent-700); }
+.dg-accent-text { fill: var(--color-accent-700); }
+.dg-load-text { fill: var(--color-compression); }
+.dg-pull-text { fill: var(--color-tension); }
+.dg-gap-text { fill: var(--color-text); font-style: italic; }
+.dg-axis { stroke: var(--color-neutral-600); stroke-width: 1.5; fill: none; }
+.dg-axisline { stroke: var(--color-accent); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.dg-line { fill: none; stroke-width: 2.5; stroke-linecap: butt; stroke-linejoin: miter; }
+.dg-blue { stroke: var(--color-text); }
+.dg-orange { stroke: var(--color-accent); }
+.dg-load { stroke: var(--color-compression); }
+.dg-pull { stroke: var(--color-tension); }
+.dg-grey { stroke: var(--color-neutral-500); }
+.dg-real { fill: none; stroke: var(--color-neutral-500); stroke-width: 1.5; }
+.dg-dash { stroke-dasharray: 6 5; }
+.dg-guide { stroke: var(--color-neutral-400); stroke-width: 1; fill: none; }
+.dg-dim { stroke: var(--color-text); stroke-width: 1; }
+.dg-dot { stroke: var(--color-surface); stroke-width: 2; }
+.dg-blue-fill { fill: var(--color-text); }
+.dg-orange-fill { fill: var(--color-accent); }
+.dg-gap { fill: url(#dg-hatch); stroke: none; }
+.dg-hatched { fill: url(#dg-hatch); stroke: none; }
+.dg-hatch-line { stroke: var(--color-text); stroke-width: 1; }
+.dg-comp-block { fill: var(--color-compression-fill); stroke: var(--color-compression); stroke-width: 1.2; }
+.dg-tens-block { fill: var(--color-tension-fill); stroke: var(--color-tension); stroke-width: 1.2; }
+.dg-plate { fill: var(--color-neutral-200); stroke: var(--color-text); stroke-width: 1.2; }
+.dg-plate-governing { fill: var(--color-compression-fill); stroke: var(--color-compression); }
+.dg-hole { fill: var(--color-surface); stroke: var(--color-text); stroke-width: 1.2; }
+.dg-zone-stocky { fill: var(--color-neutral-200); }
+.dg-zone-slender { fill: var(--color-neutral-100); }
+.dg-zone-bad { fill: var(--color-accent-100); }
+.dg-box { fill: var(--color-surface); stroke: var(--color-neutral-400); stroke-width: 1.2; }
+.dg-box-built { fill: var(--color-neutral-200); stroke: var(--color-text); }
+.dg-arrow-head { fill: context-stroke; }
+.dg-stress-fill { fill: var(--color-neutral-200); }

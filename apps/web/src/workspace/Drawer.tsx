@@ -43,8 +43,10 @@ function Chain({ path, resultText, explain }: { path: DecisionStepOut[]; resultT
   );
 }
 
-function WorkingRows({ trace }: { trace: TraceStepOut[] }) {
-  const { step } = useStore();
+/** The trace as a table. `follow` marks and scrolls to the step picked in the drawer; the Overview leaves it off. */
+export function WorkingRows({ trace, follow = true }: { trace: TraceStepOut[]; follow?: boolean }) {
+  const { step: picked_ } = useStore();
+  const step = follow ? picked_ : null;
   const picked = useRef<HTMLTableRowElement | null>(null);
   const first = step === null ? -1 : trace.findIndex((t) => t.symbol === step);
   useEffect(() => {

@@ -129,7 +129,7 @@ export function SignConvention() {
           <div>
             <dt>Direction of bending</dt>
             <dd>
-              The Bending group has a choice: sagging (+M, compression at the top, the default) or hogging (−M,
+              The bending inputs have a choice: sagging (+M, compression at the top, the default) or hogging (−M,
               compression at the bottom). It changes only what is drawn and the sign printed. The resistance itself is a
               magnitude, as Annex B gives it.
             </dd>
@@ -143,7 +143,7 @@ export function SignConvention() {
             </dd>
           </div>
           <div>
-            <dt>M and κ on the Stage</dt>
+            <dt>M and κ in the Strain · stress view</dt>
             <dd>
               Shown with their sign: +M and +κ for sagging, −M and −κ for hogging. κ is the strain at the extreme fibre
               over the half depth of the section as drawn, so for a section that is not symmetric it is approximate.

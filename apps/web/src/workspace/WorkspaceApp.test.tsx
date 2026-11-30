@@ -90,4 +90,17 @@ describe("workspace", () => {
     expect(screen.getByText("Beam A")).toBeInTheDocument();
     expect(screen.queryByText("Beam A (copy)")).toBeNull();
   });
+
+  it("opens Help from the top bar and the Overview of a project, each with its tab marked", async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(screen.getByRole("button", { name: "New project" }));
+    await user.click(screen.getByRole("button", { name: "Overview" }));
+    expect(await screen.findByRole("heading", { name: "Resistances" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
+    await user.click(screen.getByRole("button", { name: "Help" }));
+    expect(screen.getByRole("heading", { name: "Help" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Help" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByText(/not written yet|not built yet/)).toBeNull();
+  });
 });
