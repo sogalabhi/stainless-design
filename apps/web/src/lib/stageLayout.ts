@@ -26,6 +26,9 @@ export type StageLayout = {
   stressMax: number;
   /** x of the axis of the Forces column, drawn to the right of the stress panel when it is on */
   fx: number;
+  /** px from the strain axis and the stress axis to the outer ticks of their panels */
+  strainHalf: number;
+  stressHalf: number;
   viewW: number;
   viewH: number;
 };
@@ -37,6 +40,8 @@ const STRESS_HALF = 150;
 const TOP = 70;
 const FORCES_WIDTH = 195; // extra width on the right for the Forces column
 
+/** The tighter arrangement of the workspace canvas: the four panels fit about 1100 px, so the text stays readable when scaled. */
+const COMPACT = { sectionMax: 360, strainHalf: 80, stressHalf: 110, left: 250, sectionMargin: 100, cx: 34, ex: 150, sx: 280, gx: 150, fx: 120, top: 64 };
 const ceilTo = (value: number, step: number) => Math.max(step, Math.ceil(value / step - 1e-9) * step);
 
 export function stageLayout(
@@ -48,39 +53,46 @@ export function stageLayout(
   fy: number,
   /** the Forces column is on: the drawing is wider by its width */
   withForces = false,
+  compact = false,
 ): StageLayout {
+  const k = compact ? COMPACT : null;
+  const top0 = k ? k.top : TOP;
+  const strainHalf = k ? k.strainHalf : STRAIN_HALF;
+  const stressHalf = k ? k.stressHalf : STRESS_HALF;
   let scale = 1;
   let depth = DEPTH;
   let sectionWidth = 0;
   if (section && section.width > 0 && section.height > 0) {
-    scale = Math.min(DEPTH / section.height, SECTION_MAX_WIDTH / section.width);
+    scale = Math.min(DEPTH / section.height, (k ? k.sectionMax : SECTION_MAX_WIDTH) / section.width);
     depth = section.height * scale;
     sectionWidth = section.width * scale;
   }
-  const left = Math.max(330, sectionWidth + 150);
+  const left = k ? Math.max(k.left, sectionWidth + k.sectionMargin) : Math.max(330, sectionWidth + 150);
   const ratioMax = ceilTo(Math.max(limitRatio, 15), 5);
   const stressMax = ceilTo(Math.max(stressTop, fy), 100);
-  const mid = TOP + DEPTH / 2;
-  const ex = left + 170;
-  const sx = ex + 315;
-  const gx = sx + 170;
+  const mid = top0 + DEPTH / 2;
+  const ex = left + (k ? k.ex : 170);
+  const sx = ex + (k ? k.sx : 315);
+  const gx = sx + (k ? k.gx : 170);
   return {
     scale,
     top: mid - depth / 2,
     mid,
     bot: mid + depth / 2,
     halfDepth: depth / 2,
-    cx: left / 2 + 10,
+    cx: left / 2 + (k ? k.cx : 10),
     ex,
     sx,
     gx,
-    eu: STRAIN_HALF / ratioMax,
+    eu: strainHalf / ratioMax,
     ratioMax,
-    su: STRESS_HALF / stressMax,
+    su: stressHalf / stressMax,
     stressMax,
-    fx: gx + 150,
-    viewW: gx + 115 + (withForces ? FORCES_WIDTH : 0),
-    viewH: TOP + DEPTH + 95,
+    fx: gx + (k ? k.fx : 150),
+    strainHalf,
+    stressHalf,
+    viewW: gx + (k ? 100 : 115) + (withForces ? FORCES_WIDTH : 0),
+    viewH: top0 + DEPTH + 95,
   };
 }
 

@@ -24,9 +24,9 @@ import {
   WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import type { StageFrameOut } from "../../api/types";
-import { formatFixed, kn } from "../../lib/format";
-import { type StageView } from "../../lib/stage";
+import type { StageFrameOut } from "../api/types";
+import { formatFixed, kn } from "../lib/format";
+import { type StageView } from "../lib/stage";
 import {
   LENGTH_NOTE,
   MAGNIFICATION_RULE,
@@ -41,7 +41,7 @@ import {
   stressAtHeight,
   stressTone,
   type StageBody,
-} from "../../lib/stage3d";
+} from "../lib/stage3d";
 import {
   clipSolidsToBand,
   fibreLines,
@@ -49,12 +49,12 @@ import {
   partRange,
   resultantArrows,
   stageParts,
-} from "../../lib/stage3dForces";
-import type { StageSection } from "../../lib/stageSection";
-import { VIEW_DIRECTION, VIEW_LABEL, boundingRadius, fitHalfHeight } from "../viewer3d/camera";
-import { capGeometry, memberGeometry, oriented, resampled } from "../viewer3d/extrude";
-import { ndcToPixels, placeLabels } from "../viewer3d/labels";
-import type { Solid, Vec3, ViewName } from "../viewer3d/types";
+} from "../lib/stage3dForces";
+import type { StageSection } from "../lib/stageSection";
+import { VIEW_DIRECTION, VIEW_LABEL, boundingRadius, fitHalfHeight } from "../components/viewer3d/camera";
+import { capGeometry, memberGeometry, oriented, resampled } from "../components/viewer3d/extrude";
+import { ndcToPixels, placeLabels } from "../components/viewer3d/labels";
+import type { Solid, Vec3, ViewName } from "../components/viewer3d/types";
 
 export const STAGE_WEBGL_MISSING =
   "The 3D cut needs WebGL, which this browser does not offer. The drawing holds the same values.";
@@ -103,12 +103,12 @@ type Palette = {
 
 function palette(): Palette {
   return {
-    steel: token("--steel", "#b8c3cc"),
-    steelEdge: token("--steel-edge", "#52616d"),
-    ink: token("--text", "#1a1a19"),
-    zero: token("--steel-cut", "#9dabb6"),
-    comp: { soft: token("--comp-soft", "#f8cdb9"), strong: token("--orange", "#eb6834"), deep: token("--comp-deep", "#a53c0c") },
-    tens: { soft: token("--tens-soft", "#c3daf8"), strong: token("--accent", "#2a78d6"), deep: token("--tens-deep", "#104281") },
+    steel: token("--color-neutral-300", "#d6d3d1"),
+    steelEdge: token("--color-neutral-700", "#4a4644"),
+    ink: token("--color-text", "#201e1d"),
+    zero: token("--color-neutral-400", "#b3afac"),
+    comp: { soft: token("--color-compression-fill", "#e7c2a6"), strong: token("--color-compression", "#b5703f"), deep: token("--color-compression", "#b5703f") },
+    tens: { soft: token("--color-tension-fill", "#bccde0"), strong: token("--color-tension", "#4f7aa6"), deep: token("--color-tension", "#4f7aa6") },
   };
 }
 
@@ -425,6 +425,7 @@ export default function Stage3D({
   stressTop,
   dark,
   forces = false,
+  explain = true,
 }: {
   view: StageView;
   frame: StageFrameOut;
@@ -434,6 +435,8 @@ export default function Stage3D({
   dark: boolean;
   /** the Forces choice: the resultants and the parts of the stress block, as the engine returned them (textbook) */
   forces?: boolean;
+  /** the explaining paragraph under the picture (Explain on) */
+  explain?: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const rig = useRef<Rig | null>(null);
@@ -668,7 +671,7 @@ export default function Stage3D({
           </span>
         ))}
       </div>
-      <p className="stage3d-note">
+      {explain ? <p className="stage3d-note">
         <strong>The member deforms by its strain, drawn {STAGE_MAGNIFICATION} times larger so it shows.</strong>{" "}
         {view.uniform
           ? view.press
@@ -676,7 +679,7 @@ export default function Stage3D({
             : "Every fibre lengthens by the same amount, so the cut face moves out past the unloaded outline."
           : "The top fibres shorten and the bottom fibres lengthen, so the cut face turns about the neutral axis and the member curves."}{" "}
         {MAGNIFICATION_RULE} {LENGTH_NOTE} The far end is held. {forceView === "resultants" ? (view.uniform ? "The arrow is the one force, σ A at the centroid; its length is its size against the largest of the slider." : "The two arrows are the compression and tension forces of the stress block, each at the centroid of its half (Gere eq. 10-8), one scale for the whole slider.") : forceView === "parts" ? "The stress volume is pulled apart: the elastic core, the yielded zone held at f_y, and the hardening above it, each with its force." : "Arrow length is the stress at that fibre."}
-      </p>
+      </p> : null}
     </div>
   );
 }

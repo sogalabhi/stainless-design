@@ -36,7 +36,7 @@ export type Store = {
   setExplain: (on: boolean) => void;
   drawer: DrawerTab | null;
   toggleDrawer: (tab: DrawerTab) => void;
-  slider: number; // 0 to 1 along the load range; the views read it
+  slider: number; // 0 to 1 along the engine frames of the shown load case (0 unloaded, 1 the strain limit); both drawings read it
   setSlider: (value: number) => void;
   /** The latest answer of the engine per project and load case (not saved with the project) */
   runs: Record<string, Partial<Record<LoadCase, RunRecord>>>;
@@ -69,7 +69,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [projects, dispatch] = useReducer(projectsReducer, undefined, () => loadProjects());
   const [explain, setExplainState] = useState<boolean>(() => loadExplain());
   const [drawer, setDrawer] = useState<DrawerTab | null>(null);
-  const [slider, setSlider] = useState(0);
+  const [slider, setSlider] = useState(1);
   const [runs, setRuns] = useState<Store["runs"]>({});
   const [summaries, setSummaries] = useState<Store["summaries"]>({});
   const route = useRoute();

@@ -1,5 +1,5 @@
-import { DRAWER_TABS, LOAD_CASE_QUESTIONS, VIEW_NAMES, drawerTabName, viewName } from "../explain/content";
-import { VIEWS_BY_CASE, type LoadCase, type Project } from "./model";
+import { DRAWER_TABS, LOAD_CASE_QUESTIONS, drawerTabName } from "../explain/content";
+import type { LoadCase, Project } from "./model";
 import { emptyRun, type Result } from "./status";
 import { useHints, useLoadStatus } from "./queries";
 import { missingBySection } from "./requests";
@@ -102,36 +102,6 @@ export function ResultHeader({ project, loadCase }: { project: Project; loadCase
       ) : null}
       {block}
     </div>
-  );
-}
-
-export function Canvas({ project, loadCase }: { project: Project; loadCase: LoadCase }) {
-  const { explain, slider, setSlider, showView } = useStore();
-  const views = VIEWS_BY_CASE[loadCase];
-  const view = views.includes(project.view) ? project.view : views[0];
-  const hasSlider = view !== "interaction";
-  return (
-    <section className="canvas" aria-label="Canvas">
-      <div className="view-tabs" role="tablist" aria-label="View">
-        {views.map((v) => (
-          <button key={v} type="button" role="tab" className="tab" aria-selected={v === view} onClick={() => showView(project.id, loadCase, v)}>
-            {viewName(v, explain)}
-          </button>
-        ))}
-        {explain ? <span className="hint">{VIEW_NAMES[view].hint}</span> : null}
-      </div>
-      <div className="canvas-area">
-        <p>{viewName(view, explain)} appears here when the calculation is connected.</p>
-      </div>
-      {hasSlider ? (
-        <div className="slider-row">
-          <label htmlFor="load-slider">{explain ? "Load it" : "Load"}</label>
-          <input id="load-slider" type="range" min={0} max={1} step={0.01} value={slider} onChange={(e) => setSlider(Number(e.target.value))} />
-          <span aria-live="polite">–</span>
-          <span className="marks"><span>unloaded</span><span>limit</span></span>
-        </div>
-      ) : null}
-    </section>
   );
 }
 

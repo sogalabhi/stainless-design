@@ -1,0 +1,129 @@
+import { useId, useState } from "react";
+import { formatFixed, formatRatio } from "../lib/format";
+import type { LoadCase, Project } from "../workspace/model";
+import { useMaterialModel } from "../workspace/queries";
+import { clipX, niceCeil, niceTicks, path, plainSymbols, tracePoints, xAtY, type Pt } from "./chart";
+import { svgSymbols } from "./svgText";
+import { useStageData } from "./useStageData";
+
+const W = 960;
+const H = 440;
+const M = { left: 64, right: 190, top: 20, bottom: 50 };
+
+type Mark = { x: number; y: number; text: string };
+
+function marksOf(figure: Record<string, unknown>): Mark[] {
+  const data = (figure.data as { name?: string | null; mode?: string; x?: number[]; y?: number[]; text?: string[] | string }[] | undefined) ?? [];
+  return data
+    .filter((t) => !t.name && t.mode?.includes("text") && t.x && t.y && t.text)
+    .map((t) => ({ x: t.x![0], y: t.y![0], text: plainSymbols(Array.isArray(t.text) ? t.text[0] : (t.text as string)) }));
+}
+
+/** The B.4 stress-strain curve against the traditional flat line, the gap hatched, and the point the slider stands on. */
+export function MaterialView({ project, loadCase }: { project: Project; loadCase: LoadCase }) {
+  const [schematic, setSchematic] = useState(false);
+  const model = useMaterialModel(project.inputs, schematic ? "schematic" : "true_scale");
+  const data = useStageData(project, loadCase);
+  const hatch = useId().replace(/:/g, "");
+  const answer = model.data;
+  if (!answer) {
+    return <p className="canvas-note">{model.isError ? model.error.message : "The curve appears once the material is given."}</p>;
+  }
+
+  const ey = answer.values.yield_strain;
+  const fy = answer.material.fy;
+  // true scale plots strain itself; the axis here is in multiples of first yield, the one scaling of the engine's x
+  const toRatio = (x: number) => (schematic ? x : x / ey);
+  const csm: Pt[] = tracePoints(answer.figure, "CSM bilinear").map(([x, y]) => [toRatio(x), y]);
+  const classic: Pt[] = tracePoints(answer.figure, "Elastic-perfectly").map(([x, y]) => [toRatio(x), y]);
+  const keyMarks = marksOf(answer.figure).map((m) => ({ ...m, x: toRatio(m.x) }));
+
+  const last = data?.frames[data.frames.length - 1] ?? null;
+  const limitStress = last ? Math.abs(last.stress) : null;
+  const limitX = limitStress === null ? null : xAtY(csm, limitStress);
+  const now = data ? Math.abs(data.frame.stress) : null;
+  const nowX = now === null ? null : xAtY(csm, now);
+
+  const fullX = csm.length ? csm[csm.length - 1][0] : 1;
+  const xMax = schematic || limitX === null ? fullX : niceCeil(Math.max(limitX * 1.2, 1), 6);
+  const csmShown = clipX(csm, 0, xMax);
+  const classicShown = clipX(classic, 0, xMax);
+  const yMax = niceCeil(Math.max(...csmShown.map(([, y]) => y), fy) * 1.08, 5);
+
+  const elastic = data !== null && data.frame.ratio <= 1; // on the steep first branch: the label goes right of the dot, otherwise above and left
+  const iw = W - M.left - M.right;
+  const ih = H - M.top - M.bottom;
+  const sx = (v: number) => M.left + (v / xMax) * iw;
+  const sy = (v: number) => M.top + ih - (v / yMax) * ih;
+
+  const gap: Pt[] | null =
+    limitX !== null && last
+      ? [...clipX(csm, 1, limitX), [limitX, fy], [1, fy]]
+      : null;
+  const xTicks: { x: number; label: string }[] = schematic
+    ? keyMarks.map((m) => ({ x: m.x, label: m.text.split(",")[0] }))
+    : niceTicks(xMax, 6).map((v) => ({ x: v, label: String(v) }));
+
+  return (
+    <div className="chart-view material-view">
+      <div className="chart-tools">
+        <span className="chart-title">Stress against strain</span>
+        <div className="segmented" role="group" aria-label="Strain axis">
+          <button type="button" aria-pressed={!schematic} onClick={() => setSchematic(false)}>True scale</button>
+          <button type="button" aria-pressed={schematic} onClick={() => setSchematic(true)}>Schematic</button>
+        </div>
+      </div>
+      <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Stress against strain: the CSM curve of B.4, the traditional flat line at the yield strength, and the point of the slider">
+        <defs>
+          <pattern id={hatch} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <line x1="0" y1="0" x2="0" y2="6" className="hatch-line" />
+          </pattern>
+        </defs>
+        {niceTicks(yMax, 5).map((v) => (
+          <g key={v}>
+            <path className="grid" d={`M${M.left} ${sy(v)}H${W - M.right}`} />
+            <text x={M.left - 8} y={sy(v) + 4} textAnchor="end" className="num">{v}</text>
+          </g>
+        ))}
+        <path className="axis" d={`M${M.left} ${M.top}V${M.top + ih}H${W - M.right}`} />
+        {xTicks.map((t) => (
+          <g key={`${t.x}-${t.label}`}>
+            <path className="tick" d={`M${sx(t.x)} ${M.top + ih}v5`} />
+            <text x={sx(t.x)} y={M.top + ih + 20} textAnchor="middle" className="num">{svgSymbols(t.label)}</text>
+          </g>
+        ))}
+        <text x={M.left + iw / 2} y={H - 8} textAnchor="middle" className="axis-title">
+          {schematic ? "Strain (not to scale)" : svgSymbols("Strain, as a multiple of first yield (ε / ε_y)")}
+        </text>
+        <text transform={`translate(16 ${M.top + ih / 2}) rotate(-90)`} textAnchor="middle" className="axis-title">Stress, N/mm²</text>
+
+        <path className="grid strong" d={`M${M.left} ${sy(fy)}H${W - M.right}`} />
+
+        {gap ? <path d={`${path(gap, sx, sy)}Z`} fill={`url(#${hatch})`} className="gap" /> : null}
+        <path className="classic" d={path(classicShown, sx, sy)} />
+        <path className="curve" d={path(csmShown, sx, sy)} />
+        {csmShown.length > 0 ? (
+          <text x={sx(csmShown[csmShown.length - 1][0]) + 8} y={sy(csmShown[csmShown.length - 1][1]) + 4} className="label ink">Stainless, B.4 curve</text>
+        ) : null}
+        {classicShown.length > 0 ? (
+          <text x={sx(classicShown[classicShown.length - 1][0]) + 8} y={sy(fy) + 4} className="label muted">{svgSymbols(`Traditional design: flat at f_y = ${formatFixed(fy, 0)}`)}</text>
+        ) : null}
+
+        {limitX !== null && limitStress !== null && last ? (
+          <g>
+            <path className="limit" d={`M${sx(limitX)} ${sy(limitStress)}V${M.top + ih}`} />
+            <text x={sx(limitX)} y={M.top + ih - 8} textAnchor="end" dx={-6} className="label">strain limit, {formatRatio(last.ratio)} × first yield</text>
+          </g>
+        ) : null}
+        {nowX !== null && now !== null && data ? (
+          <g>
+            <circle cx={sx(nowX)} cy={sy(now)} r={6} className="dot" />
+            <text x={sx(nowX) + (elastic ? 12 : -12)} y={elastic ? Math.min(sy(now) + 4, M.top + ih - 10) : sy(now) - 12} textAnchor={elastic ? "start" : "end"} className="label dot-label">
+              {data.frame.ratio === 0 ? "unloaded" : `${formatRatio(data.frame.ratio)} × first yield, ${formatFixed(now, 1)} N/mm²`}
+            </text>
+          </g>
+        ) : null}
+      </svg>
+    </div>
+  );
+}

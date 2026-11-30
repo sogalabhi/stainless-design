@@ -24,6 +24,7 @@ export const LOAD_CASE_STEP_TITLES: Record<LoadCase, { plain: string; technical:
 
 export const VIEW_NAMES: Record<View, { plain: string; technical: string; hint: string }> = {
   stress: { plain: "What happens inside", technical: "Strain · stress", hint: "Drag the load slider to see the section fill up." },
+  "3d": { plain: "3D", technical: "3D", hint: "Drag to turn the member. Arrows press in and pull out." },
   material: { plain: "Why stainless is stronger", technical: "Material", hint: "The shaded gap is strength traditional design leaves unused." },
   slenderness: { plain: "How far it may strain", technical: "Slenderness", hint: "Slender plates buckle sooner, so they may strain less." },
   interaction: { plain: "Squeeze and bending together", technical: "Interaction", hint: "Inside the curve is safe." },

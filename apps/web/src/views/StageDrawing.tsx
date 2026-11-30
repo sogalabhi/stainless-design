@@ -1,7 +1,7 @@
 import { useState, type MouseEvent } from "react";
-import type { StageFrameOut } from "../../api/types";
-import { formatFixed, formatPercentOne, formatRatio, kn } from "../../lib/format";
-import { profileAt, type StageView } from "../../lib/stage";
+import type { StageFrameOut } from "../api/types";
+import { formatFixed, formatPercentOne, formatRatio, kn } from "../lib/format";
+import { profileAt, type StageView } from "../lib/stage";
 import {
   depthY,
   frameShapes,
@@ -9,11 +9,11 @@ import {
   stageLayout,
   strainTicks,
   stressTicks,
-} from "../../lib/stageLayout";
-import { blockToFibre, forceArrows, forceCardLines, readFibre } from "../../lib/stageForces";
-import type { StageSection } from "../../lib/stageSection";
-import type { PlateRoleKey } from "../../lib/sectionTemplates";
-import { StageSectionDrawing } from "../SectionSketch";
+} from "../lib/stageLayout";
+import { blockToFibre, forceArrows, forceCardLines, readFibre } from "../lib/stageForces";
+import type { StageSection } from "../lib/stageSection";
+import type { PlateRoleKey } from "../lib/sectionTemplates";
+import { StageSectionDrawing } from "../components/SectionSketch";
 import { svgSymbols } from "./svgText";
 
 /**
@@ -30,7 +30,6 @@ export function StageDrawing({
   cValues,
   lit,
   fy,
-  whatIf,
   limitRatio,
   stressTop,
   forces = false,
@@ -43,19 +42,17 @@ export function StageDrawing({
   cValues: Partial<Record<PlateRoleKey, number>> | null;
   lit: PlateRoleKey | "tube" | null;
   fy: number;
-  /** the what-if thickness factor, or null for the user's section */
-  whatIf: number | null;
   /** the largest strain ratio and stress the slider reaches, which fix the scales of the panels */
   limitRatio: number;
   stressTop: number;
-  /** the Forces choice: the resultants of the stress block, as the engine returned them (textbook) */
+  /** the Forces panel is drawn: the resultants of the stress block as the engine returned them (textbook), or the one force of a uniform case */
   forces?: boolean;
 }) {
   const [pointerY, setPointerY] = useState<number | null>(null);
   const [overForce, setOverForce] = useState<ForceSide | null>(null);
   const resultants = forces ? (frame.resultants ?? null) : null;
   const axial = forces && view.uniform && frame.axial_force != null ? frame.axial_force : null;
-  const L = stageLayout(section, limitRatio, stressTop, fy, resultants !== null || axial !== null);
+  const L = stageLayout(section, limitRatio, stressTop, fy, forces, true);
   const shapes = frameShapes(L, frame.depth, frame.strain_profile, frame.stress_profile, fy);
   const sign = view.uniform ? (view.press ? 1 : -1) : 1;
   // the neutral axis: at mid-depth for a section symmetric about the axis of bending, elsewhere for the
@@ -141,11 +138,11 @@ export function StageDrawing({
       <defs>
         <pattern id="st-hatch-comp" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <rect width="6" height="6" style={{ fill: "var(--comp-soft)" }} />
-          <line x1="0" y1="0" x2="0" y2="6" style={{ stroke: "var(--comp-deep)", strokeWidth: 2.2 }} />
+          <line x1="0" y1="0" x2="0" y2="6" className="hatch-ink" />
         </pattern>
         <pattern id="st-hatch-tens" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <rect width="6" height="6" style={{ fill: "var(--tens-soft)" }} />
-          <line x1="0" y1="0" x2="0" y2="6" style={{ stroke: "var(--tens-deep)", strokeWidth: 2.2 }} />
+          <line x1="0" y1="0" x2="0" y2="6" className="hatch-ink" />
         </pattern>
       </defs>
 
@@ -158,6 +155,7 @@ export function StageDrawing({
       {text(24, 22, section ? "Section, to scale (mm)" : "Section", "st-head")}
       {text(L.ex, 22, "Strain", "st-head", "middle")}
       {text(L.sx, 22, "Stress (N/mm²)", "st-head", "middle")}
+      {forces ? text(L.fx + 30, 22, "Forces (kN)", "st-head", "middle") : null}
 
       {/* the section */}
       {section?.solids ? (
@@ -179,7 +177,7 @@ export function StageDrawing({
             scale={L.scale}
             cValues={cValues}
             lit={lit}
-            withValues={whatIf === null}
+            withValues
           />
         </g>
       ) : (
@@ -189,7 +187,7 @@ export function StageDrawing({
           {text(L.cx, L.mid + 26, "(or a typed σ_cr,cs).", "st-note", "middle")}
         </g>
       )}
-      {section && view.governing && !whatIf ? (
+      {section && view.governing ? (
         <g>
           {text(
             L.cx,
@@ -200,8 +198,7 @@ export function StageDrawing({
           )}
         </g>
       ) : null}
-      {section && whatIf !== null ? text(L.cx, L.bot + 74, `every thickness × ${formatFixed(whatIf, 2)}`, "st-bold", "middle") : null}
-      {section && view.key === "compression" && view.governingLabel === "circular hollow section" && !whatIf
+      {section && view.key === "compression" && view.governingLabel === "circular hollow section"
         ? text(L.cx, L.bot + 74, "the tube wall sets the strain limit", "st-bold", "middle")
         : null}
 
@@ -242,7 +239,7 @@ export function StageDrawing({
             </>
           )
         : null}
-      {text(L.ex + (view.uniform && !view.press ? -10 : 10), L.top - 14, heading, "st-small", view.uniform && !view.press ? "end" : view.uniform ? "start" : "middle")}
+      {text(L.ex + (view.uniform && !view.press ? -10 : 10), L.top - 22, heading, "st-small", view.uniform && !view.press ? "end" : view.uniform ? "start" : "middle")}
 
       {/* stress panel */}
       <path className="st-ref" d={`M${L.sx - fy * L.su} ${L.top - 8}V${L.bot + 8}M${L.sx + fy * L.su} ${L.top - 8}V${L.bot + 8}`} />
@@ -252,8 +249,8 @@ export function StageDrawing({
       {text(L.sx, L.bot + 31, "0", "st-num", "middle")}
       {text(L.sx + fy * L.su, L.bot + 31, `f_y ${formatFixed(fy, 0)}`, "st-num", "middle")}
       {text(L.sx - fy * L.su, L.bot + 31, `f_y ${formatFixed(fy, 0)}`, "st-num", "middle")}
-      {text(L.sx - 150, L.bot + 48, "tension pulls", "st-small")}
-      {text(L.sx + 150, L.bot + 48, "compression presses", "st-small", "end")}
+      {text(L.sx - L.stressHalf, L.bot + 48, "tension pulls", "st-small")}
+      {text(L.sx + L.stressHalf, L.bot + 48, "compression presses", "st-small", "end")}
       {shapes.stress.map((part) => (
         <path key={part.sign} d={part.path} className={part.sign > 0 ? "st-comp-f" : "st-tens-f"} />
       ))}
@@ -381,7 +378,7 @@ function StageProbeCard({
       <path className="st-probe-line" d={`M${L.cx} ${probe.y}H${L.gx}`} />
       <circle className="st-probe-dot" cx={strainX} cy={probe.y} r={4} />
       <circle className="st-probe-dot" cx={stressX} cy={probe.y} r={4} />
-      <rect className="st-probe-card" x={x} y={y} width={width} height={height} rx={6} />
+      <rect className="st-probe-card" x={x} y={y} width={width} height={height} />
       {lines.map((line, i) => (
         <text key={line} x={x + 10} y={y + 20 + i * 18} className="st-probe-text">
           {svgSymbols(line)}
@@ -426,9 +423,6 @@ function ForcesColumn({
   const tensionLabelY = hogging ? yt - 9 : yt + 22;
   return (
     <g className="st-forces" aria-label="The resultant forces of the stress block">
-      <text x={fx} y={22} className="st-head" textAnchor="middle">
-        Forces (kN)
-      </text>
       <path className="st-guide" d={`M${L.gx} ${yc.toFixed(1)}H${fx + length}M${L.gx} ${yt.toFixed(1)}H${fx + length}`} />
       <path className="st-axis" d={`M${fx} ${L.top - 10}V${L.bot + 12}`} />
       {/* C: tail on the right, head on the axis line (presses) */}
@@ -485,9 +479,6 @@ function AxialForce({ L, force }: { L: ReturnType<typeof stageLayout>; force: nu
   const tip = press ? fx + 1 : fx + length;
   return (
     <g className="st-forces" aria-label="The resultant force of the uniform stress">
-      <text x={fx} y={22} className="st-head" textAnchor="middle">
-        Force (kN)
-      </text>
       <path className="st-axis" d={`M${fx} ${L.top - 10}V${L.bot + 12}`} />
       <path className="st-force-line" d={`M${tail} ${y}H${press ? tip + head : tip - head}`} />
       <path className="st-force-head" d={press ? `M${tip} ${y}l${head} -4.5v9Z` : `M${tip} ${y}l${-head} -4.5v9Z`} />
@@ -518,7 +509,7 @@ function ForceCard({ L, lines, y }: { L: ReturnType<typeof stageLayout>; lines: 
   const top = Math.min(Math.max(y - height / 2, 4), L.viewH - height - 4);
   return (
     <g className="st-probe" aria-hidden="true" pointerEvents="none">
-      <rect className="st-probe-card" x={x} y={top} width={width} height={height} rx={6} />
+      <rect className="st-probe-card" x={x} y={top} width={width} height={height} />
       {lines.map((line, i) => (
         <text key={line} x={x + 10} y={top + 20 + i * 18} className="st-probe-text">
           {svgSymbols(line)}

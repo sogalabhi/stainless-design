@@ -1,20 +1,19 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { BendingResponse } from "../../api/types";
-import { bendingView } from "../../lib/stage";
-import { stageSection } from "../../lib/stageSection";
-import { defaultDeformationForm } from "../../lib/geometry";
-import bending from "../../test/fixtures/bending_template.json";
-import bendingForces from "../../test/fixtures/bending_forces.json";
-import bendingCustom from "../../test/fixtures/bending_custom.json";
-import { linkSolids } from "../../lib/stageSection";
-import { depthY } from "../../lib/stageLayout";
-import { StageSectionDrawing } from "../SectionSketch";
-import { stageLayout } from "../../lib/stageLayout";
+import type { BendingResponse } from "../api/types";
+import { bendingView } from "../lib/stage";
+import { stageSection } from "../lib/stageSection";
+import { defaultDeformationForm } from "../lib/geometry";
+import bending from "../test/fixtures/bending_template.json";
+import bendingForces from "../test/fixtures/bending_forces.json";
+import bendingCustom from "../test/fixtures/bending_custom.json";
+import { linkSolids } from "../lib/stageSection";
+import { depthY } from "../lib/stageLayout";
+import { StageSectionDrawing } from "../components/SectionSketch";
+import { stageLayout } from "../lib/stageLayout";
 import { StageDrawing } from "./StageDrawing";
-import { ForcesPanel } from "./StageControls";
 import Stage3D, { STAGE_WEBGL_MISSING, buildContent } from "./Stage3D";
-import { stageBody } from "../../lib/stage3d";
+import { stageBody } from "../lib/stage3d";
 
 const dims = { h: 150, b: 100, tw: null, tf: null, t: 5, d: null, r: null, s: null, cStem: null, rO: 8 };
 const drawing = (props: Partial<Parameters<typeof StageSectionDrawing>[0]> = {}) =>
@@ -99,11 +98,11 @@ describe("the 2D stage on hover", () => {
     "major",
   )!;
   const draw = () =>
-    render(<StageDrawing view={view} frame={frame} section={section} cValues={null} lit={null} fy={210} whatIf={null} limitRatio={15} stressTop={256.5} />);
+    render(<StageDrawing view={view} frame={frame} section={section} cValues={null} lit={null} fy={210} limitRatio={15} stressTop={256.5} />);
 
   it("shows the fibre under the pointer with its strain and stress, and takes them away on leaving", () => {
     const { container } = draw();
-    const L = stageLayout(section, 15, 256.5, 210);
+    const L = stageLayout(section, 15, 256.5, 210, false, true);
     const svg = container.querySelector("svg") as SVGSVGElement;
     expect(container.querySelector(".st-probe")).toBeNull();
     // jsdom has no layout: make the box one SVG unit per pixel
@@ -128,7 +127,7 @@ describe("the Forces choice", () => {
   const section = { shape: "I-section" as const, fabrication: "rolled" as const, dims: { h: 200, b: 100, tw: 5.6, tf: 8.5, t: null, d: null, r: 12, s: null, cStem: null, rO: null }, turned: false, width: 100, height: 200 };
   const draw = (forces: boolean) =>
     render(
-      <StageDrawing view={view} frame={last} section={section} cValues={null} lit={null} fy={view.frames.yield_stress} whatIf={null} limitRatio={last.ratio} stressTop={Math.abs(last.stress)} forces={forces} />,
+      <StageDrawing view={view} frame={last} section={section} cValues={null} lit={null} fy={view.frames.yield_stress} limitRatio={last.ratio} stressTop={Math.abs(last.stress)} forces={forces} />,
     );
 
   it("draws no forces until it is asked for", () => {
@@ -145,22 +144,6 @@ describe("the Forces choice", () => {
     expect(column.querySelectorAll(".st-force-head")).toHaveLength(2);
   });
 
-  it("reads the forces, the block's moment beside the code's, the parts and the working", () => {
-    render(<ForcesPanel view={view} frame={last} hogging={false} />);
-    const r = last.resultants!;
-    expect(screen.getByText("Moment of the drawn stress block")).toBeInTheDocument();
-    expect(screen.getByText(`+${(r.moment / 1e6).toFixed(2)}`, { exact: false })).toBeInTheDocument();
-    expect(screen.getAllByRole("row").length).toBeGreaterThan(2);
-    expect(screen.getByLabelText("Working of the forces at the strain limit").textContent).toContain("Gere");
-    expect(screen.getByText(/Why the block's moment is not/)).toBeInTheDocument();
-  });
-
-  it("says why there are no forces when the frames carry none", () => {
-    const noForces = view.frames.frames.map((f) => ({ ...f, resultants: null }));
-    render(<ForcesPanel view={{ ...view, frames: { ...view.frames, frames: noForces } }} frame={noForces[noForces.length - 1]} hogging={false} />);
-    expect(screen.getByText(/need the section's outline/)).toBeInTheDocument();
-  });
-
   it("with Forces on, the hovered fibre also says the force out to it and the width there", () => {
     const f = bendingView(bendingForces as unknown as BendingResponse);
     const last = f.frames.frames[f.frames.frames.length - 1];
@@ -171,9 +154,9 @@ describe("the Forces choice", () => {
     )!;
     const top = Math.abs(last.stress);
     const { container } = render(
-      <StageDrawing view={f} frame={last} section={sec} cValues={null} lit={null} fy={f.frames.yield_stress} whatIf={null} limitRatio={last.ratio} stressTop={top} forces />,
+      <StageDrawing view={f} frame={last} section={sec} cValues={null} lit={null} fy={f.frames.yield_stress} limitRatio={last.ratio} stressTop={top} forces />,
     );
-    const L = stageLayout(sec, last.ratio, top, f.frames.yield_stress, true);
+    const L = stageLayout(sec, last.ratio, top, f.frames.yield_stress, true, true);
     const svg = container.querySelector("svg") as SVGSVGElement;
     svg.getBoundingClientRect = () => ({ top: 0, left: 0, width: L.viewW, height: L.viewH, right: L.viewW, bottom: L.viewH, x: 0, y: 0, toJSON: () => ({}) });
     fireEvent.mouseMove(svg, { clientX: L.ex, clientY: L.mid - L.halfDepth / 2 });
@@ -195,7 +178,7 @@ describe("the Forces choice", () => {
       "major",
     )!;
     const { container } = render(
-      <StageDrawing view={f} frame={last} section={sec} cValues={null} lit={null} fy={f.frames.yield_stress} whatIf={null} limitRatio={last.ratio} stressTop={Math.abs(last.stress)} forces />,
+      <StageDrawing view={f} frame={last} section={sec} cValues={null} lit={null} fy={f.frames.yield_stress} limitRatio={last.ratio} stressTop={Math.abs(last.stress)} forces />,
     );
     const hits = container.querySelectorAll(".st-force-hit");
     expect(hits).toHaveLength(2);
@@ -287,11 +270,11 @@ describe("the 2D stage for a section not symmetric about the axis", () => {
   const top = Math.max(...frames.map((f) => Math.max(Math.abs(f.stress), peak(f.stress_profile))));
   const lim = Math.max(...frames.map((f) => peak(f.strain_profile)));
   const draw = () =>
-    render(<StageDrawing view={view} frame={last} section={sec} cValues={null} lit={null} fy={view.frames.yield_stress} whatIf={null} limitRatio={lim} stressTop={top} forces />);
+    render(<StageDrawing view={view} frame={last} section={sec} cValues={null} lit={null} fy={view.frames.yield_stress} limitRatio={lim} stressTop={top} forces />);
 
   it("draws the neutral axis where the engine found it, not at mid-depth", () => {
     const { container } = draw();
-    const L = stageLayout(sec, lim, top, view.frames.yield_stress, true);
+    const L = stageLayout(sec, lim, top, view.frames.yield_stress, true, true);
     const nd = last.neutral_depth ?? 0;
     expect(nd).not.toBe(0);
     const guides = container.querySelector(".st-guide")!.getAttribute("d")!;
@@ -324,9 +307,9 @@ describe("the 2D stage for a section not symmetric about the axis", () => {
       "major",
     )!;
     const { container } = render(
-      <StageDrawing view={f} frame={last} section={sec} cValues={null} lit={null} fy={f.frames.yield_stress} whatIf={null} limitRatio={last.ratio} stressTop={Math.abs(last.stress)} forces />,
+      <StageDrawing view={f} frame={last} section={sec} cValues={null} lit={null} fy={f.frames.yield_stress} limitRatio={last.ratio} stressTop={Math.abs(last.stress)} forces />,
     );
-    const L = stageLayout(sec, last.ratio, Math.abs(last.stress), f.frames.yield_stress, true);
+    const L = stageLayout(sec, last.ratio, Math.abs(last.stress), f.frames.yield_stress, true, true);
     const heads = [...container.querySelectorAll(".st-force-head")].map((p) => p.getAttribute("d")!);
     const tips = heads.map((d) => Number(d.match(/^M([\d.]+)/)![1]));
     const leans = heads.map((d) => Number(d.match(/l(-?[\d.]+)/)![1])); // the head leans back from its tip
@@ -347,7 +330,7 @@ describe("the 2D stage for a section not symmetric about the axis", () => {
       "major",
     )!;
     const { container } = render(
-      <StageDrawing view={f} frame={last} section={sec} cValues={null} lit={null} fy={f.frames.yield_stress} whatIf={null} limitRatio={last.ratio} stressTop={Math.abs(last.stress)} />,
+      <StageDrawing view={f} frame={last} section={sec} cValues={null} lit={null} fy={f.frames.yield_stress} limitRatio={last.ratio} stressTop={Math.abs(last.stress)} />,
     );
     const arrows = [...container.querySelectorAll(".st-arrow")];
     expect(arrows.length).toBeGreaterThan(2);
@@ -373,9 +356,9 @@ describe("the 2D stage for a section not symmetric about the axis", () => {
     )!;
     const top = Math.abs(last.stress);
     const { container } = render(
-      <StageDrawing view={f} frame={last} section={sec} cValues={null} lit={null} fy={f.frames.yield_stress} whatIf={null} limitRatio={last.ratio} stressTop={top} />,
+      <StageDrawing view={f} frame={last} section={sec} cValues={null} lit={null} fy={f.frames.yield_stress} limitRatio={last.ratio} stressTop={top} />,
     );
-    const L = stageLayout(sec, last.ratio, top, f.frames.yield_stress);
+    const L = stageLayout(sec, last.ratio, top, f.frames.yield_stress, false, true);
     const svg = container.querySelector("svg") as SVGSVGElement;
     svg.getBoundingClientRect = () => ({ top: 0, left: 0, width: L.viewW, height: L.viewH, right: L.viewW, bottom: L.viewH, x: 0, y: 0, toJSON: () => ({}) });
     fireEvent.mouseMove(svg, { clientX: L.ex, clientY: L.mid - L.halfDepth * 0.9 });

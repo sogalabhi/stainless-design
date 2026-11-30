@@ -127,11 +127,6 @@ h1, h2, h3 { font-family: var(--font-heading); margin: 0; font-weight: 600; }
 .view-tabs { display: flex; gap: var(--space-5); align-items: stretch; border-bottom: 1px solid var(--color-rule); }
 .view-tabs .tab { padding: var(--space-3) 0; margin-bottom: -1px; }
 .view-tabs .hint { margin-left: auto; align-self: center; color: var(--color-text-muted); font-size: var(--text-sm); }
-.canvas-area { display: grid; place-items: center; min-height: 160px; color: var(--color-text-muted); }
-.slider-row { display: grid; grid-template-columns: auto 1fr auto; gap: var(--space-4); align-items: center; padding: var(--space-3) 0 var(--space-4); }
-.slider-row input[type="range"] { accent-color: var(--color-accent); width: 100%; }
-.slider-row .marks { color: var(--color-text-muted); font-size: var(--text-sm); display: flex; justify-content: space-between; grid-column: 2; }
-
 .drawer { border-top: var(--rule-strong) solid var(--color-divider); }
 .drawer-tabs { display: flex; gap: var(--space-5); padding: 0 var(--space-5); height: 40px; align-items: stretch; }
 .drawer-tabs .tab { margin-bottom: 0; }

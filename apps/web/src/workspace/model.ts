@@ -8,13 +8,13 @@ import { defaultTensionForm, type TensionFormState } from "../lib/tension";
 export type LoadCase = "tension" | "compression" | "bending" | "combined";
 export const LOAD_CASES: LoadCase[] = ["tension", "compression", "bending", "combined"];
 
-export type View = "stress" | "material" | "slenderness" | "interaction";
+export type View = "stress" | "3d" | "material" | "slenderness" | "interaction";
 
 /** Which views a load case offers (docs/ui-v2-spec.md section 3). */
 export const VIEWS_BY_CASE: Record<LoadCase, View[]> = {
-  tension: ["stress", "material"],
-  compression: ["stress", "material", "slenderness"],
-  bending: ["stress", "material", "slenderness"],
+  tension: ["stress", "3d", "material"],
+  compression: ["stress", "3d", "material", "slenderness"],
+  bending: ["stress", "3d", "material", "slenderness"],
   combined: ["interaction"],
 };
 
@@ -63,5 +63,5 @@ export function isLoadCase(value: string | undefined): value is LoadCase {
 }
 
 export function isView(value: string | undefined): value is View {
-  return value === "stress" || value === "material" || value === "slenderness" || value === "interaction";
+  return value === "stress" || value === "3d" || value === "material" || value === "slenderness" || value === "interaction";
 }

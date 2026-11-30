@@ -2,15 +2,18 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 import { api } from "../api/client";
 import { useDebounced } from "../lib/hooks";
-import type { CustomPropertiesRequest, SectionPropertiesRequest, SectionPropertiesResponse } from "../api/types";
+import type { CustomPropertiesRequest, GraphView, SectionPropertiesRequest, SectionPropertiesResponse } from "../api/types";
 import {
   customPropertiesRequest,
+  deformationRequest,
   missingCustomPropertyItems,
   missingPropertyItems,
   propertiesRequest,
   type DeformationFormState,
 } from "../lib/geometry";
 import type { MissingItem } from "../lib/inputs";
+import { withBendingStress } from "../lib/bending";
+import { materialInput } from "../lib/material";
 import { LOAD_CASES, type Inputs, type LoadCase, type Project } from "./model";
 import { buildRequest, buildSummary, noHints, type EngineHints } from "./requests";
 import { emptyRun, loadStatus, type LoadStatus, type Result, type RunRecord } from "./status";
@@ -133,4 +136,35 @@ export function useLoadStatus(project: Project, loadCase: LoadCase): LoadStatus 
   const run = runs[project.id]?.[loadCase] ?? emptyRun;
   const hasRequest = useMemo(() => buildRequest(project.inputs, loadCase, hints) !== null, [project.inputs, loadCase, hints]);
   return useMemo(() => loadStatus(project.inputs, run, hasRequest), [project.inputs, run, hasRequest]);
+}
+
+/** The B.4 stress-strain curve of the material (the engine's points), true scale or schematic. Debounced like the runs. */
+export function useMaterialModel(inputs: Inputs, graphView: GraphView) {
+  const debounced = useDebounced(inputs.material, 300);
+  const material = useMemo(() => materialInput(debounced), [debounced]);
+  return useQuery({
+    queryKey: ["material-model", material, graphView],
+    queryFn: ({ signal }) => api.materialModel({ material: material!, graph_view: graphView }, signal),
+    enabled: material !== null,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+}
+
+/** The B.5 base curve of the section for compression, or for bending (its own k_sigma): the engine's curve and this section's point. */
+export function useBaseCurve(inputs: Inputs, loadCase: "compression" | "bending") {
+  const debounced = useDebounced(inputs, 300);
+  const body = useMemo(() => {
+    const material = materialInput(debounced.material);
+    if (material === null) return null;
+    const form = loadCase === "bending" ? withBendingStress(debounced.deformation, debounced.bending) : debounced.deformation;
+    return deformationRequest(material, form);
+  }, [debounced, loadCase]);
+  return useQuery({
+    queryKey: ["deformation", body],
+    queryFn: ({ signal }) => api.deformationCapacity(body!, signal),
+    enabled: body !== null,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
 }
