@@ -10,10 +10,15 @@ import math
 import pytest
 
 from stainless_csm.comparison import en_normal as en
-from stainless_csm.comparison.sections import CatalogueSection, load_catalogue
+from stainless_csm.comparison.sections import (
+    CatalogueSection,
+    load_catalogue,
+    load_hollow_catalogue,
+)
 from stainless_csm.core.errors import InvalidMaterialError
 from stainless_csm.core.trace import SourceKind, source_of
 from stainless_csm.data.repository import GradeRepository
+from stainless_csm.materials.grade import Grade
 
 REPO = GradeRepository.load_default()
 G1 = REPO.get("1.4301")  # fy = 210 (Table 5.1)
@@ -515,3 +520,209 @@ def test_channel_minor_and_angle_bending_run_in_both_senses() -> None:
     a = next(x for x in CATALOGUE if x.shape == "equal_angle" and x.leg == 50 and x.t == 6)
     ea = en.effective_section(a, G2, action="bending_major")
     assert ea.converged and ea.w_eff is not None and ea.w_eff <= a.w_el_major + 1e-6
+
+
+# --- hollow sections (IS 4923 SHS and RHS), 8.2.2(5) c = h - 3t and b - 3t ---
+
+HOLLOW = load_hollow_catalogue()
+ACTIONS: tuple[en.Action, ...] = ("compression", "bending_major", "bending_minor")
+
+
+def _size(designation: str) -> tuple[float, ...]:
+    """'180 x 180 x 4' and '172.0 x 92.0 x 4.8' both parse (the catalogue prints both forms)."""
+    return tuple(float(x) for x in designation.split(" x "))
+
+
+def hollow(designation: str) -> CatalogueSection:
+    rows = [s for s in HOLLOW if _size(s.designation) == _size(designation)]
+    assert len(rows) == 1, designation
+    return rows[0]
+
+
+def _hand_class(ratio: float, limits: tuple[float, float, float]) -> int:
+    for number, limit in enumerate(limits, 1):
+        if ratio <= limit + 1e-12:
+            return number
+    return 4
+
+
+def _hand_hollow_classes(s: CatalogueSection, eps: float) -> dict[en.Action, int]:
+    """Independent hand classification of a hollow section, 'other sections' limits (Table 7.2)."""
+    assert s.h is not None and s.b is not None and s.t is not None
+    ct_web, ct_flange = (s.h - 3 * s.t) / s.t, (s.b - 3 * s.t) / s.t
+    comp = (33 * eps, 35 * eps, 37 * eps)
+    bend = (72 * eps, 76 * eps, 99 * eps)
+    return {
+        "compression": max(_hand_class(ct_web, comp), _hand_class(ct_flange, comp)),
+        "bending_major": max(_hand_class(ct_web, bend), _hand_class(ct_flange, comp)),
+        "bending_minor": max(_hand_class(ct_web, comp), _hand_class(ct_flange, bend)),
+    }
+
+
+def test_hollow_all_88_rows_run_for_every_action() -> None:
+    assert len(HOLLOW) == 88
+    for grade in (G1, G2):
+        for s in HOLLOW:
+            for action in ACTIONS:
+                eff = en.effective_section(s, grade, action=action)
+                assert eff.converged
+                assert eff.area_eff <= s.area_mm2 + 1e-9
+            n = en.axial_compression_resistance(s, grade, GAMMA)
+            m_maj = en.bending_resistance_major(s, grade, GAMMA)
+            m_min = en.bending_resistance_minor(s, grade, GAMMA)
+            assert n.value > 0 and m_maj.value > 0 and m_min.value > 0
+            chk = en.check(s, grade, GAMMA, n_ed=0.2 * n.value, m_ed_major=0.1 * m_maj.value)
+            assert chk.utilisation > 0
+            assert en.axial_tension_resistance(s, grade, GAMMA).value > 0
+
+
+@pytest.mark.parametrize(("grade", "eps"), [(G1, EPS1), (G2, EPS2)])
+def test_hollow_classification_matches_hand_calculation_for_every_row(
+    grade: Grade, eps: float
+) -> None:
+    class_4 = 0
+    for s in HOLLOW:
+        for action, expected in _hand_hollow_classes(s, eps).items():
+            got = en.classify(s, grade, action=action).section_class
+            assert got == expected, (s.designation, action)
+            class_4 += expected == 4
+    assert class_4 > 0  # thin rows do reach Class 4
+
+
+def test_hollow_class_4_rows_named() -> None:
+    # 1.4301 (37 eps = 39.14): only 180 x 180 x 4 (c/t = 42). 1.4462 (37 eps = 26.74): 11 rows.
+    def class_4(grade: Grade) -> set[tuple[float, ...]]:
+        return {
+            _size(s.designation)
+            for s in HOLLOW
+            if en.classify(s, grade, action="compression").section_class == 4
+        }
+
+    assert class_4(G1) == {(180.0, 180.0, 4.0)}
+    g2_rows = class_4(G2)
+    assert len(g2_rows) == 11
+    assert {(180.0, 180.0, 4.0), (180.0, 180.0, 5.0), (150.0, 150.0, 5.0)} <= g2_rows
+
+
+def test_shs_180x180x4_1_4301_class_4_hand_calculation() -> None:
+    # c = 180 - 3 x 4 = 168, c/t = 42; eps = 1.05785, 37 eps = 39.14 < 42: Class 4. lp = 42 /
+    # (27.7 x 1.05785 x sqrt 4) = 0.71666; psi = 1, k = 4; (8.3): rho = (0.772 x 0.71666 - 0.08) /
+    # 0.71666^2 = 0.92145 (lp above the 0.6487 plateau limit). Aeff = A - 4 (1 - rho) c t =
+    # 2790 - 4 x 0.07855 x 168 x 4 = 2578.9 mm2.
+    s = hollow("180 x 180 x 4")
+    c = en.classify(s, G1, action="compression")
+    assert c.section_class == 4
+    assert all(e.c_over_t == pytest.approx(42.0) for e in c.elements)
+    assert c.elements[0].limit_class3 == pytest.approx(37 * EPS1, rel=1e-12)
+    eff = en.effective_section(s, G1, action="compression")
+    lam = 42 / (27.7 * EPS1 * 2)
+    rho = (0.772 * lam - 0.08) / lam**2
+    assert lam == pytest.approx(0.71666, abs=1e-5)
+    assert rho == pytest.approx(0.92145, abs=1e-5)
+    for p in eff.plates:
+        assert (p.psi, p.k_sigma) == (1.0, 4.0)
+        assert p.lambda_p == pytest.approx(lam, rel=1e-12)
+        assert p.rho == pytest.approx(rho, rel=1e-12)
+    expected_area = 2790.0 - 4 * (1 - rho) * 168 * 4
+    assert expected_area == pytest.approx(2578.9, abs=0.1)
+    assert eff.area_eff == pytest.approx(expected_area, rel=1e-12)
+    assert eff.e_n_major == pytest.approx(0.0, abs=1e-9)
+    assert eff.e_n_minor == pytest.approx(0.0, abs=1e-9)
+    n = en.axial_compression_resistance(s, G1, GAMMA)
+    assert n.section_class == 4
+    assert n.value == pytest.approx(expected_area * 210 / 1.1, rel=1e-12)
+
+
+def test_shs_180x180x4_1_4462_hand_calculation() -> None:
+    # eps = 0.72264; lp = 42 / (27.7 x 0.72264 x 2) = 1.04913; (8.3): rho = (0.772 x 1.04913 -
+    # 0.08) / 1.04913^2 = 0.66320, Aeff = 2790 - 4 x 0.33680 x 168 x 4 = 1884.7 mm2. Welded (8.1):
+    # rho = (0.655 x 1.04909 - 0.003 x 4) / 1.04909^2 = 0.61345.
+    s = hollow("180 x 180 x 4")
+    lam = 42 / (27.7 * EPS2 * 2)
+    rho_other = (0.772 * lam - 0.08) / lam**2
+    rho_welded = (0.655 * lam - 0.012) / lam**2
+    assert rho_other == pytest.approx(0.6632, abs=5e-5)
+    assert rho_welded == pytest.approx(0.61345, abs=5e-6)
+    eff = en.effective_section(s, G2, action="compression")
+    assert eff.area_eff == pytest.approx(2790 - 4 * (1 - rho_other) * 168 * 4, rel=1e-12)
+    assert eff.area_eff == pytest.approx(1884.7, abs=0.1)
+    eff_w = en.effective_section(s, G2, action="compression", welded=True)
+    assert eff_w.area_eff == pytest.approx(2790 - 4 * (1 - rho_welded) * 168 * 4, rel=1e-12)
+    assert eff_w.plates[0].rho_other_fabrication == pytest.approx(rho_other, rel=1e-12)
+    # Major axis bending: the compressed flange is uniform (psi = 1) and loses a_r; the webs are in
+    # bending (psi = -1, k = 23.9, lp = 0.34 + ...) and stay effective unless the shifted neutral
+    # axis raises their lp (checked within 2 %): I_eff by the parallel axis theorem.
+    eff_b = en.effective_section(s, G2, action="bending_major")
+    a_r = (1 - rho_other) * 168 * 4
+    d = 90 - 2.0  # flange mid-plane from the neutral axis
+    delta = a_r * d / (2790 - a_r)
+    own = (a_r / 4) * 4**3 / 12  # inertia of the removed strip about its own axis
+    i_eff = s.second_moment_major + 2790 * delta**2 - a_r * (d + delta) ** 2 - own
+    assert eff_b.w_eff is not None
+    assert eff_b.w_eff == pytest.approx(i_eff / (90 + delta), rel=0.02)
+    assert eff_b.w_eff < s.w_el_major
+
+
+def test_rhs_172x92x4_8_1_4462_major_class_1_minor_class_4() -> None:
+    # Web c = 172 - 14.4 = 157.6, c/t = 32.83; flange c = 77.6, c/t = 16.17; eps = 0.72264.
+    # Major axis: web in bending 72 eps = 52.0 (Class 1), flange 33 eps = 23.85 (Class 1): Class 1.
+    # Minor axis: the 172 walls are in uniform compression, 32.83 > 37 eps = 26.74: Class 4; the
+    # 92 walls are in bending, 16.17 <= 72 eps. Compression: Class 4 (32.83 > 26.74).
+    s = hollow("172.0 x 92.0 x 4.8")
+    assert en.classify(s, G2, action="bending_major").section_class == 1
+    assert en.classify(s, G2, action="bending_minor").section_class == 4
+    assert en.classify(s, G2, action="compression").section_class == 4
+    m_major = en.bending_resistance_major(s, G2, GAMMA)
+    assert m_major.section_class == 1
+    assert m_major.value == pytest.approx(s.w_pl_major * 450 / 1.1, rel=1e-12)
+    # Compression: rho of the 172 walls (8.3): lp = 32.833 / (27.7 x 0.72264 x 2) = 0.82012, rho =
+    # (0.772 x 0.82012 - 0.08) / 0.82012^2 = 0.82238; the 92 walls: lp = 16.167 / 40.03 = 0.40386 <
+    # 0.6487: fully effective. Aeff = A - 2 (1 - 0.82238) x 157.6 x 4.8 = 2114.3 mm2.
+    n = en.axial_compression_resistance(s, G2, GAMMA)
+    lam = (157.6 / 4.8) / (27.7 * EPS2 * 2)
+    rho = (0.772 * lam - 0.08) / lam**2
+    assert rho == pytest.approx(0.82238, abs=5e-5)
+    eff = en.effective_section(s, G2, action="compression")
+    a_eff = 2383.0 - 2 * (1 - rho) * 157.6 * 4.8
+    assert a_eff == pytest.approx(2114.3, abs=0.1)
+    assert eff.area_eff == pytest.approx(a_eff, rel=1e-12)
+    assert n.value == pytest.approx(a_eff * 450 / 1.1, rel=1e-12)
+    assert [p.rho for p in eff.plates if p.name.endswith("flange")] == [1.0, 1.0]
+    # Minor axis bending, Class 4: only the compressed 172 wall (uniform stress at any neutral
+    # axis position) loses width; closed form with the parallel axis theorem.
+    em = en.effective_section(s, G2, action="bending_minor")
+    a_r = (1 - rho) * 157.6 * 4.8
+    d = 46 - 2.4  # wall mid-plane from the neutral axis
+    delta = a_r * d / (2383.0 - a_r)
+    own = (a_r / 4.8) * 4.8**3 / 12  # inertia of the removed strip about its own axis
+    i_eff = s.second_moment_minor + 2383.0 * delta**2 - a_r * (d + delta) ** 2 - own
+    assert em.w_eff is not None
+    assert em.w_eff == pytest.approx(i_eff / (46 + delta), rel=1e-4)
+    assert em.w_eff < s.w_el_minor
+    res = en.bending_resistance_minor(s, G2, GAMMA)
+    assert res.section_class == 4
+    assert res.value == pytest.approx(em.w_eff * 450 / 1.1, rel=1e-12)
+
+
+def test_hollow_check_class_4_shs_has_no_neutral_axis_shift_moment() -> None:
+    s = hollow("180 x 180 x 4")
+    chk = en.check(s, G2, GAMMA, n_ed=100e3)
+    assert chk.governing_class == 4
+    assert chk.delta_m_major == pytest.approx(0.0, abs=1e-6)
+    assert chk.delta_m_minor == pytest.approx(0.0, abs=1e-6)
+    assert chk.utilisation == pytest.approx(100e3 / (1884.7 * 450 / 1.1), rel=1e-4)
+    assert any("Hollow section" in n for n in en.classify(s, G2).notes)
+
+
+def test_hollow_welded_flag_uses_welded_limits_and_rho() -> None:
+    # 1.4462 150 x 150 x 5: c/t = 27 against 37 eps = 26.74 (other) and 35.4 eps = 25.58 (welded):
+    # Class 4 in both; the welded rho (8.1) is the lower.
+    s = hollow("150 x 150 x 5")
+    assert en.classify(s, G2, welded=False).section_class == 4
+    assert en.classify(s, G2, welded=True).section_class == 4
+    welded = en.effective_section(s, G2, action="compression", welded=True)
+    other = en.effective_section(s, G2, action="compression", welded=False)
+    assert welded.area_eff < other.area_eff
+    assert en.classify(s, G2, welded=True).elements[0].limit_class3 == pytest.approx(
+        35.4 * EPS2, rel=1e-12
+    )

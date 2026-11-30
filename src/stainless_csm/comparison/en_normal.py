@@ -57,6 +57,12 @@ Choices that are the study's, not the standard's
   angles). EN 1993-1-5 and the SCI manual allow psi from the gross flange and the effective-
   flange web; the full iteration is the more refined reading and is not claimed to be the
   standard's wording (6.4.1(3), (4) of the 2024 edition not seen).
+* Hollow sections (IS 4923 SHS and RHS, from ``load_hollow_catalogue``): four internal plates
+  with c = h - 3t (webs) and b - 3t (flanges), 8.2.2(5) and Table 7.2; the outside corner radius
+  (2t) is not used, unlike IS 800. Class 4 uses (8.3) and (8.4), the "other sections" rho
+  (``welded=False``, the default; ``welded=True`` is for welded hollow sections). Webs are
+  stressed in major, flanges in minor axis bending (psi = -1, bending limits); the other two
+  walls are in uniform compression. W_pl is the printed IS 4923 plastic modulus S.
 * Effective properties are the printed gross A and I of SP 6(1) minus the ineffective strips.
   Neutral axis positions for channels (minor axis) and angles come from the printed I and Z
   (distance to the far fibre = I / Z).
@@ -341,6 +347,39 @@ def _positive(value: float | None, name: str, section: CatalogueSection) -> floa
     return float(value)
 
 
+def _hollow_geometry(section: CatalogueSection) -> _Geometry:
+    """Square or rectangular hollow section: four internal plates, c = h - 3t and b - 3t.
+
+    8.2.2(5) (printed in the plan as "c = h - 3t or b - 3t"): the flat width is the outside
+    dimension less three wall thicknesses, whatever the corner radius (IS 4923: outside 2t, inside
+    t, not used). The flat is centred on each wall, so its two ends carry the stresses used for
+    psi. "web" plates are the two walls of depth h, "flange" plates the two walls of width b.
+    """
+    h = _positive(section.h, "h", section)
+    b = _positive(section.b, "b", section)
+    t = _positive(section.t, "t", section)
+    web_c, flange_c = h - 3 * t, b - 3 * t
+    if web_c <= 0 or flange_c <= 0:
+        raise InvalidSectionError(f"{section.designation}: a flat width is not positive.")
+    walls = (
+        _Plate("left web", "web", "internal", t, web_c, web_c, (t / 2, h / 2 - web_c / 2),
+               (t / 2, h / 2 + web_c / 2)),
+        _Plate("right web", "web", "internal", t, web_c, web_c, (b - t / 2, h / 2 - web_c / 2),
+               (b - t / 2, h / 2 + web_c / 2)),
+        _Plate("bottom flange", "flange", "internal", t, flange_c, flange_c,
+               (b / 2 - flange_c / 2, t / 2), (b / 2 + flange_c / 2, t / 2)),
+        _Plate("top flange", "flange", "internal", t, flange_c, flange_c,
+               (b / 2 - flange_c / 2, h - t / 2), (b / 2 + flange_c / 2, h - t / 2)),
+    )  # fmt: skip
+    major = _Axis("y", h / 2, 0.0, h, section.second_moment_major, section.w_el_major)
+    minor = _Axis("x", b / 2, 0.0, b, section.second_moment_minor, section.w_el_minor)
+    note = (
+        f"{section.shape} flat widths (8.2.2(5)): web c = h - 3t = {web_c:.4g} mm, flange "
+        f"c = b - 3t = {flange_c:.4g} mm; the corner radius is not used (IS 4923 outside 2t)."
+    )
+    return _Geometry(section.shape, walls, section.area_mm2, major, minor, (note,))
+
+
 def _geometry(section: CatalogueSection, welded: bool) -> _Geometry:
     r = 0.0 if welded else section.r1
     deduction = "no root radius deducted (welded)" if welded else f"root radius r1 = {r:g} deducted"
@@ -366,6 +405,8 @@ def _geometry(section: CatalogueSection, welded: bool) -> _Geometry:
             axis,
             (f"Angle legs: outstand c = A - t - r1 ({deduction}); b-bar = h = A for (8.5).",),
         )
+    if section.is_hollow:
+        return _hollow_geometry(section)
     h = _positive(section.h, "h", section)
     b = _positive(section.b, "b", section)
     tf = _positive(section.tf, "tf", section)
@@ -481,13 +522,18 @@ def _class_from(ratio: float, limits: tuple[float | None, float | None, float | 
 
 
 def _internal_limits(
-    action: Action, shape: str, welded: bool, eps: float
+    action: Action, shape: str, welded: bool, eps: float, group: str = "web"
 ) -> tuple[tuple[float, float, float], str, str]:
-    if action == "bending_major" and shape in ("I", "channel"):
+    hollow_bending = shape in ("SHS", "RHS") and (
+        (action == "bending_major" and group == "web")
+        or (action == "bending_minor" and group == "flange")
+    )
+    if hollow_bending or (action == "bending_major" and shape in ("I", "channel")):
         class3 = 87.0 if welded else 99.0
+        axis = "minor" if action == "bending_minor" else "major"
         return (
             (72 * eps, 76 * eps, class3 * eps),
-            "bending about the major axis (psi = -1)",
+            f"bending about the {axis} axis (psi = -1)",
             "bending",
         )
     class3 = 35.4 if welded else 37.0
@@ -543,6 +589,13 @@ def classify(
         ),
     ]
     notes.extend(geom.flat_notes)
+    if section.is_hollow:
+        notes.append(
+            "Hollow section: every wall is an internal plate (Table 7.2); stress per wall from the "
+            "gross section: uniform compression, or bending (psi = -1) for the walls whose stress "
+            "varies across the flat (webs in major, flanges in minor axis bending); the "
+            "'other sections' rows are used unless welded=True."
+        )
     elements: list[ElementClassification] = []
     seen: set[str] = set()
     for plate in geom.plates:
@@ -571,9 +624,9 @@ def classify(
                     "I-section web in minor-axis bending lies on the neutral axis: Class 1."
                 )
                 continue
-            limits, stress, _ = _internal_limits(action, section.shape, welded, eps)
+            limits, stress, _ = _internal_limits(action, section.shape, welded, eps, plate.group)
             table = "Table 7.2"
-            if action == "bending_minor":
+            if action == "bending_minor" and not section.is_hollow:
                 notes.append(
                     "Channel minor-axis bending: web classified with the (conservative) "
                     "uniform-compression limits."
@@ -692,7 +745,7 @@ def _classify_class_only(
             if action == "bending_minor" and section.shape == "I":
                 classes.append(1)
                 continue
-            limits, _, _ = _internal_limits(action, section.shape, welded, eps)
+            limits, _, _ = _internal_limits(action, section.shape, welded, eps, plate.group)
         else:
             limits, _, _ = _outstand_limits(action, section.shape, welded, eps, geom)
         classes.append(_class_from(plate.c / plate.t, limits))
@@ -1226,7 +1279,9 @@ def _bending(
     if used <= 2:
         modulus, basis, symbol = w_pl, "W_pl f_y", "W_pl"
         notes.append(
-            "W_pl is the plastic modulus of the idealised section (sections.py), not printed."
+            "W_pl is the printed plastic modulus S of IS 4923 (corner radii included)."
+            if section.is_hollow
+            else "W_pl is the plastic modulus of the idealised section (sections.py), not printed."
         )
     elif used == 3:
         modulus, basis, symbol = w_el, "W_el f_y", "W_el"
