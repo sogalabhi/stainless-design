@@ -17,14 +17,26 @@ and tokens in `docs/clause-timing.md`.
 | 7 | Glossary, input help, README and plan rows for each new item | small each | Haiku |
 | 8 | Full test suite, merge `annex-b-complete` into `main` | small | Opus |
 
-## Order and estimates (from clause-timing.md: 8 to 23 minutes per clause step)
+## Order (revised 2026-11-30 after the audit, `docs/csm-audit.md`)
 
-1. Audit (Opus, about 20 minutes of reading).
-2. Review items (item 5) and deflection (item 3): quick wins, one commit each.
-3. Finite strip: spike (stop and report if pyCUFSM fails), engine, service and API. Roughly three agent runs.
-4. Independent checks (item 6), then fixes for anything they find.
-5. Biaxial, if the audit says it is in the standard.
-6. Docs rows, full suite, merge.
+Gaps are G1 finite strip, G2 angle equilibrium axis, G3 f_ya/f_ua (5.1.2.3), G4 9.2 deflection, G5 M_c,Rd for B.18,
+G6 W_el per fibre, G7 E = 191 000 and L_b,cs note. G8 (N+M for channel, T, angle) is not in the standard: no work.
+Biaxial bending is already in the standard and built for RHS and I (B.23, B.24); CHS resultant is a labelled choice.
+
+| Step | What | Why this place |
+|---|---|---|
+| 0 | Audit: done (9b52468) | |
+| 1 | Quick wins G4, G6, G7 and the N = 0 biaxial test | small, independent; running |
+| 2 | Finite strip spike (pyCUFSM go / no-go), new files only | a go/no-go decision, so do it early; it touches no engine file the others edit |
+| 3 | Review items: flat widths (channel web, T flange), C1 eps_u stress reading, M_el/M_pl citation, EPP yield strain, two wrong working lines | these may change numbers that feed lambda_p,cs, so settle them before the finite strip route and before any independent check |
+| 4 | G5 (M_c,Rd from 8.2.4 reusing comparison/en_normal.py) and G3 (cold-formed f_ya, f_ua) | independent of 5 and 6 |
+| 5 | G2 equilibrium axis for angles | after 3, because it uses the same neutral-axis code |
+| 6 | Finite strip engine and API (G1) | needs the spike result and the settled flat widths |
+| 7 | Independent checks, three runs (B.6.1/B.6.2, B.6.3, B.6.4 and 7.4.3.5), then fixes for anything found | last, so they test the final code once |
+| 8 | Regenerate openapi.json and schema.d.ts, full suite, merge to main (push only if asked) | |
+
+Each step: engine, trace, service, route, tests, glossary, input help, README and plan rows, one commit, time and tokens
+logged. Estimate from clause-timing.md: 8 to 23 minutes per step; about 3 to 4 hours of agent time in all.
 
 ## Decisions needed from you
 
