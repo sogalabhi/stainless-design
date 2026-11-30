@@ -1,0 +1,361 @@
+case,level,family,environment,mild_protection,stainless_material,stainless_section,duplex_price_inr_per_kg,initial_ratio,lcc_ratio_50y,break_even_year_50y,equal_lcc_price_inr_per_kg,equal_lcc_note
+A,500,catalogue,inland,paint,1.4462,63.5 x 63.5 x 4.5,320.0,1.4698,1.1726,none,none in range,stainless dearer across the range
+A,500,catalogue,inland,paint,1.4462,63.5 x 63.5 x 4.5,340.0,1.5531,1.239,none,none in range,stainless dearer across the range
+A,500,catalogue,inland,paint,1.4462,63.5 x 63.5 x 4.5,360.0,1.6364,1.3055,none,none in range,stainless dearer across the range
+A,500,catalogue,inland,paint,1.4462,63.5 x 63.5 x 4.5,380.0,1.7196,1.3719,none,none in range,stainless dearer across the range
+A,500,catalogue,inland,paint,1.4462,63.5 x 63.5 x 4.5,400.0,1.8029,1.4383,none,none in range,stainless dearer across the range
+A,500,catalogue,inland,paint,1.4462,63.5 x 63.5 x 4.5,420.0,1.8862,1.5048,none,none in range,stainless dearer across the range
+A,500,catalogue,inland,paint,1.4462,63.5 x 63.5 x 4.5,440.0,1.9695,1.5712,none,none in range,stainless dearer across the range
+A,500,catalogue,inland,paint,1.4462,63.5 x 63.5 x 4.5,460.0,2.0527,1.6376,none,none in range,stainless dearer across the range
+A,500,catalogue,inland,paint,1.4462,63.5 x 63.5 x 4.5,480.0,2.136,1.7041,none,none in range,stainless dearer across the range
+A,500,catalogue,inland,paint,1.4462,63.5 x 63.5 x 4.5,500.0,2.2193,1.7705,none,none in range,stainless dearer across the range
+A,500,catalogue,inland,paint,1.4462,63.5 x 63.5 x 4.5,520.0,2.3026,1.8369,none,none in range,stainless dearer across the range
+A,500,catalogue,inland,paint,1.4462,63.5 x 63.5 x 4.5,540.0,2.3858,1.9034,none,none in range,stainless dearer across the range
+A,500,catalogue,inland,paint,1.4462,63.5 x 63.5 x 4.5,560.0,2.4691,1.9698,none,none in range,stainless dearer across the range
+A,500,catalogue,inland,paint,1.4462,63.5 x 63.5 x 4.5,580.0,2.5524,2.0362,none,none in range,stainless dearer across the range
+A,500,catalogue,inland,paint,1.4462,63.5 x 63.5 x 4.5,600.0,2.6357,2.1027,none,none in range,stainless dearer across the range
+A,500,catalogue,inland,paint,1.4462,63.5 x 63.5 x 4.5,620.0,2.7189,2.1691,none,none in range,stainless dearer across the range
+A,500,catalogue,inland,paint,1.4462,63.5 x 63.5 x 4.5,640.0,2.8022,2.2355,none,none in range,stainless dearer across the range
+A,500,catalogue,inland,paint,1.4462,63.5 x 63.5 x 4.5,660.0,2.8855,2.302,none,none in range,stainless dearer across the range
+A,500,catalogue,inland,paint,1.4462,63.5 x 63.5 x 4.5,680.0,2.9688,2.3684,none,none in range,stainless dearer across the range
+A,500,catalogue,inland,paint,1.4462,63.5 x 63.5 x 4.5,700.0,3.052,2.4348,none,none in range,stainless dearer across the range
+A,500,catalogue,coastal,paint,1.4462,63.5 x 63.5 x 4.5,320.0,1.4698,0.8568,35,379.0,
+A,500,catalogue,coastal,paint,1.4462,63.5 x 63.5 x 4.5,340.0,1.5531,0.9054,40,379.0,
+A,500,catalogue,coastal,paint,1.4462,63.5 x 63.5 x 4.5,360.0,1.6364,0.9539,45,379.0,
+A,500,catalogue,coastal,paint,1.4462,63.5 x 63.5 x 4.5,380.0,1.7196,1.0025,none,379.0,
+A,500,catalogue,coastal,paint,1.4462,63.5 x 63.5 x 4.5,400.0,1.8029,1.051,none,379.0,
+A,500,catalogue,coastal,paint,1.4462,63.5 x 63.5 x 4.5,420.0,1.8862,1.0996,none,379.0,
+A,500,catalogue,coastal,paint,1.4462,63.5 x 63.5 x 4.5,440.0,1.9695,1.1481,none,379.0,
+A,500,catalogue,coastal,paint,1.4462,63.5 x 63.5 x 4.5,460.0,2.0527,1.1967,none,379.0,
+A,500,catalogue,coastal,paint,1.4462,63.5 x 63.5 x 4.5,480.0,2.136,1.2452,none,379.0,
+A,500,catalogue,coastal,paint,1.4462,63.5 x 63.5 x 4.5,500.0,2.2193,1.2938,none,379.0,
+A,500,catalogue,coastal,paint,1.4462,63.5 x 63.5 x 4.5,520.0,2.3026,1.3423,none,379.0,
+A,500,catalogue,coastal,paint,1.4462,63.5 x 63.5 x 4.5,540.0,2.3858,1.3909,none,379.0,
+A,500,catalogue,coastal,paint,1.4462,63.5 x 63.5 x 4.5,560.0,2.4691,1.4394,none,379.0,
+A,500,catalogue,coastal,paint,1.4462,63.5 x 63.5 x 4.5,580.0,2.5524,1.488,none,379.0,
+A,500,catalogue,coastal,paint,1.4462,63.5 x 63.5 x 4.5,600.0,2.6357,1.5365,none,379.0,
+A,500,catalogue,coastal,paint,1.4462,63.5 x 63.5 x 4.5,620.0,2.7189,1.585,none,379.0,
+A,500,catalogue,coastal,paint,1.4462,63.5 x 63.5 x 4.5,640.0,2.8022,1.6336,none,379.0,
+A,500,catalogue,coastal,paint,1.4462,63.5 x 63.5 x 4.5,660.0,2.8855,1.6821,none,379.0,
+A,500,catalogue,coastal,paint,1.4462,63.5 x 63.5 x 4.5,680.0,2.9688,1.7307,none,379.0,
+A,500,catalogue,coastal,paint,1.4462,63.5 x 63.5 x 4.5,700.0,3.052,1.7792,none,379.0,
+A,500,catalogue,coastal,galvanised,1.4462,63.5 x 63.5 x 4.5,320.0,1.3754,0.8214,30,397.0,
+A,500,catalogue,coastal,galvanised,1.4462,63.5 x 63.5 x 4.5,340.0,1.4533,0.8679,35,397.0,
+A,500,catalogue,coastal,galvanised,1.4462,63.5 x 63.5 x 4.5,360.0,1.5312,0.9144,40,397.0,
+A,500,catalogue,coastal,galvanised,1.4462,63.5 x 63.5 x 4.5,380.0,1.6091,0.961,45,397.0,
+A,500,catalogue,coastal,galvanised,1.4462,63.5 x 63.5 x 4.5,400.0,1.687,1.0075,none,397.0,
+A,500,catalogue,coastal,galvanised,1.4462,63.5 x 63.5 x 4.5,420.0,1.765,1.054,none,397.0,
+A,500,catalogue,coastal,galvanised,1.4462,63.5 x 63.5 x 4.5,440.0,1.8429,1.1006,none,397.0,
+A,500,catalogue,coastal,galvanised,1.4462,63.5 x 63.5 x 4.5,460.0,1.9208,1.1471,none,397.0,
+A,500,catalogue,coastal,galvanised,1.4462,63.5 x 63.5 x 4.5,480.0,1.9987,1.1937,none,397.0,
+A,500,catalogue,coastal,galvanised,1.4462,63.5 x 63.5 x 4.5,500.0,2.0767,1.2402,none,397.0,
+A,500,catalogue,coastal,galvanised,1.4462,63.5 x 63.5 x 4.5,520.0,2.1546,1.2867,none,397.0,
+A,500,catalogue,coastal,galvanised,1.4462,63.5 x 63.5 x 4.5,540.0,2.2325,1.3333,none,397.0,
+A,500,catalogue,coastal,galvanised,1.4462,63.5 x 63.5 x 4.5,560.0,2.3104,1.3798,none,397.0,
+A,500,catalogue,coastal,galvanised,1.4462,63.5 x 63.5 x 4.5,580.0,2.3884,1.4263,none,397.0,
+A,500,catalogue,coastal,galvanised,1.4462,63.5 x 63.5 x 4.5,600.0,2.4663,1.4729,none,397.0,
+A,500,catalogue,coastal,galvanised,1.4462,63.5 x 63.5 x 4.5,620.0,2.5442,1.5194,none,397.0,
+A,500,catalogue,coastal,galvanised,1.4462,63.5 x 63.5 x 4.5,640.0,2.6221,1.5659,none,397.0,
+A,500,catalogue,coastal,galvanised,1.4462,63.5 x 63.5 x 4.5,660.0,2.7001,1.6125,none,397.0,
+A,500,catalogue,coastal,galvanised,1.4462,63.5 x 63.5 x 4.5,680.0,2.778,1.659,none,397.0,
+A,500,catalogue,coastal,galvanised,1.4462,63.5 x 63.5 x 4.5,700.0,2.8559,1.7056,none,397.0,
+A,500,plate box,inland,paint,1.4462,PB 110x55x4,320.0,1.8931,1.5463,none,none in range,stainless dearer across the range
+A,500,plate box,inland,paint,1.4462,PB 110x55x4,340.0,2.0004,1.6339,none,none in range,stainless dearer across the range
+A,500,plate box,inland,paint,1.4462,PB 110x55x4,360.0,2.1076,1.7215,none,none in range,stainless dearer across the range
+A,500,plate box,inland,paint,1.4462,PB 110x55x4,380.0,2.2149,1.8091,none,none in range,stainless dearer across the range
+A,500,plate box,inland,paint,1.4462,PB 110x55x4,400.0,2.3222,1.8968,none,none in range,stainless dearer across the range
+A,500,plate box,inland,paint,1.4462,PB 110x55x4,420.0,2.4294,1.9844,none,none in range,stainless dearer across the range
+A,500,plate box,inland,paint,1.4462,PB 110x55x4,440.0,2.5367,2.072,none,none in range,stainless dearer across the range
+A,500,plate box,inland,paint,1.4462,PB 110x55x4,460.0,2.6439,2.1596,none,none in range,stainless dearer across the range
+A,500,plate box,inland,paint,1.4462,PB 110x55x4,480.0,2.7512,2.2472,none,none in range,stainless dearer across the range
+A,500,plate box,inland,paint,1.4462,PB 110x55x4,500.0,2.8585,2.3348,none,none in range,stainless dearer across the range
+A,500,plate box,inland,paint,1.4462,PB 110x55x4,520.0,2.9657,2.4224,none,none in range,stainless dearer across the range
+A,500,plate box,inland,paint,1.4462,PB 110x55x4,540.0,3.073,2.51,none,none in range,stainless dearer across the range
+A,500,plate box,inland,paint,1.4462,PB 110x55x4,560.0,3.1802,2.5976,none,none in range,stainless dearer across the range
+A,500,plate box,inland,paint,1.4462,PB 110x55x4,580.0,3.2875,2.6852,none,none in range,stainless dearer across the range
+A,500,plate box,inland,paint,1.4462,PB 110x55x4,600.0,3.3947,2.7729,none,none in range,stainless dearer across the range
+A,500,plate box,inland,paint,1.4462,PB 110x55x4,620.0,3.502,2.8605,none,none in range,stainless dearer across the range
+A,500,plate box,inland,paint,1.4462,PB 110x55x4,640.0,3.6093,2.9481,none,none in range,stainless dearer across the range
+A,500,plate box,inland,paint,1.4462,PB 110x55x4,660.0,3.7165,3.0357,none,none in range,stainless dearer across the range
+A,500,plate box,inland,paint,1.4462,PB 110x55x4,680.0,3.8238,3.1233,none,none in range,stainless dearer across the range
+A,500,plate box,inland,paint,1.4462,PB 110x55x4,700.0,3.931,3.2109,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,paint,1.4462,PB 110x55x4,320.0,1.8931,1.1767,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,paint,1.4462,PB 110x55x4,340.0,2.0004,1.2434,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,paint,1.4462,PB 110x55x4,360.0,2.1076,1.31,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,paint,1.4462,PB 110x55x4,380.0,2.2149,1.3767,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,paint,1.4462,PB 110x55x4,400.0,2.3222,1.4434,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,paint,1.4462,PB 110x55x4,420.0,2.4294,1.51,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,paint,1.4462,PB 110x55x4,440.0,2.5367,1.5767,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,paint,1.4462,PB 110x55x4,460.0,2.6439,1.6434,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,paint,1.4462,PB 110x55x4,480.0,2.7512,1.71,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,paint,1.4462,PB 110x55x4,500.0,2.8585,1.7767,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,paint,1.4462,PB 110x55x4,520.0,2.9657,1.8434,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,paint,1.4462,PB 110x55x4,540.0,3.073,1.91,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,paint,1.4462,PB 110x55x4,560.0,3.1802,1.9767,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,paint,1.4462,PB 110x55x4,580.0,3.2875,2.0434,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,paint,1.4462,PB 110x55x4,600.0,3.3947,2.11,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,paint,1.4462,PB 110x55x4,620.0,3.502,2.1767,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,paint,1.4462,PB 110x55x4,640.0,3.6093,2.2434,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,paint,1.4462,PB 110x55x4,660.0,3.7165,2.31,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,paint,1.4462,PB 110x55x4,680.0,3.8238,2.3767,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,paint,1.4462,PB 110x55x4,700.0,3.931,2.4434,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,galvanised,1.4462,PB 110x55x4,320.0,1.7145,1.0998,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,galvanised,1.4462,PB 110x55x4,340.0,1.8116,1.1621,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,galvanised,1.4462,PB 110x55x4,360.0,1.9087,1.2245,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,galvanised,1.4462,PB 110x55x4,380.0,2.0059,1.2868,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,galvanised,1.4462,PB 110x55x4,400.0,2.103,1.3491,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,galvanised,1.4462,PB 110x55x4,420.0,2.2002,1.4114,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,galvanised,1.4462,PB 110x55x4,440.0,2.2973,1.4737,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,galvanised,1.4462,PB 110x55x4,460.0,2.3944,1.536,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,galvanised,1.4462,PB 110x55x4,480.0,2.4916,1.5983,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,galvanised,1.4462,PB 110x55x4,500.0,2.5887,1.6607,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,galvanised,1.4462,PB 110x55x4,520.0,2.6858,1.723,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,galvanised,1.4462,PB 110x55x4,540.0,2.783,1.7853,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,galvanised,1.4462,PB 110x55x4,560.0,2.8801,1.8476,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,galvanised,1.4462,PB 110x55x4,580.0,2.9773,1.9099,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,galvanised,1.4462,PB 110x55x4,600.0,3.0744,1.9722,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,galvanised,1.4462,PB 110x55x4,620.0,3.1715,2.0345,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,galvanised,1.4462,PB 110x55x4,640.0,3.2687,2.0968,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,galvanised,1.4462,PB 110x55x4,660.0,3.3658,2.1592,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,galvanised,1.4462,PB 110x55x4,680.0,3.4629,2.2215,none,none in range,stainless dearer across the range
+A,500,plate box,coastal,galvanised,1.4462,PB 110x55x4,700.0,3.5601,2.2838,none,none in range,stainless dearer across the range
+B,100,catalogue,inland,paint,1.4462,ISLB 225,320.0,2.0454,1.6175,none,none in range,stainless dearer across the range
+B,100,catalogue,inland,paint,1.4462,ISLB 225,340.0,2.1613,1.7091,none,none in range,stainless dearer across the range
+B,100,catalogue,inland,paint,1.4462,ISLB 225,360.0,2.2772,1.8008,none,none in range,stainless dearer across the range
+B,100,catalogue,inland,paint,1.4462,ISLB 225,380.0,2.3931,1.8924,none,none in range,stainless dearer across the range
+B,100,catalogue,inland,paint,1.4462,ISLB 225,400.0,2.509,1.9841,none,none in range,stainless dearer across the range
+B,100,catalogue,inland,paint,1.4462,ISLB 225,420.0,2.6249,2.0757,none,none in range,stainless dearer across the range
+B,100,catalogue,inland,paint,1.4462,ISLB 225,440.0,2.7408,2.1674,none,none in range,stainless dearer across the range
+B,100,catalogue,inland,paint,1.4462,ISLB 225,460.0,2.8567,2.259,none,none in range,stainless dearer across the range
+B,100,catalogue,inland,paint,1.4462,ISLB 225,480.0,2.9726,2.3506,none,none in range,stainless dearer across the range
+B,100,catalogue,inland,paint,1.4462,ISLB 225,500.0,3.0884,2.4423,none,none in range,stainless dearer across the range
+B,100,catalogue,inland,paint,1.4462,ISLB 225,520.0,3.2043,2.5339,none,none in range,stainless dearer across the range
+B,100,catalogue,inland,paint,1.4462,ISLB 225,540.0,3.3202,2.6256,none,none in range,stainless dearer across the range
+B,100,catalogue,inland,paint,1.4462,ISLB 225,560.0,3.4361,2.7172,none,none in range,stainless dearer across the range
+B,100,catalogue,inland,paint,1.4462,ISLB 225,580.0,3.552,2.8089,none,none in range,stainless dearer across the range
+B,100,catalogue,inland,paint,1.4462,ISLB 225,600.0,3.6679,2.9005,none,none in range,stainless dearer across the range
+B,100,catalogue,inland,paint,1.4462,ISLB 225,620.0,3.7838,2.9921,none,none in range,stainless dearer across the range
+B,100,catalogue,inland,paint,1.4462,ISLB 225,640.0,3.8997,3.0838,none,none in range,stainless dearer across the range
+B,100,catalogue,inland,paint,1.4462,ISLB 225,660.0,4.0156,3.1754,none,none in range,stainless dearer across the range
+B,100,catalogue,inland,paint,1.4462,ISLB 225,680.0,4.1315,3.2671,none,none in range,stainless dearer across the range
+B,100,catalogue,inland,paint,1.4462,ISLB 225,700.0,4.2473,3.3587,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,paint,1.4462,ISLB 225,320.0,2.0454,1.165,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,paint,1.4462,ISLB 225,340.0,2.1613,1.231,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,paint,1.4462,ISLB 225,360.0,2.2772,1.297,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,paint,1.4462,ISLB 225,380.0,2.3931,1.363,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,paint,1.4462,ISLB 225,400.0,2.509,1.429,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,paint,1.4462,ISLB 225,420.0,2.6249,1.495,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,paint,1.4462,ISLB 225,440.0,2.7408,1.561,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,paint,1.4462,ISLB 225,460.0,2.8567,1.627,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,paint,1.4462,ISLB 225,480.0,2.9726,1.693,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,paint,1.4462,ISLB 225,500.0,3.0884,1.759,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,paint,1.4462,ISLB 225,520.0,3.2043,1.825,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,paint,1.4462,ISLB 225,540.0,3.3202,1.891,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,paint,1.4462,ISLB 225,560.0,3.4361,1.957,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,paint,1.4462,ISLB 225,580.0,3.552,2.023,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,paint,1.4462,ISLB 225,600.0,3.6679,2.089,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,paint,1.4462,ISLB 225,620.0,3.7838,2.155,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,paint,1.4462,ISLB 225,640.0,3.8997,2.221,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,paint,1.4462,ISLB 225,660.0,4.0156,2.287,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,paint,1.4462,ISLB 225,680.0,4.1315,2.353,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,paint,1.4462,ISLB 225,700.0,4.2473,2.419,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,galvanised,1.4462,ISLB 225,320.0,1.9384,1.1267,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,galvanised,1.4462,ISLB 225,340.0,2.0483,1.1906,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,galvanised,1.4462,ISLB 225,360.0,2.1581,1.2544,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,galvanised,1.4462,ISLB 225,380.0,2.2679,1.3183,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,galvanised,1.4462,ISLB 225,400.0,2.3778,1.3821,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,galvanised,1.4462,ISLB 225,420.0,2.4876,1.4459,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,galvanised,1.4462,ISLB 225,440.0,2.5974,1.5098,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,galvanised,1.4462,ISLB 225,460.0,2.7072,1.5736,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,galvanised,1.4462,ISLB 225,480.0,2.8171,1.6375,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,galvanised,1.4462,ISLB 225,500.0,2.9269,1.7013,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,galvanised,1.4462,ISLB 225,520.0,3.0367,1.7651,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,galvanised,1.4462,ISLB 225,540.0,3.1465,1.829,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,galvanised,1.4462,ISLB 225,560.0,3.2564,1.8928,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,galvanised,1.4462,ISLB 225,580.0,3.3662,1.9566,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,galvanised,1.4462,ISLB 225,600.0,3.476,2.0205,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,galvanised,1.4462,ISLB 225,620.0,3.5859,2.0843,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,galvanised,1.4462,ISLB 225,640.0,3.6957,2.1482,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,galvanised,1.4462,ISLB 225,660.0,3.8055,2.212,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,galvanised,1.4462,ISLB 225,680.0,3.9153,2.2758,none,none in range,stainless dearer across the range
+B,100,catalogue,coastal,galvanised,1.4462,ISLB 225,700.0,4.0252,2.3397,none,none in range,stainless dearer across the range
+B,100,plate box,inland,paint,1.4462,PB 230x115x5,320.0,2.3968,1.8988,none,none in range,stainless dearer across the range
+B,100,plate box,inland,paint,1.4462,PB 230x115x5,340.0,2.5326,2.0064,none,none in range,stainless dearer across the range
+B,100,plate box,inland,paint,1.4462,PB 230x115x5,360.0,2.6684,2.114,none,none in range,stainless dearer across the range
+B,100,plate box,inland,paint,1.4462,PB 230x115x5,380.0,2.8042,2.2216,none,none in range,stainless dearer across the range
+B,100,plate box,inland,paint,1.4462,PB 230x115x5,400.0,2.94,2.3292,none,none in range,stainless dearer across the range
+B,100,plate box,inland,paint,1.4462,PB 230x115x5,420.0,3.0757,2.4367,none,none in range,stainless dearer across the range
+B,100,plate box,inland,paint,1.4462,PB 230x115x5,440.0,3.2115,2.5443,none,none in range,stainless dearer across the range
+B,100,plate box,inland,paint,1.4462,PB 230x115x5,460.0,3.3473,2.6519,none,none in range,stainless dearer across the range
+B,100,plate box,inland,paint,1.4462,PB 230x115x5,480.0,3.4831,2.7595,none,none in range,stainless dearer across the range
+B,100,plate box,inland,paint,1.4462,PB 230x115x5,500.0,3.6189,2.8671,none,none in range,stainless dearer across the range
+B,100,plate box,inland,paint,1.4462,PB 230x115x5,520.0,3.7547,2.9746,none,none in range,stainless dearer across the range
+B,100,plate box,inland,paint,1.4462,PB 230x115x5,540.0,3.8905,3.0822,none,none in range,stainless dearer across the range
+B,100,plate box,inland,paint,1.4462,PB 230x115x5,560.0,4.0263,3.1898,none,none in range,stainless dearer across the range
+B,100,plate box,inland,paint,1.4462,PB 230x115x5,580.0,4.1621,3.2974,none,none in range,stainless dearer across the range
+B,100,plate box,inland,paint,1.4462,PB 230x115x5,600.0,4.2979,3.405,none,none in range,stainless dearer across the range
+B,100,plate box,inland,paint,1.4462,PB 230x115x5,620.0,4.4337,3.5126,none,none in range,stainless dearer across the range
+B,100,plate box,inland,paint,1.4462,PB 230x115x5,640.0,4.5695,3.6201,none,none in range,stainless dearer across the range
+B,100,plate box,inland,paint,1.4462,PB 230x115x5,660.0,4.7053,3.7277,none,none in range,stainless dearer across the range
+B,100,plate box,inland,paint,1.4462,PB 230x115x5,680.0,4.8411,3.8353,none,none in range,stainless dearer across the range
+B,100,plate box,inland,paint,1.4462,PB 230x115x5,700.0,4.9769,3.9429,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,paint,1.4462,PB 230x115x5,320.0,2.3968,1.3717,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,paint,1.4462,PB 230x115x5,340.0,2.5326,1.4494,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,paint,1.4462,PB 230x115x5,360.0,2.6684,1.5271,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,paint,1.4462,PB 230x115x5,380.0,2.8042,1.6049,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,paint,1.4462,PB 230x115x5,400.0,2.94,1.6826,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,paint,1.4462,PB 230x115x5,420.0,3.0757,1.7603,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,paint,1.4462,PB 230x115x5,440.0,3.2115,1.838,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,paint,1.4462,PB 230x115x5,460.0,3.3473,1.9157,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,paint,1.4462,PB 230x115x5,480.0,3.4831,1.9934,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,paint,1.4462,PB 230x115x5,500.0,3.6189,2.0712,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,paint,1.4462,PB 230x115x5,520.0,3.7547,2.1489,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,paint,1.4462,PB 230x115x5,540.0,3.8905,2.2266,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,paint,1.4462,PB 230x115x5,560.0,4.0263,2.3043,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,paint,1.4462,PB 230x115x5,580.0,4.1621,2.382,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,paint,1.4462,PB 230x115x5,600.0,4.2979,2.4597,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,paint,1.4462,PB 230x115x5,620.0,4.4337,2.5375,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,paint,1.4462,PB 230x115x5,640.0,4.5695,2.6152,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,paint,1.4462,PB 230x115x5,660.0,4.7053,2.6929,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,paint,1.4462,PB 230x115x5,680.0,4.8411,2.7706,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,paint,1.4462,PB 230x115x5,700.0,4.9769,2.8483,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,galvanised,1.4462,PB 230x115x5,320.0,2.2653,1.3242,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,galvanised,1.4462,PB 230x115x5,340.0,2.3937,1.3993,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,galvanised,1.4462,PB 230x115x5,360.0,2.522,1.4743,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,galvanised,1.4462,PB 230x115x5,380.0,2.6504,1.5493,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,galvanised,1.4462,PB 230x115x5,400.0,2.7787,1.6244,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,galvanised,1.4462,PB 230x115x5,420.0,2.907,1.6994,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,galvanised,1.4462,PB 230x115x5,440.0,3.0354,1.7744,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,galvanised,1.4462,PB 230x115x5,460.0,3.1637,1.8494,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,galvanised,1.4462,PB 230x115x5,480.0,3.2921,1.9245,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,galvanised,1.4462,PB 230x115x5,500.0,3.4204,1.9995,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,galvanised,1.4462,PB 230x115x5,520.0,3.5488,2.0745,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,galvanised,1.4462,PB 230x115x5,540.0,3.6771,2.1496,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,galvanised,1.4462,PB 230x115x5,560.0,3.8055,2.2246,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,galvanised,1.4462,PB 230x115x5,580.0,3.9338,2.2996,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,galvanised,1.4462,PB 230x115x5,600.0,4.0622,2.3746,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,galvanised,1.4462,PB 230x115x5,620.0,4.1905,2.4497,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,galvanised,1.4462,PB 230x115x5,640.0,4.3189,2.5247,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,galvanised,1.4462,PB 230x115x5,660.0,4.4472,2.5997,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,galvanised,1.4462,PB 230x115x5,680.0,4.5755,2.6748,none,none in range,stainless dearer across the range
+B,100,plate box,coastal,galvanised,1.4462,PB 230x115x5,700.0,4.7039,2.7498,none,none in range,stainless dearer across the range
+D,500,catalogue,inland,paint,1.4462,ISWB 175,320.0,1.9236,1.5211,none,none in range,stainless dearer across the range
+D,500,catalogue,inland,paint,1.4462,ISWB 175,340.0,2.0326,1.6073,none,none in range,stainless dearer across the range
+D,500,catalogue,inland,paint,1.4462,ISWB 175,360.0,2.1416,1.6935,none,none in range,stainless dearer across the range
+D,500,catalogue,inland,paint,1.4462,ISWB 175,380.0,2.2505,1.7797,none,none in range,stainless dearer across the range
+D,500,catalogue,inland,paint,1.4462,ISWB 175,400.0,2.3595,1.8659,none,none in range,stainless dearer across the range
+D,500,catalogue,inland,paint,1.4462,ISWB 175,420.0,2.4685,1.9521,none,none in range,stainless dearer across the range
+D,500,catalogue,inland,paint,1.4462,ISWB 175,440.0,2.5775,2.0382,none,none in range,stainless dearer across the range
+D,500,catalogue,inland,paint,1.4462,ISWB 175,460.0,2.6865,2.1244,none,none in range,stainless dearer across the range
+D,500,catalogue,inland,paint,1.4462,ISWB 175,480.0,2.7955,2.2106,none,none in range,stainless dearer across the range
+D,500,catalogue,inland,paint,1.4462,ISWB 175,500.0,2.9045,2.2968,none,none in range,stainless dearer across the range
+D,500,catalogue,inland,paint,1.4462,ISWB 175,520.0,3.0134,2.383,none,none in range,stainless dearer across the range
+D,500,catalogue,inland,paint,1.4462,ISWB 175,540.0,3.1224,2.4692,none,none in range,stainless dearer across the range
+D,500,catalogue,inland,paint,1.4462,ISWB 175,560.0,3.2314,2.5553,none,none in range,stainless dearer across the range
+D,500,catalogue,inland,paint,1.4462,ISWB 175,580.0,3.3404,2.6415,none,none in range,stainless dearer across the range
+D,500,catalogue,inland,paint,1.4462,ISWB 175,600.0,3.4494,2.7277,none,none in range,stainless dearer across the range
+D,500,catalogue,inland,paint,1.4462,ISWB 175,620.0,3.5584,2.8139,none,none in range,stainless dearer across the range
+D,500,catalogue,inland,paint,1.4462,ISWB 175,640.0,3.6674,2.9001,none,none in range,stainless dearer across the range
+D,500,catalogue,inland,paint,1.4462,ISWB 175,660.0,3.7763,2.9863,none,none in range,stainless dearer across the range
+D,500,catalogue,inland,paint,1.4462,ISWB 175,680.0,3.8853,3.0724,none,none in range,stainless dearer across the range
+D,500,catalogue,inland,paint,1.4462,ISWB 175,700.0,3.9943,3.1586,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,paint,1.4462,ISWB 175,320.0,1.9236,1.0956,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,paint,1.4462,ISWB 175,340.0,2.0326,1.1576,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,paint,1.4462,ISWB 175,360.0,2.1416,1.2197,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,paint,1.4462,ISWB 175,380.0,2.2505,1.2818,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,paint,1.4462,ISWB 175,400.0,2.3595,1.3438,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,paint,1.4462,ISWB 175,420.0,2.4685,1.4059,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,paint,1.4462,ISWB 175,440.0,2.5775,1.468,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,paint,1.4462,ISWB 175,460.0,2.6865,1.5301,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,paint,1.4462,ISWB 175,480.0,2.7955,1.5921,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,paint,1.4462,ISWB 175,500.0,2.9045,1.6542,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,paint,1.4462,ISWB 175,520.0,3.0134,1.7163,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,paint,1.4462,ISWB 175,540.0,3.1224,1.7783,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,paint,1.4462,ISWB 175,560.0,3.2314,1.8404,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,paint,1.4462,ISWB 175,580.0,3.3404,1.9025,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,paint,1.4462,ISWB 175,600.0,3.4494,1.9646,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,paint,1.4462,ISWB 175,620.0,3.5584,2.0266,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,paint,1.4462,ISWB 175,640.0,3.6674,2.0887,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,paint,1.4462,ISWB 175,660.0,3.7763,2.1508,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,paint,1.4462,ISWB 175,680.0,3.8853,2.2128,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,paint,1.4462,ISWB 175,700.0,3.9943,2.2749,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,galvanised,1.4462,ISWB 175,320.0,1.823,1.0596,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,galvanised,1.4462,ISWB 175,340.0,1.9262,1.1197,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,galvanised,1.4462,ISWB 175,360.0,2.0295,1.1797,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,galvanised,1.4462,ISWB 175,380.0,2.1328,1.2397,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,galvanised,1.4462,ISWB 175,400.0,2.2361,1.2998,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,galvanised,1.4462,ISWB 175,420.0,2.3394,1.3598,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,galvanised,1.4462,ISWB 175,440.0,2.4427,1.4198,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,galvanised,1.4462,ISWB 175,460.0,2.546,1.4799,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,galvanised,1.4462,ISWB 175,480.0,2.6492,1.5399,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,galvanised,1.4462,ISWB 175,500.0,2.7525,1.5999,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,galvanised,1.4462,ISWB 175,520.0,2.8558,1.66,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,galvanised,1.4462,ISWB 175,540.0,2.9591,1.72,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,galvanised,1.4462,ISWB 175,560.0,3.0624,1.78,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,galvanised,1.4462,ISWB 175,580.0,3.1657,1.8401,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,galvanised,1.4462,ISWB 175,600.0,3.2689,1.9001,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,galvanised,1.4462,ISWB 175,620.0,3.3722,1.9601,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,galvanised,1.4462,ISWB 175,640.0,3.4755,2.0202,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,galvanised,1.4462,ISWB 175,660.0,3.5788,2.0802,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,galvanised,1.4462,ISWB 175,680.0,3.6821,2.1403,none,none in range,stainless dearer across the range
+D,500,catalogue,coastal,galvanised,1.4462,ISWB 175,700.0,3.7854,2.2003,none,none in range,stainless dearer across the range
+D,500,plate box,inland,paint,1.4462,PB 160x80x6,320.0,2.0173,1.6547,none,none in range,stainless dearer across the range
+D,500,plate box,inland,paint,1.4462,PB 160x80x6,340.0,2.1316,1.7485,none,none in range,stainless dearer across the range
+D,500,plate box,inland,paint,1.4462,PB 160x80x6,360.0,2.2459,1.8423,none,none in range,stainless dearer across the range
+D,500,plate box,inland,paint,1.4462,PB 160x80x6,380.0,2.3602,1.936,none,none in range,stainless dearer across the range
+D,500,plate box,inland,paint,1.4462,PB 160x80x6,400.0,2.4745,2.0298,none,none in range,stainless dearer across the range
+D,500,plate box,inland,paint,1.4462,PB 160x80x6,420.0,2.5888,2.1235,none,none in range,stainless dearer across the range
+D,500,plate box,inland,paint,1.4462,PB 160x80x6,440.0,2.7031,2.2173,none,none in range,stainless dearer across the range
+D,500,plate box,inland,paint,1.4462,PB 160x80x6,460.0,2.8174,2.311,none,none in range,stainless dearer across the range
+D,500,plate box,inland,paint,1.4462,PB 160x80x6,480.0,2.9317,2.4048,none,none in range,stainless dearer across the range
+D,500,plate box,inland,paint,1.4462,PB 160x80x6,500.0,3.046,2.4985,none,none in range,stainless dearer across the range
+D,500,plate box,inland,paint,1.4462,PB 160x80x6,520.0,3.1603,2.5923,none,none in range,stainless dearer across the range
+D,500,plate box,inland,paint,1.4462,PB 160x80x6,540.0,3.2745,2.686,none,none in range,stainless dearer across the range
+D,500,plate box,inland,paint,1.4462,PB 160x80x6,560.0,3.3888,2.7798,none,none in range,stainless dearer across the range
+D,500,plate box,inland,paint,1.4462,PB 160x80x6,580.0,3.5031,2.8735,none,none in range,stainless dearer across the range
+D,500,plate box,inland,paint,1.4462,PB 160x80x6,600.0,3.6174,2.9673,none,none in range,stainless dearer across the range
+D,500,plate box,inland,paint,1.4462,PB 160x80x6,620.0,3.7317,3.061,none,none in range,stainless dearer across the range
+D,500,plate box,inland,paint,1.4462,PB 160x80x6,640.0,3.846,3.1548,none,none in range,stainless dearer across the range
+D,500,plate box,inland,paint,1.4462,PB 160x80x6,660.0,3.9603,3.2486,none,none in range,stainless dearer across the range
+D,500,plate box,inland,paint,1.4462,PB 160x80x6,680.0,4.0746,3.3423,none,none in range,stainless dearer across the range
+D,500,plate box,inland,paint,1.4462,PB 160x80x6,700.0,4.1889,3.4361,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,paint,1.4462,PB 160x80x6,320.0,2.0173,1.2688,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,paint,1.4462,PB 160x80x6,340.0,2.1316,1.3406,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,paint,1.4462,PB 160x80x6,360.0,2.2459,1.4125,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,paint,1.4462,PB 160x80x6,380.0,2.3602,1.4844,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,paint,1.4462,PB 160x80x6,400.0,2.4745,1.5563,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,paint,1.4462,PB 160x80x6,420.0,2.5888,1.6282,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,paint,1.4462,PB 160x80x6,440.0,2.7031,1.7001,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,paint,1.4462,PB 160x80x6,460.0,2.8174,1.772,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,paint,1.4462,PB 160x80x6,480.0,2.9317,1.8438,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,paint,1.4462,PB 160x80x6,500.0,3.046,1.9157,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,paint,1.4462,PB 160x80x6,520.0,3.1603,1.9876,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,paint,1.4462,PB 160x80x6,540.0,3.2745,2.0595,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,paint,1.4462,PB 160x80x6,560.0,3.3888,2.1314,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,paint,1.4462,PB 160x80x6,580.0,3.5031,2.2033,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,paint,1.4462,PB 160x80x6,600.0,3.6174,2.2751,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,paint,1.4462,PB 160x80x6,620.0,3.7317,2.347,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,paint,1.4462,PB 160x80x6,640.0,3.846,2.4189,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,paint,1.4462,PB 160x80x6,660.0,3.9603,2.4908,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,paint,1.4462,PB 160x80x6,680.0,4.0746,2.5627,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,paint,1.4462,PB 160x80x6,700.0,4.1889,2.6346,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,galvanised,1.4462,PB 160x80x6,320.0,1.8166,1.1803,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,galvanised,1.4462,PB 160x80x6,340.0,1.9195,1.2471,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,galvanised,1.4462,PB 160x80x6,360.0,2.0224,1.314,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,galvanised,1.4462,PB 160x80x6,380.0,2.1253,1.3809,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,galvanised,1.4462,PB 160x80x6,400.0,2.2283,1.4477,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,galvanised,1.4462,PB 160x80x6,420.0,2.3312,1.5146,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,galvanised,1.4462,PB 160x80x6,440.0,2.4341,1.5815,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,galvanised,1.4462,PB 160x80x6,460.0,2.537,1.6484,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,galvanised,1.4462,PB 160x80x6,480.0,2.64,1.7152,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,galvanised,1.4462,PB 160x80x6,500.0,2.7429,1.7821,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,galvanised,1.4462,PB 160x80x6,520.0,2.8458,1.849,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,galvanised,1.4462,PB 160x80x6,540.0,2.9487,1.9158,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,galvanised,1.4462,PB 160x80x6,560.0,3.0517,1.9827,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,galvanised,1.4462,PB 160x80x6,580.0,3.1546,2.0496,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,galvanised,1.4462,PB 160x80x6,600.0,3.2575,2.1164,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,galvanised,1.4462,PB 160x80x6,620.0,3.3604,2.1833,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,galvanised,1.4462,PB 160x80x6,640.0,3.4633,2.2502,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,galvanised,1.4462,PB 160x80x6,660.0,3.5663,2.3171,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,galvanised,1.4462,PB 160x80x6,680.0,3.6692,2.3839,none,none in range,stainless dearer across the range
+D,500,plate box,coastal,galvanised,1.4462,PB 160x80x6,700.0,3.7721,2.4508,none,none in range,stainless dearer across the range

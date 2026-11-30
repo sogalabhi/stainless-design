@@ -1,0 +1,145 @@
+case,level,family,stainless_material,stainless_section,mild_section,parameter,low_label,high_label,ratio_low,ratio_base,ratio_high
+A,500,catalogue,1.4301,100.0 x 100.0 x 6.0,113.5 x 113.5 x 5.4,Price set,low prices,high prices,1.5986,1.3845,1.2936
+A,500,catalogue,1.4301,100.0 x 100.0 x 6.0,113.5 x 113.5 x 5.4,Discount rate,7.3%,12%,0.9838,1.3845,1.6339
+A,500,catalogue,1.4301,100.0 x 100.0 x 6.0,113.5 x 113.5 x 5.4,Design life,50 years,100 years,1.3845,1.3845,1.1499
+A,500,catalogue,1.4301,100.0 x 100.0 x 6.0,113.5 x 113.5 x 5.4,Environment,inland,coastal,1.8946,1.3845,1.3845
+A,500,catalogue,1.4301,100.0 x 100.0 x 6.0,113.5 x 113.5 x 5.4,Repaint cost basis,"ISSDA 5,500 INR/t (about 224 INR/m2)","1,000 INR/m2",1.8597,1.3845,1.2099
+A,500,catalogue,1.4301,100.0 x 100.0 x 6.0,113.5 x 113.5 x 5.4,Mild steel protection,galvanised,painted (base),1.3271,1.3845,1.3845
+A,500,catalogue,1.4404,100.0 x 100.0 x 6.0,113.5 x 113.5 x 5.4,Price set,low prices,high prices,2.3601,2.5481,2.0918
+A,500,catalogue,1.4404,100.0 x 100.0 x 6.0,113.5 x 113.5 x 5.4,Discount rate,7.3%,12%,1.8106,2.5481,3.0072
+A,500,catalogue,1.4404,100.0 x 100.0 x 6.0,113.5 x 113.5 x 5.4,Design life,50 years,100 years,2.5481,2.5481,2.1165
+A,500,catalogue,1.4404,100.0 x 100.0 x 6.0,113.5 x 113.5 x 5.4,Environment,inland,coastal,3.487,2.5481,2.5481
+A,500,catalogue,1.4404,100.0 x 100.0 x 6.0,113.5 x 113.5 x 5.4,Repaint cost basis,"ISSDA 5,500 INR/t (about 224 INR/m2)","1,000 INR/m2",3.4228,2.5481,2.2268
+A,500,catalogue,1.4404,100.0 x 100.0 x 6.0,113.5 x 113.5 x 5.4,Mild steel protection,galvanised,painted (base),2.4426,2.5481,2.5481
+A,500,catalogue,1.4162,63.5 x 63.5 x 4.5,113.5 x 113.5 x 5.4,Price set,low prices,high prices,1.3108,1.1574,1.1397
+A,500,catalogue,1.4162,63.5 x 63.5 x 4.5,113.5 x 113.5 x 5.4,Discount rate,7.3%,12%,0.8224,1.1574,1.3659
+A,500,catalogue,1.4162,63.5 x 63.5 x 4.5,113.5 x 113.5 x 5.4,Design life,50 years,100 years,1.1574,1.1574,0.9613
+A,500,catalogue,1.4162,63.5 x 63.5 x 4.5,113.5 x 113.5 x 5.4,Environment,inland,coastal,1.5838,1.1574,1.1574
+A,500,catalogue,1.4162,63.5 x 63.5 x 4.5,113.5 x 113.5 x 5.4,Repaint cost basis,"ISSDA 5,500 INR/t (about 224 INR/m2)","1,000 INR/m2",1.5547,1.1574,1.0114
+A,500,catalogue,1.4162,63.5 x 63.5 x 4.5,113.5 x 113.5 x 5.4,Mild steel protection,galvanised,painted (base),1.1094,1.1574,1.1574
+A,500,catalogue,1.4462,63.5 x 63.5 x 4.5,113.5 x 113.5 x 5.4,Price set,low prices,high prices,1.159,1.2452,1.4432
+A,500,catalogue,1.4462,63.5 x 63.5 x 4.5,113.5 x 113.5 x 5.4,Discount rate,7.3%,12%,0.8848,1.2452,1.4696
+A,500,catalogue,1.4462,63.5 x 63.5 x 4.5,113.5 x 113.5 x 5.4,Design life,50 years,100 years,1.2452,1.2452,1.0343
+A,500,catalogue,1.4462,63.5 x 63.5 x 4.5,113.5 x 113.5 x 5.4,Environment,inland,coastal,1.7041,1.2452,1.2452
+A,500,catalogue,1.4462,63.5 x 63.5 x 4.5,113.5 x 113.5 x 5.4,Repaint cost basis,"ISSDA 5,500 INR/t (about 224 INR/m2)","1,000 INR/m2",1.6727,1.2452,1.0882
+A,500,catalogue,1.4462,63.5 x 63.5 x 4.5,113.5 x 113.5 x 5.4,Mild steel protection,galvanised,painted (base),1.1937,1.2452,1.2452
+A,500,plate box,1.4301,PB 110x82.5x6,PB 100x75x7,Price set,low prices,high prices,1.7619,1.5312,1.4456
+A,500,plate box,1.4301,PB 110x82.5x6,PB 100x75x7,Discount rate,7.3%,12%,1.1218,1.5312,1.7746
+A,500,plate box,1.4301,PB 110x82.5x6,PB 100x75x7,Design life,50 years,100 years,1.5312,1.5312,1.2962
+A,500,plate box,1.4301,PB 110x82.5x6,PB 100x75x7,Environment,inland,coastal,2.0122,1.5312,1.5312
+A,500,plate box,1.4301,PB 110x82.5x6,PB 100x75x7,Repaint cost basis,"ISSDA 5,500 INR/t (about 278 INR/m2)","1,000 INR/m2",1.9193,1.5312,1.3574
+A,500,plate box,1.4301,PB 110x82.5x6,PB 100x75x7,Mild steel protection,galvanised,painted (base),1.4312,1.5312,1.5312
+A,500,plate box,1.4404,PB 110x82.5x6,PB 100x75x7,Price set,low prices,high prices,2.6012,2.8182,2.3376
+A,500,plate box,1.4404,PB 110x82.5x6,PB 100x75x7,Discount rate,7.3%,12%,2.0647,2.8182,3.2662
+A,500,plate box,1.4404,PB 110x82.5x6,PB 100x75x7,Design life,50 years,100 years,2.8182,2.8182,2.3857
+A,500,plate box,1.4404,PB 110x82.5x6,PB 100x75x7,Environment,inland,coastal,3.7035,2.8182,2.8182
+A,500,plate box,1.4404,PB 110x82.5x6,PB 100x75x7,Repaint cost basis,"ISSDA 5,500 INR/t (about 278 INR/m2)","1,000 INR/m2",3.5324,2.8182,2.4983
+A,500,plate box,1.4404,PB 110x82.5x6,PB 100x75x7,Mild steel protection,galvanised,painted (base),2.6342,2.8182,2.8182
+A,500,plate box,1.4162,PB 110x55x4,PB 100x75x7,Price set,low prices,high prices,1.7938,1.5894,1.5814
+A,500,plate box,1.4162,PB 110x55x4,PB 100x75x7,Discount rate,7.3%,12%,1.1644,1.5894,1.842
+A,500,plate box,1.4162,PB 110x55x4,PB 100x75x7,Design life,50 years,100 years,1.5894,1.5894,1.3454
+A,500,plate box,1.4162,PB 110x55x4,PB 100x75x7,Environment,inland,coastal,2.0887,1.5894,1.5894
+A,500,plate box,1.4162,PB 110x55x4,PB 100x75x7,Repaint cost basis,"ISSDA 5,500 INR/t (about 278 INR/m2)","1,000 INR/m2",1.9921,1.5894,1.4089
+A,500,plate box,1.4162,PB 110x55x4,PB 100x75x7,Mild steel protection,galvanised,painted (base),1.4856,1.5894,1.5894
+A,500,plate box,1.4462,PB 110x55x4,PB 100x75x7,Price set,low prices,high prices,1.5861,1.71,2.0024
+A,500,plate box,1.4462,PB 110x55x4,PB 100x75x7,Discount rate,7.3%,12%,1.2528,1.71,1.9818
+A,500,plate box,1.4462,PB 110x55x4,PB 100x75x7,Design life,50 years,100 years,1.71,1.71,1.4476
+A,500,plate box,1.4462,PB 110x55x4,PB 100x75x7,Environment,inland,coastal,2.2472,1.71,1.71
+A,500,plate box,1.4462,PB 110x55x4,PB 100x75x7,Repaint cost basis,"ISSDA 5,500 INR/t (about 278 INR/m2)","1,000 INR/m2",2.1433,1.71,1.5159
+A,500,plate box,1.4462,PB 110x55x4,PB 100x75x7,Mild steel protection,galvanised,painted (base),1.5983,1.71,1.71
+B,100,catalogue,1.4301,ISMB 250,ISMB 250,Price set,low prices,high prices,1.6131,1.3953,1.2991
+B,100,catalogue,1.4301,ISMB 250,ISMB 250,Discount rate,7.3%,12%,0.9812,1.3953,1.6573
+B,100,catalogue,1.4301,ISMB 250,ISMB 250,Design life,50 years,100 years,1.3953,1.3953,1.1514
+B,100,catalogue,1.4301,ISMB 250,ISMB 250,Environment,inland,coastal,1.9373,1.3953,1.3953
+B,100,catalogue,1.4301,ISMB 250,ISMB 250,Repaint cost basis,"ISSDA 5,500 INR/t (about 208 INR/m2)","1,000 INR/m2",1.9222,1.3953,1.2134
+B,100,catalogue,1.4301,ISMB 250,ISMB 250,Mild steel protection,galvanised,painted (base),1.3495,1.3953,1.3953
+B,100,catalogue,1.4404,ISMB 250,ISMB 250,Price set,low prices,high prices,2.3814,2.568,2.1007
+B,100,catalogue,1.4404,ISMB 250,ISMB 250,Discount rate,7.3%,12%,1.8059,2.568,3.0502
+B,100,catalogue,1.4404,ISMB 250,ISMB 250,Design life,50 years,100 years,2.568,2.568,2.1192
+B,100,catalogue,1.4404,ISMB 250,ISMB 250,Environment,inland,coastal,3.5656,2.568,2.568
+B,100,catalogue,1.4404,ISMB 250,ISMB 250,Repaint cost basis,"ISSDA 5,500 INR/t (about 208 INR/m2)","1,000 INR/m2",3.5378,2.568,2.2333
+B,100,catalogue,1.4404,ISMB 250,ISMB 250,Mild steel protection,galvanised,painted (base),2.4838,2.568,2.568
+B,100,catalogue,1.4162,ISLB 225,ISMB 250,Price set,low prices,high prices,1.7843,1.5736,1.5441
+B,100,catalogue,1.4162,ISLB 225,ISMB 250,Discount rate,7.3%,12%,1.1065,1.5736,1.869
+B,100,catalogue,1.4162,ISLB 225,ISMB 250,Design life,50 years,100 years,1.5736,1.5736,1.2985
+B,100,catalogue,1.4162,ISLB 225,ISMB 250,Environment,inland,coastal,2.1848,1.5736,1.5736
+B,100,catalogue,1.4162,ISLB 225,ISMB 250,Repaint cost basis,"ISSDA 5,500 INR/t (about 208 INR/m2)","1,000 INR/m2",2.1678,1.5736,1.3684
+B,100,catalogue,1.4162,ISLB 225,ISMB 250,Mild steel protection,galvanised,painted (base),1.5219,1.5736,1.5736
+B,100,catalogue,1.4462,ISLB 225,ISMB 250,Price set,low prices,high prices,1.5777,1.693,1.9551
+B,100,catalogue,1.4462,ISLB 225,ISMB 250,Discount rate,7.3%,12%,1.1905,1.693,2.0109
+B,100,catalogue,1.4462,ISLB 225,ISMB 250,Design life,50 years,100 years,1.693,1.693,1.3971
+B,100,catalogue,1.4462,ISLB 225,ISMB 250,Environment,inland,coastal,2.3506,1.693,1.693
+B,100,catalogue,1.4462,ISLB 225,ISMB 250,Repaint cost basis,"ISSDA 5,500 INR/t (about 208 INR/m2)","1,000 INR/m2",2.3323,1.693,1.4723
+B,100,catalogue,1.4462,ISLB 225,ISMB 250,Mild steel protection,galvanised,painted (base),1.6375,1.693,1.693
+B,100,plate box,1.4301,PB 330x165x5,PB 310x155x5,Price set,low prices,high prices,1.732,1.4985,1.3963
+B,100,plate box,1.4301,PB 330x165x5,PB 310x155x5,Discount rate,7.3%,12%,1.0561,1.4985,1.7776
+B,100,plate box,1.4301,PB 330x165x5,PB 310x155x5,Design life,50 years,100 years,1.4985,1.4985,1.2383
+B,100,plate box,1.4301,PB 330x165x5,PB 310x155x5,Environment,inland,coastal,2.0744,1.4985,1.4985
+B,100,plate box,1.4301,PB 330x165x5,PB 310x155x5,Repaint cost basis,"ISSDA 5,500 INR/t (about 211 INR/m2)","1,000 INR/m2",2.0536,1.4985,1.3045
+B,100,plate box,1.4301,PB 330x165x5,PB 310x155x5,Mild steel protection,galvanised,painted (base),1.4467,1.4985,1.4985
+B,100,plate box,1.4404,PB 330x165x5,PB 310x155x5,Price set,low prices,high prices,2.557,2.7581,2.2578
+B,100,plate box,1.4404,PB 330x165x5,PB 310x155x5,Discount rate,7.3%,12%,1.9437,2.7581,3.2716
+B,100,plate box,1.4404,PB 330x165x5,PB 310x155x5,Design life,50 years,100 years,2.7581,2.7581,2.279
+B,100,plate box,1.4404,PB 330x165x5,PB 310x155x5,Environment,inland,coastal,3.8179,2.7581,2.7581
+B,100,plate box,1.4404,PB 330x165x5,PB 310x155x5,Repaint cost basis,"ISSDA 5,500 INR/t (about 211 INR/m2)","1,000 INR/m2",3.7796,2.7581,2.4009
+B,100,plate box,1.4404,PB 330x165x5,PB 310x155x5,Mild steel protection,galvanised,painted (base),2.6627,2.7581,2.7581
+B,100,plate box,1.4162,PB 230x115x5,PB 310x155x5,Price set,low prices,high prices,2.1004,1.8528,1.8194
+B,100,plate box,1.4162,PB 230x115x5,PB 310x155x5,Discount rate,7.3%,12%,1.3057,1.8528,2.1978
+B,100,plate box,1.4162,PB 230x115x5,PB 310x155x5,Design life,50 years,100 years,1.8528,1.8528,1.531
+B,100,plate box,1.4162,PB 230x115x5,PB 310x155x5,Environment,inland,coastal,2.5648,1.8528,1.8528
+B,100,plate box,1.4162,PB 230x115x5,PB 310x155x5,Repaint cost basis,"ISSDA 5,500 INR/t (about 211 INR/m2)","1,000 INR/m2",2.5391,1.8528,1.6129
+B,100,plate box,1.4162,PB 230x115x5,PB 310x155x5,Mild steel protection,galvanised,painted (base),1.7887,1.8528,1.8528
+B,100,plate box,1.4462,PB 230x115x5,PB 310x155x5,Price set,low prices,high prices,1.8572,1.9934,2.3038
+B,100,plate box,1.4462,PB 230x115x5,PB 310x155x5,Discount rate,7.3%,12%,1.4048,1.9934,2.3646
+B,100,plate box,1.4462,PB 230x115x5,PB 310x155x5,Design life,50 years,100 years,1.9934,1.9934,1.6472
+B,100,plate box,1.4462,PB 230x115x5,PB 310x155x5,Environment,inland,coastal,2.7595,1.9934,1.9934
+B,100,plate box,1.4462,PB 230x115x5,PB 310x155x5,Repaint cost basis,"ISSDA 5,500 INR/t (about 211 INR/m2)","1,000 INR/m2",2.7318,1.9934,1.7353
+B,100,plate box,1.4462,PB 230x115x5,PB 310x155x5,Mild steel protection,galvanised,painted (base),1.9245,1.9934,1.9934
+D,500,catalogue,1.4301,ISMB 250,ISMB 250,Price set,low prices,high prices,1.6131,1.3953,1.2991
+D,500,catalogue,1.4301,ISMB 250,ISMB 250,Discount rate,7.3%,12%,0.9812,1.3953,1.6573
+D,500,catalogue,1.4301,ISMB 250,ISMB 250,Design life,50 years,100 years,1.3953,1.3953,1.1514
+D,500,catalogue,1.4301,ISMB 250,ISMB 250,Environment,inland,coastal,1.9373,1.3953,1.3953
+D,500,catalogue,1.4301,ISMB 250,ISMB 250,Repaint cost basis,"ISSDA 5,500 INR/t (about 208 INR/m2)","1,000 INR/m2",1.9222,1.3953,1.2134
+D,500,catalogue,1.4301,ISMB 250,ISMB 250,Mild steel protection,galvanised,painted (base),1.3495,1.3953,1.3953
+D,500,catalogue,1.4404,ISMB 250,ISMB 250,Price set,low prices,high prices,2.3814,2.568,2.1007
+D,500,catalogue,1.4404,ISMB 250,ISMB 250,Discount rate,7.3%,12%,1.8059,2.568,3.0502
+D,500,catalogue,1.4404,ISMB 250,ISMB 250,Design life,50 years,100 years,2.568,2.568,2.1192
+D,500,catalogue,1.4404,ISMB 250,ISMB 250,Environment,inland,coastal,3.5656,2.568,2.568
+D,500,catalogue,1.4404,ISMB 250,ISMB 250,Repaint cost basis,"ISSDA 5,500 INR/t (about 208 INR/m2)","1,000 INR/m2",3.5378,2.568,2.2333
+D,500,catalogue,1.4404,ISMB 250,ISMB 250,Mild steel protection,galvanised,painted (base),2.4838,2.568,2.568
+D,500,catalogue,1.4162,ISWB 175,ISMB 250,Price set,low prices,high prices,1.678,1.4798,1.4521
+D,500,catalogue,1.4162,ISWB 175,ISMB 250,Discount rate,7.3%,12%,1.0406,1.4798,1.7577
+D,500,catalogue,1.4162,ISWB 175,ISMB 250,Design life,50 years,100 years,1.4798,1.4798,1.2212
+D,500,catalogue,1.4162,ISWB 175,ISMB 250,Environment,inland,coastal,2.0546,1.4798,1.4798
+D,500,catalogue,1.4162,ISWB 175,ISMB 250,Repaint cost basis,"ISSDA 5,500 INR/t (about 208 INR/m2)","1,000 INR/m2",2.0386,1.4798,1.2869
+D,500,catalogue,1.4162,ISWB 175,ISMB 250,Mild steel protection,galvanised,painted (base),1.4313,1.4798,1.4798
+D,500,catalogue,1.4462,ISWB 175,ISMB 250,Price set,low prices,high prices,1.4837,1.5921,1.8387
+D,500,catalogue,1.4462,ISWB 175,ISMB 250,Discount rate,7.3%,12%,1.1196,1.5921,1.8911
+D,500,catalogue,1.4462,ISWB 175,ISMB 250,Design life,50 years,100 years,1.5921,1.5921,1.3138
+D,500,catalogue,1.4462,ISWB 175,ISMB 250,Environment,inland,coastal,2.2106,1.5921,1.5921
+D,500,catalogue,1.4462,ISWB 175,ISMB 250,Repaint cost basis,"ISSDA 5,500 INR/t (about 208 INR/m2)","1,000 INR/m2",2.1934,1.5921,1.3846
+D,500,catalogue,1.4462,ISWB 175,ISMB 250,Mild steel protection,galvanised,painted (base),1.5399,1.5921,1.5921
+D,500,plate box,1.4301,PB 240x120x7,PB 230x115x7,Price set,low prices,high prices,1.9491,1.695,1.6035
+D,500,plate box,1.4301,PB 240x120x7,PB 230x115x7,Discount rate,7.3%,12%,1.2493,1.695,1.9577
+D,500,plate box,1.4301,PB 240x120x7,PB 230x115x7,Design life,50 years,100 years,1.695,1.695,1.4402
+D,500,plate box,1.4301,PB 240x120x7,PB 230x115x7,Environment,inland,coastal,2.2107,1.695,1.695
+D,500,plate box,1.4301,PB 240x120x7,PB 230x115x7,Repaint cost basis,"ISSDA 5,500 INR/t (about 290 INR/m2)","1,000 INR/m2",2.0977,1.695,1.5067
+D,500,plate box,1.4301,PB 240x120x7,PB 230x115x7,Mild steel protection,galvanised,painted (base),1.5768,1.695,1.695
+D,500,plate box,1.4404,PB 240x120x7,PB 230x115x7,Price set,low prices,high prices,2.8775,3.1197,2.5928
+D,500,plate box,1.4404,PB 240x120x7,PB 230x115x7,Discount rate,7.3%,12%,2.2992,3.1197,3.6032
+D,500,plate box,1.4404,PB 240x120x7,PB 230x115x7,Design life,50 years,100 years,3.1197,3.1197,2.6506
+D,500,plate box,1.4404,PB 240x120x7,PB 230x115x7,Environment,inland,coastal,4.0688,3.1197,3.1197
+D,500,plate box,1.4404,PB 240x120x7,PB 230x115x7,Repaint cost basis,"ISSDA 5,500 INR/t (about 290 INR/m2)","1,000 INR/m2",3.8609,3.1197,2.7731
+D,500,plate box,1.4404,PB 240x120x7,PB 230x115x7,Mild steel protection,galvanised,painted (base),2.9021,3.1197,3.1197
+D,500,plate box,1.4162,PB 160x80x6,PB 230x115x7,Price set,low prices,high prices,1.9328,1.7138,1.7085
+D,500,plate box,1.4162,PB 160x80x6,PB 230x115x7,Discount rate,7.3%,12%,1.263,1.7138,1.9793
+D,500,plate box,1.4162,PB 160x80x6,PB 230x115x7,Design life,50 years,100 years,1.7138,1.7138,1.4561
+D,500,plate box,1.4162,PB 160x80x6,PB 230x115x7,Environment,inland,coastal,2.2351,1.7138,1.7138
+D,500,plate box,1.4162,PB 160x80x6,PB 230x115x7,Repaint cost basis,"ISSDA 5,500 INR/t (about 290 INR/m2)","1,000 INR/m2",2.1209,1.7138,1.5234
+D,500,plate box,1.4162,PB 160x80x6,PB 230x115x7,Mild steel protection,galvanised,painted (base),1.5942,1.7138,1.7138
+D,500,plate box,1.4462,PB 160x80x6,PB 230x115x7,Price set,low prices,high prices,1.7091,1.8438,2.1634
+D,500,plate box,1.4462,PB 160x80x6,PB 230x115x7,Discount rate,7.3%,12%,1.3589,1.8438,2.1296
+D,500,plate box,1.4462,PB 160x80x6,PB 230x115x7,Design life,50 years,100 years,1.8438,1.8438,1.5666
+D,500,plate box,1.4462,PB 160x80x6,PB 230x115x7,Environment,inland,coastal,2.4048,1.8438,1.8438
+D,500,plate box,1.4462,PB 160x80x6,PB 230x115x7,Repaint cost basis,"ISSDA 5,500 INR/t (about 290 INR/m2)","1,000 INR/m2",2.2819,1.8438,1.639
+D,500,plate box,1.4462,PB 160x80x6,PB 230x115x7,Mild steel protection,galvanised,painted (base),1.7152,1.8438,1.8438
