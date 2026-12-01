@@ -4,7 +4,8 @@ import { loadCaseName } from "../explain/content";
 import { exportProject, parseImport } from "./persist";
 import { navigate } from "./route";
 import { dotClass } from "./status";
-import { useLoadStatus } from "./queries";
+import { headlineOf } from "./resultData";
+import { useCase } from "./useCase";
 import { useStore } from "./store";
 
 export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
@@ -68,14 +69,57 @@ const STATUS_TITLES: Record<string, string> = {
   waiting: "Waiting for inputs",
 };
 
+/** What a load case button says under its name when it has no result: the status in two or three words. */
+const STATUS_SHORT: Record<string, string> = {
+  calculating: "calculating",
+  notApplicable: "not applicable",
+  tooSlender: "too slender",
+  invalid: "not accepted",
+  empty: "nothing entered",
+  waiting: "waiting for inputs",
+};
+
 function LoadCaseTab({ project, loadCase, active }: { project: Project; loadCase: LoadCase; active: boolean }) {
   const store = useStore();
-  const status = useLoadStatus(project, loadCase);
+  const { status, data } = useCase(project, loadCase);
+  const headline = data ? headlineOf(loadCase, data) : null;
+  const name = loadCaseName(loadCase, store.explain);
+  const valueId = `case-${project.id}-${loadCase}`;
   return (
-    <button type="button" role="tab" className="tab" aria-selected={active} onClick={() => store.showView(project.id, loadCase)}>
-      <span className={`dot ${dotClass(status.kind)}`} data-state={status.kind} title={STATUS_TITLES[status.kind]} aria-hidden="true" />
-      {loadCaseName(loadCase, store.explain)}
+    <button
+      type="button"
+      role="tab"
+      className="case-tab"
+      aria-selected={active}
+      aria-label={name}
+      aria-describedby={valueId}
+      onClick={() => store.showView(project.id, loadCase)}
+    >
+      <span className="case-name">
+        <span className={`dot ${dotClass(status.kind)}`} data-state={status.kind} title={STATUS_TITLES[status.kind]} aria-hidden="true" />
+        {name}
+      </span>
+      <span className="case-value" id={valueId}>
+        {headline ? `${headline.value}${headline.unit ? ` ${headline.unit}` : ""}` : STATUS_SHORT[status.kind] ?? ""}
+      </span>
     </button>
+  );
+}
+
+/**
+ * The load case selector: four boxed buttons under the top bar, each with its name, its resistance (or why there is
+ * none) and a status square. Boxed and filled when chosen, so it reads as a control and not as a heading.
+ */
+export function CaseBar({ project, active }: { project: Project; active?: LoadCase | "overview" | "help" }) {
+  return (
+    <nav className="case-bar" aria-label="Load cases">
+      <span className="case-bar-label" id="case-bar-label">Load case</span>
+      <div className="case-tabs" role="tablist" aria-label="Load case">
+        {LOAD_CASES.map((c) => (
+          <LoadCaseTab key={c} project={project} loadCase={c} active={active === c} />
+        ))}
+      </div>
+    </nav>
   );
 }
 
@@ -89,13 +133,6 @@ export function TopBar({ project, active, leading }: { project: Project | null; 
         {project ? <span aria-hidden="true">/</span> : null}
         {project ? <ProjectMenu project={project} /> : null}
       </div>
-      {project ? (
-        <div className="tabs" role="tablist" aria-label="Load case">
-          {LOAD_CASES.map((c) => (
-            <LoadCaseTab key={c} project={project} loadCase={c} active={active === c} />
-          ))}
-        </div>
-      ) : null}
       <div className="right">
         <Switch checked={store.explain} onChange={store.setExplain} label="Explain" />
         {project ? (

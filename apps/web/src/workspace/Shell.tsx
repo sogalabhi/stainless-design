@@ -3,7 +3,7 @@ import { InputsPanel } from "./InputsPanel";
 import { Canvas } from "./Canvas";
 import { Drawer } from "./Drawer";
 import { ResultHeader } from "./ResultPanel";
-import { TopBar } from "./TopBar";
+import { CaseBar, TopBar } from "./TopBar";
 import { useRuns } from "./queries";
 import { DRAWER_DEFAULT, DRAWER_MIN, INPUTS_DEFAULT, INPUTS_MAX, INPUTS_MIN, InputsToggle, Splitter, useLayout } from "./layout";
 
@@ -13,6 +13,7 @@ export function Shell({ project, loadCase }: { project: Project; loadCase: LoadC
   return (
     <div className="shell" style={{ "--drawer-h": `${layout.drawer}px` } as React.CSSProperties}>
       <TopBar project={project} active={loadCase} leading={<InputsToggle open={layout.inputsOpen} onToggle={toggleInputs} />} />
+      <CaseBar project={project} active={loadCase} />
       <div className="main" style={{ gridTemplateColumns: layout.inputsOpen ? `${layout.inputs}px auto minmax(0, 1fr)` : "auto minmax(0, 1fr)" }}>
         {layout.inputsOpen ? <InputsPanel project={project} loadCase={loadCase} /> : null}
         {layout.inputsOpen ? (

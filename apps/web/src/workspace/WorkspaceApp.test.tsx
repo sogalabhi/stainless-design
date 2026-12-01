@@ -52,7 +52,7 @@ describe("workspace", () => {
     mount();
     await user.click(screen.getByRole("button", { name: "New project" }));
     const tabs = within(screen.getByRole("tablist", { name: "Load case" }));
-    expect(tabs.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Tension", "Compression", "Bending", "Combined"]);
+    expect(tabs.getAllByRole("tab").map((t) => t.getAttribute("aria-label"))).toEqual(["Tension", "Compression", "Bending", "Combined"]);
     await user.click(screen.getByRole("switch", { name: "Explain" }));
     expect(localStorage.getItem("stainless-csm.explain.v1")).toBe("on");
     for (const name of ["Pull", "Squeeze", "Bending", "Squeeze + bending"]) {
@@ -62,7 +62,7 @@ describe("workspace", () => {
       expect(screen.getByText("Nothing to calculate yet")).toBeInTheDocument();
     }
     await user.click(screen.getByRole("switch", { name: "Explain" }));
-    expect(tabs.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Tension", "Compression", "Bending", "Combined"]);
+    expect(tabs.getAllByRole("tab").map((t) => t.getAttribute("aria-label"))).toEqual(["Tension", "Compression", "Bending", "Combined"]);
     expect(localStorage.getItem("stainless-csm.explain.v1")).toBe("off");
   });
 

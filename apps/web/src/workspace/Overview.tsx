@@ -9,7 +9,7 @@ import { missingBySection, needsNeutralAxis } from "./requests";
 import { formatPercentOne } from "../lib/format";
 import { headlineOf, notesFor, pathOf, SCOPE_WORDS, scopeFor, type ScopeLine } from "./resultData";
 import { WorkingRows } from "./Drawer";
-import { TopBar } from "./TopBar";
+import { CaseBar, TopBar } from "./TopBar";
 import { useCase, type CaseView } from "./useCase";
 
 export const FINITE_STRIP_NOTE = "σ_cr,cs is from the plate formula B.9; the finite strip value is not available in this website.";
@@ -141,6 +141,7 @@ export function Overview({ project }: { project: Project }) {
   return (
     <div className="overview-page">
       <TopBar project={project} active="overview" />
+      <CaseBar project={project} active="overview" />
       <main className="page overview">
         <div className="ov-actions">
           <button type="button" className="btn" onClick={() => window.print()}>

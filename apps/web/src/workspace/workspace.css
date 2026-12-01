@@ -30,7 +30,7 @@ h1, h2, h3 { font-family: var(--font-heading); margin: 0; font-weight: 600; }
 .dot.warn { background: var(--color-warn); }
 
 /* shell */
-.shell { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 48px 1fr auto; height: 100vh; min-width: 1280px; }
+.shell { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 48px auto 1fr auto; height: 100vh; min-width: 1280px; }
 .topbar { height: 48px; display: flex; align-items: stretch; gap: var(--space-5); padding: 0 var(--space-4); border-bottom: var(--rule-strong) solid var(--color-divider); }
 .brand { display: flex; align-items: center; gap: var(--space-2); }
 .brand .name { font-weight: 600; }
@@ -246,3 +246,16 @@ body.resizing { cursor: inherit; user-select: none; }
 .story-figure .chart .num { font-size: 16px; }
 .story-figure .chart .curve { stroke-width: 3.5; }
 .story-figure .chart .classic, .story-figure .chart .limit { stroke-width: 2.5; }
+
+/* the load case selector under the top bar */
+.case-bar { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--color-rule); }
+.case-bar-label { color: var(--color-text-muted); font-size: var(--text-sm); flex: none; }
+.case-tabs { display: grid; grid-template-columns: repeat(4, minmax(150px, 220px)); gap: 0; }
+.case-tab { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 14px 7px; border: 1px solid var(--color-neutral-400); margin-left: -1px; background: var(--color-surface, transparent); text-align: left; min-width: 0; }
+.case-tab:first-child { margin-left: 0; }
+.case-tab:hover { background: var(--color-accent-100); }
+.case-tab[aria-selected="true"] { background: var(--color-text); color: var(--color-bg); border-color: var(--color-text); position: relative; z-index: 1; }
+.case-tab[aria-selected="true"] .dot.ok { box-shadow: 0 0 0 1.5px var(--color-bg); }
+.case-name { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; }
+.case-value { font-variant-numeric: tabular-nums; font-size: var(--text-sm); color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.case-tab[aria-selected="true"] .case-value { color: var(--color-bg); }
