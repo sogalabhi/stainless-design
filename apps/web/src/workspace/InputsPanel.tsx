@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { PlateRoleKey } from "../lib/sectionTemplates";
 import { InputHelpProvider } from "../components/FieldHelp";
@@ -38,7 +39,7 @@ function Step({
   return (
     <section className="step" data-step={id}>
       <button type="button" className="step-head" aria-expanded={open} onClick={onToggle}>
-        <span className={`step-num ${state}`} aria-hidden="true">{state === "done" ? "✓" : n}</span>
+        <span className={`step-num ${state}`} aria-hidden="true">{state === "done" ? <Check size={14} strokeWidth={3} aria-hidden="true" /> : n}</span>
         {title}
       </button>
       {open ? (
