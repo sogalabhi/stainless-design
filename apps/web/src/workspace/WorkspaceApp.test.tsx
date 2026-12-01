@@ -38,7 +38,7 @@ describe("workspace", () => {
     const user = userEvent.setup();
     const first = mount();
     await user.click(screen.getAllByRole("button", { name: "Open a copy" })[0]);
-    expect(screen.getByLabelText(/Stiffness/)).toHaveValue(200000);
+    expect(document.querySelector<HTMLInputElement>(`[data-field="E"] input`)).toHaveValue(200000);
     first.unmount();
     window.location.hash = "#/";
     mount();
@@ -47,11 +47,14 @@ describe("workspace", () => {
     expect(JSON.parse(localStorage.getItem("stainless-csm.projects.v1")!)).toHaveLength(2);
   });
 
-  it("renders every load case, with Explain names on and off", async () => {
+  it("renders every load case, with Explain names off (the default) and on", async () => {
     const user = userEvent.setup();
     mount();
     await user.click(screen.getByRole("button", { name: "New project" }));
     const tabs = within(screen.getByRole("tablist", { name: "Load case" }));
+    expect(tabs.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Tension", "Compression", "Bending", "Combined"]);
+    await user.click(screen.getByRole("switch", { name: "Explain" }));
+    expect(localStorage.getItem("stainless-csm.explain.v1")).toBe("on");
     for (const name of ["Pull", "Squeeze", "Bending", "Squeeze + bending"]) {
       await user.click(tabs.getByRole("tab", { name }));
       expect(tabs.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true");

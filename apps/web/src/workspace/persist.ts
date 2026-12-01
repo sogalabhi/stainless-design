@@ -25,7 +25,7 @@ export function saveProjects(projects: Project[], storage: Storage | undefined =
 
 export function loadExplain(storage: Storage | undefined = safeStorage()): boolean {
   try {
-    return storage?.getItem(EXPLAIN_KEY) !== "off";
+    return storage?.getItem(EXPLAIN_KEY) === "on"; // off until the user switches it on
   } catch {
     return true;
   }

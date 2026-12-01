@@ -99,7 +99,7 @@ describe("Home story", () => {
     mount();
     await user.click(screen.getByRole("button", { name: "Open this section as a project" }));
     expect(window.location.hash).toMatch(/^#\/p\//);
-    expect(screen.getByLabelText(/Stiffness/)).toHaveValue(200000);
+    expect(document.querySelector<HTMLInputElement>(`[data-field="E"] input`)).toHaveValue(200000);
     const saved = JSON.parse(localStorage.getItem("stainless-csm.projects.v1")!);
     expect(saved).toHaveLength(1);
     expect(saved[0].exampleId).toBe("rolled-i");
