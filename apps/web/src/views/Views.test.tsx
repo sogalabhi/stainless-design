@@ -178,6 +178,12 @@ describe("the 3D view", () => {
   });
 });
 
+/** jsdom has no layout: give the svg a box so the pointer maps onto the plot (960 wide viewBox, drawn 960 px wide). */
+function hoverAt(chart: Element, fraction: number, left: number, right: number) {
+  (chart as SVGSVGElement).getBoundingClientRect = () => ({ left: 0, top: 0, width: 960, height: 440, right: 960, bottom: 440, x: 0, y: 0, toJSON: () => ({}) });
+  fireEvent.pointerMove(chart, { clientX: left + fraction * (960 - left - right), clientY: 100 });
+}
+
 describe("the material view", () => {
   it.each([["tension"], ["compression"], ["bending"]] as const)("draws the B.4 curve, the flat line and the dot: %s", async (loadCase) => {
     const { container } = open(loadCase, "material");
@@ -199,6 +205,19 @@ describe("the material view", () => {
     fireEvent.change(slider(), { target: { value: "0" } });
     expect(label()).toBe("unloaded");
     expect(container.querySelector("circle.dot")!.getAttribute("cx")).not.toBe(before);
+  });
+
+  it("reads both curves where the pointer is", async () => {
+    const { container } = open("bending", "material");
+    const chart = await screen.findByRole("img", { name: /Stress against strain/ });
+    expect(screen.getByText("Move over the chart to read the curves.")).toBeInTheDocument();
+    hoverAt(chart, 0.5, 64, 190);
+    await waitFor(() => expect(container.querySelector(".hover-line")).not.toBeNull());
+    expect(chart).toHaveTextContent(/stainless [\d.]+ N\/mm², traditional [\d.]+ N\/mm²/);
+    expect(container.querySelector(".hover-readout")).toHaveTextContent(/stainless [\d.]+ N\/mm², traditional [\d.]+ N\/mm²/);
+    expect(chart).toHaveTextContent(/[\d.]+ × the traditional stress/); // how many times the flat f_y line, at each point
+    fireEvent.pointerLeave(chart);
+    expect(container.querySelector(".hover-line")).toBeNull();
   });
 
   it("asks the engine for the schematic curve on the toggle", async () => {
@@ -224,6 +243,16 @@ describe("the slenderness view", () => {
     expect(container.querySelector("circle.dot")).not.toBeNull();
     expect(screen.getByText(/first branch of the base curve|second branch of the base curve/)).toBeInTheDocument();
     expect(document.querySelector("#load-slider")).toBeNull(); // the slenderness is a property of the section, not of the load
+  });
+
+  it("reads the allowed strain where the pointer is, and says when there is none", async () => {
+    const { container } = open("compression", "slenderness");
+    const chart = await screen.findByRole("img", { name: /allowed strain against the relative slenderness/i });
+    hoverAt(chart, 0.2, 64, 24);
+    await waitFor(() => expect(container.querySelector(".hover-line")).not.toBeNull());
+    expect(container.querySelector(".hover-readout")).toHaveTextContent(/allowed strain ε_?csm\/ε_?y = [\d.]+/);
+    hoverAt(chart, 0.99, 64, 24);
+    await waitFor(() => expect(container.querySelector(".hover-readout")).toHaveTextContent(/no strain limit/));
   });
 });
 

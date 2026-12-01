@@ -128,3 +128,11 @@
 .ix-swatch { display: inline-block; width: 10px; height: 10px; margin-right: 6px; }
 .chart .limit.lit { stroke: var(--color-accent); stroke-width: 2.5; }
 .chart .label.lit { fill: var(--color-accent-700); font-weight: 600; }
+
+/* hover on the line charts: a crosshair, a dot on each curve and a readout */
+.chart.hoverable { cursor: crosshair; touch-action: pan-y; }
+.chart .hover-line { stroke: var(--color-text); stroke-width: 1; stroke-dasharray: 3 3; fill: none; }
+.chart .hover-dot { fill: var(--color-text); stroke: var(--color-bg); stroke-width: 1.5; }
+.chart .hover-dot.muted { fill: var(--color-neutral-500, #8a8786); }
+.chart .hover-label { fill: var(--color-text); font-weight: 600; paint-order: stroke; stroke: var(--color-bg); stroke-width: 4px; stroke-linejoin: round; }
+.hover-readout { margin: 0; min-height: 20px; font-variant-numeric: tabular-nums; color: var(--color-text-muted); font-size: var(--text-sm); }

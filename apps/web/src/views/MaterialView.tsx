@@ -3,8 +3,10 @@ import { formatFixed, formatRatio } from "../lib/format";
 import type { MaterialModelResponse } from "../api/types";
 import type { LoadCase, Project } from "../workspace/model";
 import { useMaterialModel } from "../workspace/queries";
-import { clipX, niceCeil, niceTicks, path, plainSymbols, tracePoints, xAtY, type Pt } from "./chart";
+import { clipX, niceCeil, niceTicks, path, plainSymbols, tracePoints, xAtY, yAt, type Pt } from "./chart";
 import { svgSymbols } from "./svgText";
+import { useChartHover } from "./hover";
+import { renderSymbols } from "../components/Symbols";
 import { useStore } from "../workspace/store";
 import { useStageData } from "./useStageData";
 
@@ -68,13 +70,24 @@ export function MaterialChart({ answer, schematic, limit, now, lightStrain = fal
   const sx = (v: number) => M.left + (v / xMax) * iw;
   const sy = (v: number) => M.top + ih - (v / yMax) * ih;
 
+  const hover = useChartHover({ width: W, height: H, left: M.left, right: M.right, xMax });
+  const hx = hover.x;
+  const hStainless = hx === null ? null : yAt(csmShown, hx);
+  const hClassic = hx === null ? null : yAt(classicShown, hx);
+  const hText =
+    hx === null || hStainless === null || hClassic === null
+      ? null
+      : `${schematic ? "" : `ε/ε_y = ${formatRatio(hx)}, `}stainless ${formatFixed(hStainless, 1)} N/mm², traditional ${formatFixed(hClassic, 1)} N/mm²${hClassic > 0 ? `, ${formatFixed(hStainless / hClassic, 2)} × the traditional stress` : ""}`;
+  const hFlip = hx !== null && sx(hx) > W - M.right - 330;
+
   const gap: Pt[] | null = limitX !== null && limit ? [...clipX(csm, 1, limitX), [limitX, fy], [1, fy]] : null;
   const xTicks: { x: number; label: string }[] = schematic
     ? keyMarks.map((m) => ({ x: m.x, label: m.text.split(",")[0] }))
     : niceTicks(xMax, 6).map((v) => ({ x: v, label: String(v) }));
 
   return (
-    <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label ?? "Stress against strain: the CSM curve of B.4, the traditional flat line at the yield strength, and the point of the slider"}>
+    <>
+    <svg ref={hover.svg} {...hover.handlers} className="chart hoverable" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label ?? "Stress against strain: the CSM curve of B.4, the traditional flat line at the yield strength, and the point of the slider"}>
       <defs>
         <pattern id={hatch} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <line x1="0" y1="0" x2="0" y2="6" className="hatch-line" />
@@ -130,7 +143,17 @@ export function MaterialChart({ answer, schematic, limit, now, lightStrain = fal
           </text>
         </g>
       ) : null}
-  </svg>
+      {hx !== null && hStainless !== null && hClassic !== null && hText ? (
+        <g className="hover-layer" pointerEvents="none">
+          <path className="hover-line" d={`M${sx(hx)} ${M.top}V${M.top + ih}`} />
+          <circle cx={sx(hx)} cy={sy(hStainless)} r={4} className="hover-dot" />
+          <circle cx={sx(hx)} cy={sy(hClassic)} r={4} className="hover-dot muted" />
+          <text x={sx(hx) + (hFlip ? -10 : 10)} y={M.top + 14} textAnchor={hFlip ? "end" : "start"} className="label hover-label">{svgSymbols(hText)}</text>
+        </g>
+      ) : null}
+    </svg>
+    <p className="hover-readout" aria-live="polite">{hText ? renderSymbols(hText) : "Move over the chart to read the curves."}</p>
+    </>
   );
 }
 

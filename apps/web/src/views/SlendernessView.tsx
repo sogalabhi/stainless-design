@@ -2,8 +2,10 @@ import { formatFixed } from "../lib/format";
 import type { DeformationResponse } from "../api/types";
 import type { LoadCase, Project } from "../workspace/model";
 import { useBaseCurve } from "../workspace/queries";
-import { niceCeil, niceTicks, path, tracePoints, type Pt } from "./chart";
+import { niceCeil, niceTicks, path, tracePoints, yAt, type Pt } from "./chart";
 import { svgSymbols } from "./svgText";
+import { useChartHover } from "./hover";
+import { renderSymbols } from "../components/Symbols";
 
 const W = 960;
 const H = 440;
@@ -34,6 +36,16 @@ export function SlendernessChart({ answer }: { answer: DeformationResponse }) {
   const px = sx(lambda);
   const py = sy(ratio ?? 0);
   const flip = px > W - 320;
+  const hover = useChartHover({ width: W, height: H, left: M.left, right: M.right, xMax });
+  const hx = hover.x;
+  // the allowed strain is read on the engine's curve; beyond the CSM limit there is none
+  const hRatio = hx === null || curve.length === 0 || hx > limit.upper ? null : Math.min(yAt(curve, hx), limit.cap);
+  const hZone = hx === null ? null : hx <= limit.switch ? "stocky" : hx <= limit.upper ? "slender" : "beyond the CSM limit";
+  const hText =
+    hx === null
+      ? null
+      : `λ_cs = ${formatFixed(hx, 3)} (${hZone}): ${hRatio === null ? "no strain limit" : `allowed strain ε_csm/ε_y = ${formatFixed(hRatio, 2)}`}`;
+  const hFlip = hx !== null && sx(hx) > W - 360;
   const lines: [number, string][] = [
     [limit.switch, `${formatFixed(limit.switch, 2)}`],
     [limit.upper, `${formatFixed(limit.upper, 2)}`],
@@ -41,7 +53,7 @@ export function SlendernessChart({ answer }: { answer: DeformationResponse }) {
 
   return (
     <>
-    <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="The allowed strain against the relative slenderness of the section, with the base curve, the cap and this section's point">
+    <svg ref={hover.svg} {...hover.handlers} className="chart hoverable" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="The allowed strain against the relative slenderness of the section, with the base curve, the cap and this section's point">
       {niceTicks(yMax, 5).map((v) => (
         <g key={v}>
           <path className="grid" d={`M${M.left} ${sy(v)}H${W - M.right}`} />
@@ -88,7 +100,15 @@ export function SlendernessChart({ answer }: { answer: DeformationResponse }) {
           {svgSymbols(`λ_cs = ${formatFixed(lambda, 3)}`)}{ratio !== null ? svgSymbols(`, ε_csm/ε_y = ${formatFixed(ratio, 2)}`) : ", beyond the limit"}
         </text>
       </g>
+      {hx !== null && hText ? (
+        <g className="hover-layer" pointerEvents="none">
+          <path className="hover-line" d={`M${sx(hx)} ${M.top}V${M.top + ih}`} />
+          {hRatio !== null ? <circle cx={sx(hx)} cy={sy(hRatio)} r={4} className="hover-dot" /> : null}
+          <text x={sx(hx) + (hFlip ? -10 : 10)} y={sy(limit.cap * 0.62)} textAnchor={hFlip ? "end" : "start"} className="label hover-label">{svgSymbols(hText)}</text>
+        </g>
+      ) : null}
     </svg>
+      <p className="hover-readout" aria-live="polite">{hText ? renderSymbols(hText) : "Move over the chart to read the curve."}</p>
       <p className="branch">{BRANCH[limit.zone]}{limit.capped ? `. The curve gives ${formatFixed(limit.raw_ratio ?? 0, 1)}, held at the cap.` : ""}</p>
     </>
   );
