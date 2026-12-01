@@ -8,7 +8,7 @@ export const INPUTS_MIN = 240;
 export const INPUTS_MAX = 560;
 export const DRAWER_DEFAULT = 260;
 export const DRAWER_MIN = 120;
-export const DRAWER_MAX_SHARE = 0.7;
+export const DRAWER_MAX_SHARE = 0.6;
 
 export type Layout = { inputs: number; inputsOpen: boolean; drawer: number };
 const defaults: Layout = { inputs: INPUTS_DEFAULT, inputsOpen: true, drawer: DRAWER_DEFAULT };

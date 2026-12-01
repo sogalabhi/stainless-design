@@ -259,3 +259,9 @@ body.resizing { cursor: inherit; user-select: none; }
 .case-name { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; }
 .case-value { font-variant-numeric: tabular-nums; font-size: var(--text-sm); color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .case-tab[aria-selected="true"] .case-value { color: var(--color-bg); }
+
+/* a tall drawer must not let the canvas spill over it: the canvas clips or scrolls inside its own row */
+.main { overflow: hidden; }
+.right-col { overflow: hidden; }
+.canvas { overflow-y: auto; overflow-x: hidden; min-height: 0; }
+.drawer { background: var(--color-bg); z-index: 3; }

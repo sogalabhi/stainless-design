@@ -5,7 +5,7 @@ import { Drawer } from "./Drawer";
 import { ResultHeader } from "./ResultPanel";
 import { CaseBar, TopBar } from "./TopBar";
 import { useRuns } from "./queries";
-import { DRAWER_DEFAULT, DRAWER_MIN, INPUTS_DEFAULT, INPUTS_MAX, INPUTS_MIN, InputsToggle, Splitter, useLayout } from "./layout";
+import { DRAWER_DEFAULT, DRAWER_MAX_SHARE, DRAWER_MIN, INPUTS_DEFAULT, INPUTS_MAX, INPUTS_MIN, InputsToggle, Splitter, useLayout } from "./layout";
 
 export function Shell({ project, loadCase }: { project: Project; loadCase: LoadCase }) {
   useRuns(project);
@@ -26,7 +26,7 @@ export function Shell({ project, loadCase }: { project: Project; loadCase: LoadC
           <Canvas project={project} loadCase={loadCase} />
         </div>
       </div>
-      <Drawer project={project} loadCase={loadCase} resizer={<Splitter orientation="horizontal" label="Height of the working drawer" value={layout.drawer} min={DRAWER_MIN} max={Math.round(window.innerHeight * 0.7)} direction={-1} onChange={setDrawer} onReset={() => setDrawer(DRAWER_DEFAULT)} />} />
+      <Drawer project={project} loadCase={loadCase} resizer={<Splitter orientation="horizontal" label="Height of the working drawer" value={layout.drawer} min={DRAWER_MIN} max={Math.round(window.innerHeight * DRAWER_MAX_SHARE)} direction={-1} onChange={setDrawer} onReset={() => setDrawer(DRAWER_DEFAULT)} />} />
     </div>
   );
 }
