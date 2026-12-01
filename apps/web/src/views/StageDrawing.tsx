@@ -317,7 +317,7 @@ export function StageDrawing({
             );
           })()
         : null}
-      {resultants && section ? <ForcesColumn L={L} frame={frame} halfMm={section.height / 2} hogging={hogging} neutralDepth={hogging ? -(frame.neutral_depth ?? 0) : (frame.neutral_depth ?? 0)} over={overForce} onOver={setOverForce} /> : null}
+      {resultants && section ? <ForcesColumn L={L} frame={frame} halfMm={section.height / 2} hogging={hogging} neutralDepth={hogging ? -(frame.neutral_depth ?? 0) : (frame.neutral_depth ?? 0)} naY={naY} over={overForce} onOver={setOverForce} /> : null}
       {axial !== null ? <AxialForce L={L} force={axial} /> : null}
       {probe && fibre ? <FibreBlock L={L} frame={frame} depth={probe.depth} /> : null}
       {probe ? <StageProbeCard L={L} probe={probe} fibre={fibre} fy={fy} /> : null}
@@ -399,12 +399,15 @@ function ForcesColumn({
   halfMm,
   hogging,
   neutralDepth,
+  naY,
   over,
   onOver,
 }: {
   L: ReturnType<typeof stageLayout>;
   frame: StageFrameOut;
   halfMm: number;
+  /** the neutral axis line as drawn, for the two distances measured from it */
+  naY: number;
   hogging: boolean;
   /** the neutral axis on the engine's depth scale (before the picture is turned over for hogging) */
   neutralDepth: number;
@@ -419,6 +422,7 @@ function ForcesColumn({
   const { fx } = L;
   const { compressionY: yc, tensionY: yt, length } = arrows;
   const dimX = fx + length + 18;
+  const leverX = dimX + 118;
   const compressionLabelY = hogging ? yc + 22 : yc - 9;
   const tensionLabelY = hogging ? yt - 9 : yt + 22;
   return (
@@ -455,13 +459,29 @@ function ForcesColumn({
         );
       })}
       {over ? <ForceCard L={L} lines={forceCardLines(r, over)} y={over === "compression" ? yc : yt} /> : null}
-      {/* the lever arm between them */}
-      <path className="st-dim" d={`M${dimX} ${yc.toFixed(1)}V${yt.toFixed(1)}M${dimX - 4} ${yc.toFixed(1)}h8M${dimX - 4} ${yt.toFixed(1)}h8`} />
-      <text x={dimX + 8} y={L.mid - 2} className="st-small">
+      {/* the distance of each force from the neutral axis (d_c above, d_t below it; turned over for hogging), then the lever arm between the two */}
+      <path className="st-dim" d={`M${dimX} ${yc.toFixed(1)}V${yt.toFixed(1)}M${dimX - 4} ${yc.toFixed(1)}h8M${dimX - 4} ${yt.toFixed(1)}h8M${dimX - 4} ${naY.toFixed(1)}h8`} />
+      <text x={dimX + 8} y={((yc + naY) / 2 - 2).toFixed(1)} className="st-small">
+        {svgSymbols("from the neutral axis")}
+      </text>
+      <text x={dimX + 8} y={((yc + naY) / 2 + 13).toFixed(1)} className="st-value">
+        {svgSymbols(`d_c = ${formatFixed(r.distance_compression, 1)} mm`)}
+      </text>
+      <text x={dimX + 8} y={((yt + naY) / 2 - 2).toFixed(1)} className="st-small">
+        {svgSymbols("from the neutral axis")}
+      </text>
+      <text x={dimX + 8} y={((yt + naY) / 2 + 13).toFixed(1)} className="st-value">
+        {svgSymbols(`d_t = ${formatFixed(r.distance_tension, 1)} mm`)}
+      </text>
+      <path className="st-dim" d={`M${leverX} ${yc.toFixed(1)}V${yt.toFixed(1)}M${leverX - 4} ${yc.toFixed(1)}h8M${leverX - 4} ${yt.toFixed(1)}h8`} />
+      <text x={leverX + 8} y={L.mid - 2} className="st-small">
         lever arm
       </text>
-      <text x={dimX + 8} y={L.mid + 13} className="st-value">
-        {formatFixed(r.lever_arm, 1)} mm
+      <text x={leverX + 8} y={L.mid + 13} className="st-value">
+        {svgSymbols(`z = ${formatFixed(r.lever_arm, 1)} mm`)}
+      </text>
+      <text x={leverX + 8} y={L.mid + 28} className="st-small">
+        {svgSymbols("= d_c + d_t")}
       </text>
     </g>
   );

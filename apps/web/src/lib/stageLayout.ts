@@ -38,7 +38,7 @@ const SECTION_MAX_WIDTH = 600;
 const STRAIN_HALF = 100; // px from the strain axis to its outer tick
 const STRESS_HALF = 150;
 const TOP = 70;
-const FORCES_WIDTH = 195; // extra width on the right for the Forces column
+const FORCES_WIDTH = 335; // extra width on the right for the Forces column: arrows, the two distances from the neutral axis and the lever arm
 
 /** The tighter arrangement of the workspace canvas: the four panels fit about 1100 px, so the text stays readable when scaled. */
 const COMPACT = { sectionMax: 360, strainHalf: 80, stressHalf: 110, left: 250, sectionMargin: 100, cx: 34, ex: 150, sx: 280, gx: 150, fx: 120, top: 64 };
