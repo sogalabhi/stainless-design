@@ -4,6 +4,7 @@ import { LOAD_CASES, type Project } from "./model";
 import { loadCaseName } from "../explain/content";
 import { ImportButton, TopBar } from "./TopBar";
 import { useStore } from "./store";
+import { WhyStory } from "./WhyStory";
 
 function sectionInWords(project: Project): string {
   const { deformation, material } = project.inputs;
@@ -29,6 +30,8 @@ export function Home() {
             <button type="button" className="btn primary" onClick={() => store.createProject()}>New project</button>
           </div>
         </div>
+        <div className="home">
+          <div className="home-lists">
         {store.projects.length === 0 ? (
           <p className="empty-line">No projects yet. Start a new one, or open an example below.</p>
         ) : (
@@ -70,8 +73,9 @@ export function Home() {
             </article>
           ))}
         </div>
-        <h2>Why stainless steel</h2>
-        <p className="empty-line">The story, with live figures from the engine, goes here.</p>
+          </div>
+          <WhyStory />
+        </div>
       </main>
     </div>
   );

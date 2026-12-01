@@ -211,3 +211,38 @@ body.resizing { cursor: inherit; user-select: none; }
 .headline.verdict .head-symbol { color: var(--color-text); }
 .working-table .formula-cell .latex { display: inline-block; max-width: 100%; overflow-x: auto; vertical-align: top; }
 .working-table .formula-cell .katex { font-size: 1em; }
+
+/* home: the lists on the left, the story on the right */
+.home { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+.home-lists h2:first-child, .home-lists .cards + h2 { margin-top: var(--space-5); }
+.home-lists .cards { grid-template-columns: 1fr; gap: var(--space-3); }
+.home-lists h2 { font-size: var(--text-lg); margin-top: var(--space-5); }
+.story { display: flex; flex-direction: column; gap: var(--space-6); border-left: var(--rule-strong) solid var(--color-divider); padding-left: var(--space-6); min-width: 0; }
+.story section { display: flex; flex-direction: column; gap: var(--space-3); max-width: 78ch; }
+.story h2 { margin: 0; }
+.story h3 { font-size: var(--text-md); margin: var(--space-2) 0 0; }
+.story p, .story ul { margin: 0; line-height: 1.5; }
+.story-lede { color: var(--color-text-muted); }
+.story-state { color: var(--color-text-muted); }
+.story-state.error { color: var(--color-accent-700); }
+.story-figure { margin: 0; background: var(--color-surface); border: 1px solid var(--color-neutral-300); padding: var(--space-3); }
+.story-figure .chart { flex: none; height: auto; }
+.story-figure figcaption { color: var(--color-text-muted); font-size: var(--text-sm); padding-top: var(--space-2); }
+.story-figure .branch { margin: var(--space-2) 0 0; font-size: var(--text-sm); color: var(--color-text-muted); }
+.story-table { border-collapse: collapse; width: 100%; font-size: var(--text-md); font-variant-numeric: tabular-nums; }
+.story-table caption { text-align: left; font-weight: 600; padding-bottom: var(--space-2); }
+.story-table th, .story-table td { border-bottom: 1px solid var(--color-neutral-300); padding: 6px 8px 6px 0; text-align: left; font-weight: 400; }
+.story-table thead th { font-weight: 600; border-bottom: 1px solid var(--color-text); }
+.story-table .num { text-align: right; white-space: nowrap; }
+.story-table tbody th { font-weight: 600; }
+.story-table .none { color: var(--color-text-muted); }
+.story-table .bar-cell { width: 130px; padding-left: var(--space-3); padding-right: 0; }
+.story-bar { width: 120px; }
+.story-note { color: var(--color-text-muted); font-size: var(--text-sm); }
+.story-limits { padding-left: 1.2em; display: flex; flex-direction: column; gap: var(--space-2); }
+.story-actions { display: flex; gap: var(--space-3); padding-top: var(--space-2); }
+/* the figures are drawn on a 960 wide canvas and shown about 540 wide: the text is set larger to stay readable */
+.story-figure .chart text { font-size: 18px; }
+.story-figure .chart .num { font-size: 16px; }
+.story-figure .chart .curve { stroke-width: 3.5; }
+.story-figure .chart .classic, .story-figure .chart .limit { stroke-width: 2.5; }
