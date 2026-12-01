@@ -382,7 +382,7 @@ export function DeformationInputs({
         <>
           <p className="muted">
             {renderSymbols(
-              "The engine derives the flat width c of each plate from the dimensions in the Section group. k_σ of each plate is yours to give (EN 1993-1-5, 6.4.1): internal plates and outstands use different cases.",
+              "The engine derives the flat width c of each plate from the dimensions in the Section group. k_σ of each plate is yours to give (Annex B takes it from EN 1993-1-5:2024, 6.4.1; the classical values are in the SCI Design Manual): internal plates and outstands use different cases.",
             )}
           </p>
           {roles.map((plate) => (

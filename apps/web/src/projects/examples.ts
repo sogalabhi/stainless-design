@@ -48,7 +48,8 @@ const nu: ExampleField = {
 
 
 const SRC_HELPER = "the engine's geometry helper (POST /api/v1/section-properties) for this section, six figures as the Use button copies it; geometry, not a rule of the standard";
-const SRC_K_PAPER = "EN 1993-1-5 factors of the paper's worked example (docs/paper/build_paper.py, 5.1): 4.0 web and 0.43 flange outstand in compression, 23.9 web in bending";
+// Internal pointer: the paper's worked example, docs/paper/build_paper.py, 5.1.
+const SRC_K_PAPER = "k_σ of the worked example: 4.0 web and 0.43 flange outstand in compression, 23.9 web in bending (classical plate buckling values, as listed in the SCI Design Manual; Annex B refers to EN 1993-1-5:2024, 6.4.1)";
 const SRC_ACTION = "illustrative action chosen for this example, not from a standard or a test";
 
 const patch = (label: string, source: string, apply: (i: Inputs) => Inputs): ExampleField => ({ label, source, apply });
@@ -95,15 +96,15 @@ export const EXAMPLES: Example[] = [
   {
     id: "rolled-i",
     name: "Rolled I 200×100×5.6×8.5, 1.4301",
-    shows: "The worked example of the paper: tension, compression and bending of a stocky section.",
+    shows: "A worked example: tension, compression and bending of a stocky section.",
     fields: [
       grade("1.4301"),
       modulus,
       gamma,
       omega,
       nu,
-      template("I-section", "rolled", { h: 200, b: 100, tw: 5.6, tf: 8.5, r: 12 }, "Section and root radius 12 mm of the worked example (docs/paper/build_paper.py, 5.1; docs/ui-requirements.md, section 9)", "I 200×100×5.6×8.5, rolled, r = 12 mm"),
-      area(2848.42, `Section A of the paper, 5.1 (A = 2848 mm²): ${SRC_HELPER}`),
+      template("I-section", "rolled", { h: 200, b: 100, tw: 5.6, tf: 8.5, r: 12 }, "Section and root radius 12 mm of the worked example (rolled I 200×100×5.6×8.5, grade 1.4301); example only", "I 200×100×5.6×8.5, rolled, r = 12 mm"),
+      area(2848.42, `Worked example, section A (A = 2848 mm²): ${SRC_HELPER}`),
       kCompression(4.0, 0.43, SRC_K_PAPER),
       bending(
         "major",
@@ -112,11 +113,11 @@ export const EXAMPLES: Example[] = [
         0.15,
         23.9,
         0.43,
-        `W_el,y and W_pl,y of the paper, 5.1 (194.3 and 220.6 × 10³ mm³): ${SRC_HELPER}; λ_LT = 0.15 typed in the paper; k_σ as ${SRC_K_PAPER}`,
+        `W_el,y and W_pl,y of the worked example (194.3 and 220.6 × 10³ mm³): ${SRC_HELPER}; λ_LT = 0.15 typed; k_σ as ${SRC_K_PAPER}`,
       ),
       combined(
         "Combined: N_Ed = 200 kN, M_y,Ed = 10 kN·m, M_z,Ed = 1 kN·m; y-y and z-z with λ_LT = 0.1, k_σ web 23.9 and flange 0.43",
-        `Actions and λ_LT of combined_i_body in tests/test_api.py (B.6.4.2, B.23); W about z-z: ${SRC_HELPER} (28 473.7 and 44 612.2 mm³; the test types 28 387 and 43 935)`,
+        `Actions and λ_LT typed for this example (B.6.4.2, B.23); W about z-z: ${SRC_HELPER} (28 473.7 and 44 612.2 mm³)`,
         (c) => ({
           ...c,
           nEd: 200,
@@ -140,7 +141,7 @@ export const EXAMPLES: Example[] = [
       nu,
       {
         label: "Section: 6 nodes, 5 links (web 280 × 6, top flange outstands 47 × 10, bottom flange outstands 97 × 10)",
-        source: "Entered as two tables; the length of a link is its flat width; k_σ = 4.0 (web) and 0.43 (outstands) from EN 1993-1-5, uniform compression, outside EN 1993-1-4; example only",
+        source: "Entered as two tables; the length of a link is its flat width; k_σ = 4.0 (web) and 0.43 (outstands), classical values for uniform compression as listed in the SCI Design Manual, outside EN 1993-1-4; example only",
         apply: (i) => {
           const nodes = [
             { uid: 1, id: 1, x: 0, y: 0 },
@@ -175,7 +176,7 @@ export const EXAMPLES: Example[] = [
       {
         label: "Bending about y-y: W_el = 369 942 mm³, W_pl = 479 133 mm³, λ_LT = 0.15; k_σ of the links as in compression; B.6.3.3: depth 290 mm, elastic neutral axis 114.298 mm, design axis from equilibrium",
         source:
-          "W_el (smaller, top fibre) and W_pl computed from the nodes and links with the top flange in compression; λ_LT is outside Annex B (8.3); k_σ of the links 4.0 (web) and 0.43 (outstands), the same as in compression because the stress pattern of an axis that is not a mirror line is not tabulated in EN 1993-1-5 for this shape; example only. B.6.3.3 inputs: the engine's geometry helper for the custom section as the Use buttons copy them (depth = top + bottom fibre distances, elastic axis = bottom fibre distance, sagging); 'not symmetric about y-y' is what the engine's shape detection says for these nodes, set here so the B.6.3.3 fields are asked at once; the method 'equilibrium' is the one of the paper's unequal-flange example (docs/paper/build_paper.py, 4, Figure 5)",
+          "W_el (smaller, top fibre) and W_pl computed from the nodes and links with the top flange in compression; λ_LT is outside Annex B (8.3); k_σ of the links 4.0 (web) and 0.43 (outstands), the same as in compression because the stress pattern of an axis that is not a mirror line is not tabulated in the SCI Design Manual for this shape; example only. B.6.3.3 inputs: the engine's geometry helper for the custom section as the Use buttons copy them (depth = top + bottom fibre distances, elastic axis = bottom fibre distance, sagging); 'not symmetric about y-y' is what the engine's shape detection says for these nodes, set here so the B.6.3.3 fields are asked at once; the method 'equilibrium' is the one used for the unequal-flange I-section example",
         apply: (i) => ({ ...i, bending: { ...i.bending, axis: "major", wEl: 369942, wPl: 479133, lambdaLT: 0.15, plateKSigma: UNEQUAL_K, neutral: UNEQUAL_NA, symmetric: false } }),
       },
       patch(
@@ -206,7 +207,7 @@ export const EXAMPLES: Example[] = [
       gamma,
       omega,
       nu,
-      template("I-section", "welded", { h: 300, b: 150, tw: 4, tf: 6, s: 4 }, "Section and weld leg of the second worked example (docs/ui-requirements.md, section 9)", "I 300×150×4×6, welded, weld leg 4 mm"),
+      template("I-section", "welded", { h: 300, b: 150, tw: 4, tf: 6, s: 4 }, "Section and weld leg of the second worked example (welded I 300×150×4×6); example only", "I 300×150×4×6, welded, weld leg 4 mm"),
       area(2984, SRC_HELPER),
       kCompression(4.0, 0.43, `${SRC_K_PAPER} (same factors as section A; the second example has the same grade and shape)`),
       bending(
@@ -232,7 +233,7 @@ export const EXAMPLES: Example[] = [
     fields: [
       {
         label: "f_y = 326 N/mm², f_u = 540 N/mm² (enhanced), austenitic",
-        source: "SCI Design Manual, Design Example 15 (tests/test_validation_sci.py: grade 1.4301, enhanced f_ya, B.3(3))",
+        source: "SCI Design Manual, Design Example 15 (grade 1.4301, enhanced f_ya, B.3(3))",
         apply: (i) => ({ ...i, material: { ...i.material, designation: "custom", fy: 326, fu: 540, enhanced: true, family: "austenitic" } }),
       },
       modulus,
@@ -241,7 +242,7 @@ export const EXAMPLES: Example[] = [
       nu,
       {
         label: "SHS 79.7 × 79.7 × 3.75, outer corner radius 8.15 mm",
-        source: "SCI Design Example 15 as in tests/test_validation_sci.py: b = 79.7, t = 3.75, inner radius 4.40, so r_o = 3.75 + 4.40; the template flat width b − 3t = 68.45 mm differs from the manual's 63.40 mm, so the engine gives about 10.0 kN·m against the printed 10.31 kN·m",
+        source: "SCI Design Example 15: b = 79.7, t = 3.75, inner radius 4.40, so r_o = 3.75 + 4.40; the template flat width b − 3t = 68.45 mm differs from the manual's 63.40 mm, so the engine gives about 10.0 kN·m against the printed 10.31 kN·m",
         apply: (i) => ({
           ...i,
           deformation: { ...withSectionType({ ...i.deformation, custom: false }, "rectangular hollow section"), fabrication: null, h: 79.7, b: 79.7, t: 3.75, rO: 8.15 },
@@ -251,7 +252,7 @@ export const EXAMPLES: Example[] = [
       kCompression(4.0, 4.0, "SCI Design Example 15 (Table 5.3 of the manual): k_σ = 4.0 for the plates in uniform compression"),
       {
         label: "Bending about y-y: W_el = 25 967 mm³, W_pl = 30 860 mm³, λ_LT = 0, k_σ web 23.9, flange 4.0",
-        source: "W_el, W_pl and k_σ = 4.0 of the flange as printed in SCI Design Example 15 (tests/test_validation_sci.py); λ_LT = 0 there; k_σ = 23.9 for the web in pure bending as in tests/test_combined.py rhs_geometry (the flange governs)",
+        source: "W_el, W_pl and k_σ = 4.0 of the flange as printed in SCI Design Example 15; λ_LT = 0 there; k_σ = 23.9 for the web in pure bending (classical value, SCI Design Manual; the flange governs)",
         apply: (i) => ({ ...i, bending: bendingOf(i.bending, "major", 25967, 30860, 0, 23.9, 4.0) }),
       },
       combined(
@@ -271,17 +272,17 @@ export const EXAMPLES: Example[] = [
       gamma,
       omega,
       nu,
-      template("rectangular hollow section", null, { h: 150, b: 100, t: 6, rO: 12 }, "combined_body in tests/test_api.py (B.6.4.1): RHS 150 × 100 × 6, r_o = 12 mm", "RHS 150×100×6, r_o = 12 mm"),
-      area(2800, "combined_body in tests/test_api.py: A typed 2800 mm² (the geometry helper gives 2763.28 mm²)"),
-      kCompression(4.0, 4.0, "combined_body in tests/test_api.py: compression k_σ 4.0 on both plates (EN 1993-1-5)"),
+      template("rectangular hollow section", null, { h: 150, b: 100, t: 6, rO: 12 }, "Example values for B.6.4.1: RHS 150 × 100 × 6, r_o = 12 mm", "RHS 150×100×6, r_o = 12 mm"),
+      area(2800, "A typed as 2800 mm² (the geometry helper gives 2763.28 mm²); example only"),
+      kCompression(4.0, 4.0, "Compression k_σ 4.0 on both plates (classical value for an internal plate, as listed in the SCI Design Manual); example only"),
       {
         label: "Bending about y-y: W_el = 150 000 mm³, W_pl = 190 000 mm³, λ_LT = 0.1, k_σ web 23.9, flange 4.0",
-        source: "bending_y of combined_body in tests/test_api.py (typed values, as in tests/test_combined.py)",
+        source: "Typed example values for bending about y-y (B.6.4.1)",
         apply: (i) => ({ ...i, bending: bendingOf(i.bending, "major", 150000, 190000, 0.1, 23.9, 4.0) }),
       },
       combined(
         "Combined: N_Ed = 300 kN, M_y,Ed = 10 kN·m, M_z,Ed = 5 kN·m; z-z: W_el = 100 000 mm³, W_pl = 120 000 mm³, k_σ 4.0 and 4.0",
-        "combined_body in tests/test_api.py and test_service_rhs_150_100_6_through_compression_and_both_bending_axes in tests/test_combined.py (B.23)",
+        "Typed example actions for the interaction of B.6.4.1 (B.23)",
         (c) => ({
           ...c,
           nEd: 300,
@@ -303,16 +304,16 @@ export const EXAMPLES: Example[] = [
       gamma,
       omega,
       nu,
-      template("circular hollow section", null, { d: 100, t: 2.5 }, "combined_chs_body in tests/test_api.py (B.6.4.3): CHS 100 × 2.5", "CHS 100×2.5"),
-      area(785.398, "combined_chs_body in tests/test_api.py: A = π d t typed (the geometry helper gives 765.76 mm²)"),
+      template("circular hollow section", null, { d: 100, t: 2.5 }, "Example values for B.6.4.3: CHS 100 × 2.5", "CHS 100×2.5"),
+      area(785.398, "A = π d t typed (the geometry helper gives 765.76 mm²); example only"),
       {
         label: "Bending: W_el = 30 000 mm³, W_pl = 40 000 mm³, λ_LT = 0.1",
-        source: "combined_chs_body in tests/test_api.py (typed values, as in tests/test_combined.py)",
+        source: "Typed example values for B.6.4.3",
         apply: (i) => ({ ...i, bending: { ...i.bending, wEl: 30000, wPl: 40000, lambdaLT: 0.1 } }),
       },
       combined(
         "Combined: N_Ed = 100 kN, M_Ed = 3 kN·m (one moment)",
-        "combined_chs_body in tests/test_api.py and tests/test_combined.py: n_csm = 0.596, criterion 0.618 (B.28)",
+        "Typed example actions for B.28 (n_csm = 0.596, criterion 0.618)",
         (c) => ({ ...c, nEd: 100, tubeMoment: "single", mEd: 3, tube: { ...c.tube, wEl: 30000, wPl: 40000, lambdaLT: 0.1 } }),
       ),
     ],

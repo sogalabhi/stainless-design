@@ -83,8 +83,9 @@ function Workspace() {
             <dt>Inputs column</dt>
             <dd>
               Five steps: material, section, the inputs of the load case, factors, and the optional member slenderness for the
-              scope check. Nothing is pre-filled. Values that Annex B does not define, such as <Sym text="E" />,{" "}
-              <Sym text="ν" />, <Sym text="γ_M0" />, <Sym text="Ω" /> and <Sym text="k_σ" />, start empty and are yours to give.
+              scope check. Nothing is pre-filled. Values the standard leaves open, such as <Sym text="γ_M0" /> and{" "}
+              <Sym text="k_σ" />, start empty and are yours to give. <Sym text="E" />, <Sym text="ν" /> and <Sym text="Ω" /> are
+              given in 5.1.5 and 7.4.3.5 of the standard.
             </dd>
           </div>
           <div>
@@ -123,7 +124,7 @@ function Workspace() {
             <dt>Explain switch</dt>
             <dd>
               On, the tabs read Pull, Squeeze, Bending and Squeeze + bending, and short reasons and hints appear. Off, the
-              engineering terms are used. It is on by default.
+              engineering terms are used. It is off until you switch it on.
             </dd>
           </div>
           <div>

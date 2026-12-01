@@ -179,7 +179,7 @@ export function Modules() {
               <>
                 For plated sections the tool takes the most slender plate as the section (the
                 conservative route of B.5.2(3)). The buckling factor <Sym text="k_σ" /> is yours:
-                Annex B refers to it but does not define it, so it is never assumed.
+                Annex B takes it from EN 1993-1-5:2024, 6.4.1; this tool does not hold that table, so it is never assumed.
               </>,
             ],
           ]}

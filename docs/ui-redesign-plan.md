@@ -89,7 +89,7 @@ Rules:
    working.
 5. **Working at the bottom.** The full calculation of the load case as one continuous document (formula,
    substitution, result, source), collapsible. It replaces the scattered `Working` panels.
-6. **Explain layer, on by default.** Annotations on the canvas and short "what this means" notes in the
+6. **Explain layer, off until switched on (changed 2026-12).** Annotations on the canvas and short "what this means" notes in the
    results (today's step cards and help text). An engineer turns it off and keeps a clean dashboard; the
    setting is remembered.
 7. **One design system.** Type scale, colour tokens (light and dark), unit formatting, status chips, empty,
@@ -175,7 +175,7 @@ result, so the map is drawn from the engine, not re-derived in the browser. Buil
 
 | Decision | Answer |
 |---|---|
-| Explain layer default | On (2026-11-29) |
+| Explain layer default | Off (changed from On, 2026-12) |
 | Report | A Report tab and a PDF export (2026-11-29) |
 | When to build | After all CSM clauses are in the backend (2026-11-29) |
 | Custom-section detection | Automatic, with a "Wrong? Edit" dialog to correct it (2026-11-29) |

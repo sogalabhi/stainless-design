@@ -14,7 +14,7 @@ Limits of the scope, stated once here and again in section 7:
 
 ## 2. Method
 
-**Same requirement for both methods.** Four load cases were run, each at five load levels: A axial compression (200 to 2000 kN), B major-axis bending (25 to 300 kN m), C axial tension, and D compression with a moment M_Ed = 0.1 m × N_Ed. For every grade, case and level the lightest passing section was searched in two families: catalogue sections (SP 6(1) rolled I sections, IS 4923 square and rectangular hollow sections) and fabricated plate boxes. That gives 160 requirements, each designed by both methods. Case C, tension, gives the same sections as case A at cross-section level and is kept in the data but not drawn.
+**Same requirement for both methods.** Four load cases were run, each at five load levels: A axial compression (200 to 2000 kN), B major-axis bending (25 to 300 kN m), C axial tension, and D compression with a moment M_Ed = 0.1 m × N_Ed. For every grade, case and level the lightest passing section was searched in two families: catalogue sections (SP 6(1) rolled I sections, IS 4923 square and rectangular hollow sections) and fabricated plate boxes. That gives 160 requirements, each designed by both methods. Case C, tension, is kept in the data but not drawn.
 
 **Normal method.** The section is classified (7.5, Tables 7.2 to 7.4). Class 1 and 2 use the plastic modulus, Class 3 the elastic modulus, and Class 4 the effective section (8.2.2 to 8.2.4). Combined axial force and moment follow EN 1993-1-1:2022, 8.2.9. The yield stress f_y is the limit in every class: the strain hardening of the material is not used.
 
@@ -131,7 +131,7 @@ For compression the plate slenderness is λ_p,cs = 0.492; the normal method give
 
 ## 6. Validation
 
-**Normal method.** The implementation of 7.5 and 8.2 was run against the worked examples of the SCI Design Manual for Structural Stainless Steel, 4th ed.: Examples 2, 3 and 7 to 14. The manual is based on EN 1993-1-4:2006+A1, so differences from the 2025 rules are expected. Where the rules are the same in both editions (k_σ, λ_p, class limits as multiples of ε, resistance formulae) the results agree to rounding. The remaining differences are four changes between editions:
+**Normal method.** The implementation of 7.5 and 8.2 was run against the worked examples of the SCI Design Manual for Structural Stainless Steel, 4th ed.: Examples 2, 3 and 7 to 14. The manual is based on EN 1993-1-4:2006+A1, so differences from the 2025 rules are expected. Where the rules are the same in both editions (λ_p, class limits as multiples of ε, resistance formulae) the results agree to rounding. The remaining differences are four changes between editions:
 
 | Example | Quantity | SCI manual | This implementation | Reason |
 |---|---|---|---|---|
@@ -148,7 +148,7 @@ For compression the plate slenderness is λ_p,cs = 0.492; the normal method give
 
 The printed numbers of the manual were taken from the test file `tests/test_comparison_en_normal_sci.py`; they were not re-derived by hand.
 
-**CSM.** The CSM engine reproduces Example 15 of the SCI manual. That is the only external worked example for Annex B so far. Independent hand cross-checks of the other Annex B clauses (B.6.1, B.6.2, B.6.3, B.6.4 and 7.4.3.5) are still to be completed, so the CSM numbers in this report rest on the engine's own tests and on that one example.
+**CSM.** The CSM engine reproduces Example 15 of the SCI manual (10.33 kN m against 10.31 kN m printed). That is the only external worked example for Annex B. The other clauses were checked by independent hand calculations (`docs/csm-independent-check-1.md` to `-3.md`): B.5, B.6.1 and B.6.2 in 17 cases; B.6.3 with the neutral axis of B.6.3.3 in 30 cases and 3 refusals; B.6.4 with 7.4.3.5 in 41 cases and 3 refusals. No engine bug was found. One hand value for a Class 4 section had not iterated the web stress ratio; the hand calculation was corrected and then matched the engine. For Formula 7.9, which the standard caps by Ω only while the engine also applies the cap of B.6, the engine's reading was kept. These checks use the classical k_σ on both sides, so they do not test k_σ; the open points are listed in the check files. Section 9 says how they were done.
 
 **Finite strip.** The signature curve below comes from pyCUFSM 0.2.0 on the plate centrelines. For the welded I-section 300 × 200 × 4 × 6 in uniform compression the first local-scale minimum is σ_cr,cs = 209.2 N/mm² at a half-wavelength of 231 mm, while the lowest plate value of Formula (B.9) is 139.5 N/mm² (web, k_σ = 4). B.5.2(2) allows the finite strip value in place of the plate value.
 
@@ -165,12 +165,12 @@ The printed numbers of the manual were taken from the test file `tests/test_comp
 ## 7. Limits
 
 - Cross-section level only; member buckling (8.3) is not included.
-- k_σ values come from the tables of the SCI Design Manual (2006 edition) because EN 1993-1-5 was not available for this study; they are used for the normal method and the CSM plate route alike.
+- k_σ values (4.0 for an internal plate and 0.43 for an outstand in uniform compression, 23.9 for a web in pure bending) are the classical plate buckling values, as listed in the tables of the SCI Design Manual (4th ed.). Annex B refers to EN 1993-1-5:2024, 6.4.1, which was not available for this study. The same values are used for the normal method and the CSM plate route.
 - The plastic modulus of rolled catalogue sections is computed from an idealised geometry, with the area within 4 % of the catalogue value.
 - Shear interaction, N + M for channels and minor-axis N + M are not implemented.
 - The 2025 welded ρ is stricter than the 2006 one, so welded Class 4 stainless sections come out heavier than a calculation to the 2006 edition would give.
 - The finite strip gives the signature curve only: pyCUFSM's constrained finite strip method failed in our tests, so there is no split into global, distortional and local modes.
-- The independent cross-checks of the CSM clauses other than Example 15 are not yet done.
+- The independent hand checks (section 9) were made against the standard's text with the classical k_σ, so k_σ itself is not tested.
 - The 160 requirements contain 80 distinct designs (grades with the same strength give the same sections).
 
 ## 8. Sizes for every requirement
@@ -327,3 +327,11 @@ Stainless rows only. Normal method, CSM best-of and pure CSM; "no gain" marks a 
 | 2000 | 1.4162 | PB 270x202.5x10 | 69.69 | PB 200x150x13 | 64.86 | 64.86 | 6.92 |  |
 | 2000 | 1.4462 | PB 270x202.5x10 | 70.59 | PB 200x150x13 | 65.71 | 65.71 | 6.92 |  |
 
+
+## 9. How the numbers were checked
+
+Three kinds of check support the numbers in this report. First, the normal-method implementation was run against Examples 2, 3 and 7 to 14 of the SCI Design Manual (section 6). Second, the CSM engine reproduces SCI Example 15. Third, the other CSM clauses were checked by independent hand calculations: for each group, every intermediate value was computed from the text of EN 1993-1-4:2025 and plain section dimensions before the program was opened, and then compared with the program's printed working (17 cases for B.5, B.6.1 and B.6.2; 30 cases and 3 refusals for B.6.3; 41 cases and 3 refusals for B.6.4 and 7.4.3.5; I, channel, T, rectangular and circular sections in austenitic, duplex and ferritic grades). Hand and program agreed to better than 10^-4 in all but two cases. In one, a Class 4 section, the hand value had not iterated the web stress ratio; the repeated calculation matched. The other is the reading of Formula 7.9 noted in section 6. The study itself (160 requirements) is computed by the same engine, so it is only as good as these checks; the printed manual numbers were not re-derived by hand.
+
+## 10. Use of AI tools
+
+An AI coding assistant (Claude Code, Anthropic) was used throughout. The author set the scope, chose the clauses and the design rules (no hidden defaults, every value shown with its clause), decided each point where the standard is open, directed each step and reviewed the results. The assistant wrote most of the program and test code, drafted the text of the tool and of this report, and ran the independent hand checks of section 9, which therefore compare the program with a separate derivation from the standard, not with a person's calculation. The author is responsible for the content.

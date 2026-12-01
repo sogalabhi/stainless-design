@@ -84,7 +84,7 @@ Footer line: where the values came from.
 ## 4. Behaviour
 
 - One store (build plan section 1.1). Typing recomputes (debounced); the slider drives every view.
-- Explain switch swaps terminology and adds why-lines and hints; default on.
+- Explain switch swaps terminology and adds why-lines and hints; off until the user switches it on.
 - States per load case: computed, calculating, not applicable, too slender, empty project, waiting (combined). Each
   has its own status block text (see section 2) taken from the API's scope and error messages, not invented.
 - Overview: resistances and scope tables with a print button (A4 print layout still to design).

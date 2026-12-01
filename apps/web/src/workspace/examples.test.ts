@@ -34,8 +34,8 @@ describe("examples", () => {
     expect(EXAMPLES.map((e) => e.id)).toEqual(expect.arrayContaining(["rhs-150", "chs-100"]));
     const rhs = exampleInputs(findExample("rhs-150")!);
     expect([rhs.deformation.h, rhs.deformation.b, rhs.deformation.t, rhs.deformation.rO]).toEqual([150, 100, 6, 12]);
-    expect(findExample("rhs-150")!.fields.some((f) => /tests\/test_api\.py/.test(f.source))).toBe(true);
-    expect(findExample("chs-100")!.fields.some((f) => /combined_chs_body/.test(f.source))).toBe(true);
+    expect(findExample("rhs-150")!.fields.some((f) => /B\.6\.4\.1/.test(f.source))).toBe(true);
+    expect(findExample("chs-100")!.fields.some((f) => /B\.6\.4\.3/.test(f.source))).toBe(true);
   });
 
   // every load case of every example has all it asks for; the unequal-flange I is asked for the B.6.3.3 inputs only after the engine says so

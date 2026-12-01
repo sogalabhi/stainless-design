@@ -130,7 +130,7 @@ Existing pieces to **reuse, not rewrite**: `components/stage/StageDrawing.tsx` (
 - Brand (goes to the home page); **Project** menu: project name (rename), Duplicate, Export project
   (JSON file), Import project (JSON file), Delete, Back to projects.
 - Load-case segmented control with status dots; **Overview** (summary on screen, report in print).
-- **Explain** switch (default on, remembered), Help, theme toggle.
+- **Explain** switch (off until switched on, remembered), Help, theme toggle.
 - **Log out** only when `GET /api/auth/status` says auth is enabled (a form POST to `/logout`).
 
 ### 3.2 InputsPanel
@@ -200,7 +200,7 @@ Groups, each with a done/waiting badge and the count of fields still empty:
 - The full trace of the load case as one continuous document (existing `Working` rendering), grouped by
   clause, each step anchored (`id` = step index) for selection; a search box; "copy LaTeX" per step.
 
-## 4. Explain layer (on by default)
+## 4. Explain layer (off until switched on)
 
 - `src/explain/content.ts`: per concept a plain-language **question name** and a one-line **why**
   (ui-redesign-plan section 2a), keyed by clause; e.g. B.6.3.3: name "Bending about an axis that is not a

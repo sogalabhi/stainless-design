@@ -71,7 +71,7 @@ describe("Help page", () => {
     const table = screen.getByRole("table");
     expect(within(table).getByRole("columnheader", { name: /IS 800/ })).toBeInTheDocument();
     expect(within(table).getByText("Strain hardening")).toBeInTheDocument();
-    expect(screen.getByText(/Check clause numbers/)).toBeInTheDocument();
+    expect(screen.getByText(/Compare with your own copies/)).toBeInTheDocument();
   });
 
   it("explains buckling and bending, with the neutral axis sketch", async () => {

@@ -104,7 +104,7 @@ export function BucklingBending() {
       </section>
 
       <section className="help-card" aria-labelledby="bb-compare">
-        <h2 id="bb-compare">Mild steel (IS 800) against this tool</h2>
+        <h2 id="bb-compare">Structural steel (IS 800) against this tool</h2>
         <div className="table-wrap compare">
           <table>
             <thead>
@@ -126,9 +126,8 @@ export function BucklingBending() {
           </table>
         </div>
         <StatusBox kind="info">
-          Written from general knowledge of both codes. Check clause numbers, limits and amendments
-          against your own copies before quoting it. No IS 800 number is calculated anywhere in this
-          tool.
+          Compare with your own copies of IS 800 and EN 1993-1-4 before quoting this table. No
+          IS 800 number is calculated anywhere in this tool.
         </StatusBox>
       </section>
 

@@ -130,7 +130,7 @@
     "cStem": {
       "name": "Stem flat width c_stem",
       "what": "The flat width of the stem of a T-section: the straight part of the stem, clear of the corner.",
-      "why": "B.9 needs a flat width for every plate. You type this one because the PDF draws no flat width for a T-section stem.",
+      "why": "B.9 needs a flat width for every plate. You type this one because the standard gives no flat width for a T-section stem.",
       "where": "Measure it on your drawings.",
       "source": "Outside EN 1993-1-4: you provide it"
     },
@@ -138,7 +138,7 @@
       "name": "Area A",
       "what": "The gross cross-sectional area of the member.",
       "why": "It turns stress into force in B.12, B.15 and B.16.",
-      "where": "You do not type it: it is the area computed from the section geometry (the template dimensions, or the nodes and links). Only a typed σ_cr,cs has no geometry, and then you give the area yourself.",
+      "where": "Type it, or leave it to be computed from the section geometry (the template dimensions, or the nodes and links). With a typed σ_cr,cs there is no geometry, and you give the area yourself.",
       "source": "Outside EN 1993-1-4: you provide it"
     },
     "gammaM0": {
@@ -187,7 +187,7 @@
       "name": "Plate buckling factor k_σ",
       "what": "A number that says how well the edges of a plate are held and how the stress varies across it. A higher value means the plate buckles later.",
       "why": "B.9 uses it to find the critical buckling stress of the plate. These k_σ are for the section in compression; bending has its own k_σ in the Bending group.",
-      "where": "EN 1993-1-5:2024, 6.4.1, by plate support (internal plate or outstand) and stress ratio ψ. It is outside EN 1993-1-4.",
+      "where": "Annex B refers to EN 1993-1-5:2024, 6.4.1 (not available for this work). Classical values (4.0 internal plate, 0.43 outstand) are listed in the SCI Design Manual.",
       "source": "Outside EN 1993-1-4: you provide it"
     },
     "plateWidth": {
@@ -243,7 +243,7 @@
       "name": "Plate buckling factor k_σ in bending",
       "what": "The buckling factor of one plate when the section bends about the chosen axis. Its stress pattern is not the one of compression, so it has its own value.",
       "why": "B.9 uses it for the plate buckling stress, B.8 for the slenderness and B.5.1 for the strain limit ε_csm/ε_y that B.19 and B.20 use.",
-      "where": "EN 1993-1-5:2024, 6.4.1, by plate support (internal plate or outstand) and the stress ratio ψ of that plate in bending about the chosen axis. Outside EN 1993-1-4.",
+      "where": "Annex B refers to EN 1993-1-5:2024, 6.4.1, by ψ in bending (not available for this work). Classical values (for example 23.9) are in the SCI Design Manual.",
       "source": "Outside EN 1993-1-4: you provide it"
     },
     "sigmaCrBending": {

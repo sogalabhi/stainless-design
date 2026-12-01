@@ -10,7 +10,7 @@ export const LOAD_CASE_NAMES: Record<LoadCase, { plain: string; technical: strin
 
 export const LOAD_CASE_QUESTIONS: Record<LoadCase, string> = {
   tension: "How much pull can the section carry?",
-  compression: "How much squeeze can the section carry?",
+  compression: "How much compression can the section carry?",
   bending: "How much bending can the section carry?",
   combined: "Can the section carry this squeeze and bending together?",
 };
@@ -91,7 +91,7 @@ export const INPUT_NAMES: Record<string, string> = {
 const CLAUSE_WHY: [RegExp, string][] = [
   [/^B\.6\.3\.3/, "One side reaches its limit first, so this rule checks both sides."],
   [/^B\.6\.3\.2/, "The section is the same on both sides of the bending axis, so one strain limit serves both."],
-  [/^B\.6\.3\.1/, "A beam that twists sideways fails before the section does, so it must be braced against twisting."],
+  [/^B\.6\.3\.1/, "A beam that can buckle sideways loses the full CSM resistance: it applies up to λ_LT 0.2 and fades out by 0.4."],
   [/^B\.18/, "Between the ordinary and the full CSM resistance, in step with how far the beam may twist."],
   [/^B\.(19|20)/, "Whether the strain limit passes first yield decides which formula gives the moment."],
   [/^B\.6\.2|^B\.(15|16)/, "A section that buckles before it yields cannot use strain hardening; one that yields first can."],

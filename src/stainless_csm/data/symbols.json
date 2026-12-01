@@ -585,7 +585,7 @@
         "compression",
         "bending"
       ],
-      "detail": "k_σ is the plate buckling factor. It captures how the plate's edges are held (simply supported, fixed, free, one edge free) and how the stress varies across it. A well-supported plate has a high k_σ and buckles later. Compression and bending load the plates with different stress patterns (a web in pure bending is held back less than one in uniform compression), so a section has one k_σ per plate for compression and another for bending. The standard refers to it from B.5.2(3) but defines it elsewhere (EN 1993-1-5, 6.4.1), so every k_σ is an input.",
+      "detail": "k_σ is the plate buckling factor. It captures how the plate's edges are held (simply supported, fixed, free, one edge free) and how the stress varies across it. A well-supported plate has a high k_σ and buckles later. Compression and bending load the plates with different stress patterns (a web in pure bending is held back less than one in uniform compression), so a section has one k_σ per plate for compression and another for bending. The standard refers to it from B.5.2(3) and takes it from EN 1993-1-5:2024, 6.4.1, which this tool does not hold, so every k_σ is an input.",
       "diagram": "plate"
     },
     {
@@ -1255,7 +1255,7 @@
       "topics": [
         "bending"
       ],
-      "detail": "α is looked up in Table B.2 from the section type, the axis of bending and, for channels and T-sections, the aspect ratio h/b. It is the exponent of ε_csm/ε_y in the last term of B.20. A larger α makes that term fall faster, so the plastic reserve between W_el and W_pl is used sooner. B.19 does not use it. It is in the PDF, so it is looked up, not typed.",
+      "detail": "α is looked up in Table B.2 from the section type, the axis of bending and, for channels and T-sections, the aspect ratio h/b. It is the exponent of ε_csm/ε_y in the last term of B.20. A larger α makes that term fall faster, so the plastic reserve between W_el and W_pl is used sooner. B.19 does not use it. It is in the standard (Table B.2), so it is looked up, not typed.",
       "diagram": "bending"
     },
     {
@@ -1354,7 +1354,7 @@
       "topics": [
         "bending"
       ],
-      "detail": "For a Class 4 part the effective width needs k_σ for the stress ratio ψ on that part. The values are those of EN 1993-1-5 Tables 4.1 and 4.2, which are not in the standard set available here; the SCI Design Manual Tables 5.3 and 5.4 reproduce them and are cited in the working. This is not the typed k_σ of B.9.",
+      "detail": "For a Class 4 part the effective width needs k_σ for the stress ratio ψ on that part. Annex B refers to EN 1993-1-5:2024, 6.4.1, which was not available for this work; the values are the classical plate buckling values as listed in the SCI Design Manual Tables 5.3 and 5.4, and are cited in the working. This is not the typed k_σ of B.9.",
       "diagram": "plate"
     },
     {

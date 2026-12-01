@@ -54,17 +54,15 @@ export function WhyNotIs800() {
           IS 800 and this tool answer different questions. IS 800 is a general code for ordinary
           structural steel. It assumes that steel yields at <Sym text="f_y" /> and stays flat. Stainless
           steel does not behave that way: its curve is rounded, it keeps gaining a lot of strength
-          after yield, and it is much more ductile. A method that ignores this wastes a good part of
-          the material, and a method built for carbon steel cannot be copied across without
-          re-deriving it.
+          after yield, and it is much more ductile. A method that ignores this leaves strength unused.
         </p>
         <p>
           EN 1993-1-4:2025 is a stainless steel code, and its Annex B (the Continuous Strength
           Method) is made for exactly this behaviour. That is why this tool follows it.
         </p>
         <StatusBox kind="info">
-          This is a summary written from general knowledge of both codes. Check clause numbers,
-          limits and amendments against your own copies before quoting it in a report.
+          Compare with your own copies of IS 800 and EN 1993-1-4 before quoting this in a report.
+          No IS 800 number is calculated here.
         </StatusBox>
       </section>
 

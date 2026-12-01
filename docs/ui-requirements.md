@@ -130,7 +130,7 @@ Help (concepts with diagrams, symbol glossary)
 ```
 
 - **Top bar:** load-case control with a status dot each (green computed, grey waiting for inputs, amber not
-  applicable, red error). "Explain" switch, **on by default**. "Log out" only when login is enabled.
+  applicable, red error). "Explain" switch, off until switched on. "Log out" only when login is enabled.
 - **Inputs (left):** see section 6. Collapsible to a 48 px rail.
 - **Canvas (centre):** default a **2×2 grid** of the views for the current load case; a toggle switches to
   one large view. One **strain slider** under the canvas drives every view (from zero strain to the strain
@@ -292,7 +292,7 @@ with numbers substituted, result with unit, rendered math, and its **source** (e
 B.6.3.2(1), Formula (B.20)", "your input", "geometry, not a rule of EN 1993-1-4", "textbook: Gere &
 Timoshenko"). Search box; "copy LaTeX" per step.
 
-### 7.4 Explain layer (switch, on by default)
+### 7.4 Explain layer (switch, off until switched on)
 - Load cases and result rows show plain-language names with the clause as a small badge: "Can it carry this
   squeeze?" (compression), "Can it carry this bending?", "Bending about one axis plus a squeeze" (uniaxial),
   "Bending about two axes at once plus a squeeze" (biaxial), "The beam may twist sideways, so the gain is
@@ -377,7 +377,7 @@ sentence) and `error_type`. The browser never computes engineering values itself
 - [ ] The canvas shows the 2×2 views with one shared strain slider; single-view toggle works.
 - [ ] Results show the headline, gain bars, load cases at a glance, key values with clause badges and the
       decision path; clicking a value opens its working step.
-- [ ] Explain is on by default and adds plain-language names, annotations and why-lines.
+- [ ] Explain is off until switched on and then adds plain-language names, annotations and why-lines.
 - [ ] Overview prints a clean A4 report.
 - [ ] Every state in section 8 is designed.
 - [ ] Nothing in section 3's "Don't" column appears anywhere.

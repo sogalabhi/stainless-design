@@ -154,7 +154,7 @@ export function Overview({ project }: { project: Project }) {
             <p>
               Design resistances by the Continuous Strength Method, EN 1993-1-4:2025 Annex B. {today()}.
             </p>
-            <p className="sources">Every result is the calculation engine's. Values that Annex B does not define are inputs entered by the user.</p>
+            <p className="sources">Every result is the calculation engine's. Values that Annex B does not give are inputs entered by the user.</p>
           </header>
 
           <section aria-labelledby="ov-inputs">
