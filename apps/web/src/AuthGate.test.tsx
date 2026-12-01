@@ -31,4 +31,17 @@ describe("AuthGate", () => {
     expect(await screen.findByText("dashboard")).toBeInTheDocument();
     expect(assign).not.toHaveBeenCalled();
   });
+
+  it("says the service is not available when the status call fails, and does not show the app", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("A server error has occurred", { status: 500 })));
+    render(<AuthGate>dashboard</AuthGate>);
+    expect(await screen.findByRole("alert")).toHaveTextContent("The calculation service is not available");
+    expect(screen.queryByText("dashboard")).toBeNull();
+  });
+
+  it("says the same when the request cannot be made at all", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("network")));
+    render(<AuthGate>dashboard</AuthGate>);
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+  });
 });
