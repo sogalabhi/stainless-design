@@ -28,10 +28,20 @@ export function useChartHover(opts: {
     (e: PointerEvent<SVGSVGElement>) => {
       const el = svg.current;
       if (!el) return;
-      const box = el.getBoundingClientRect();
-      if (box.width === 0) return;
-      // the svg keeps its aspect ratio, so one scale serves both axes
-      const vx = ((e.clientX - box.left) / box.width) * width;
+      // the svg keeps its aspect ratio and is centred in its box (side margins when the box is wider): the
+      // screen matrix maps the pointer into the viewBox exactly; jsdom has none, so the box is the fallback
+      const matrix = el.getScreenCTM?.();
+      let vx: number;
+      if (matrix && el.createSVGPoint) {
+        const p = el.createSVGPoint();
+        p.x = e.clientX;
+        p.y = e.clientY;
+        vx = p.matrixTransform(matrix.inverse()).x;
+      } else {
+        const box = el.getBoundingClientRect();
+        if (box.width === 0) return;
+        vx = ((e.clientX - box.left) / box.width) * width;
+      }
       const frac = (vx - left) / (width - left - right);
       setX(frac < 0 || frac > 1 ? null : xMin + frac * (xMax - xMin));
     },
