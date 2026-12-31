@@ -11,6 +11,9 @@ import { Canvas } from "../workspace/Canvas";
 import { useRuns } from "../workspace/queries";
 import { StoreProvider, useStore } from "../workspace/store";
 import { HARDENING_NOTE } from "./StressView";
+import { SlendernessChart } from "./SlendernessView";
+import deformationFixture from "../test/fixtures/deformation.json";
+import type { DeformationResponse } from "../api/types";
 import combinedB24 from "../test/fixtures/combined_b24.json";
 import combinedChs from "../test/fixtures/combined_chs_b28.json";
 
@@ -368,5 +371,17 @@ describe("a clicked key value lights its quantity on the material view", () => {
     expect(container.textContent).toMatch(/f_?csm = [\d.]+ N\/mm²/);
     fireEvent.click(screen.getByTestId("pick-other"));
     expect(container.querySelector(".lit")).toBeNull();
+  });
+});
+
+
+describe("the branch of the base curve", () => {
+  it("cites Formula B.6 for a section of flat plates and B.7 for a circular hollow section, whichever branch", () => {
+    const plates = deformationFixture as unknown as DeformationResponse;
+    const { unmount } = render(<SlendernessChart answer={plates} />);
+    expect(screen.getByText(/branch of the base curve \(B\.6\)/)).toBeInTheDocument();
+    unmount();
+    render(<SlendernessChart answer={{ ...plates, family: "circular_hollow" }} />);
+    expect(screen.getByText(/branch of the base curve \(B\.7\)/)).toBeInTheDocument();
   });
 });

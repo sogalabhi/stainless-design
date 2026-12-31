@@ -11,11 +11,13 @@ const W = 960;
 const H = 440;
 const M = { left: 64, right: 24, top: 24, bottom: 50 };
 
-const BRANCH = {
-  stocky: "stocky: the first branch of the base curve (B.6)",
-  slender: "slender: the second branch of the base curve (B.7)",
-  not_allowed: "beyond the CSM limit: no strain limit",
-} as const;
+/** Formula B.6 is the base curve of sections of flat plates, B.7 that of circular hollow sections; each has two branches. */
+function branchText(zone: DeformationResponse["strain_limit"]["zone"], family: DeformationResponse["family"]): string {
+  const formula = family === "circular_hollow" ? "B.7" : "B.6";
+  if (zone === "stocky") return `stocky: the first branch of the base curve (${formula})`;
+  if (zone === "slender") return `slender: the second branch of the base curve (${formula})`;
+  return "beyond the CSM limit: no strain limit";
+}
 
 /** The drawing alone: the base curve of B.6 and B.7 with the section's point, the cap and the branch it sits on. */
 export function SlendernessChart({ answer }: { answer: DeformationResponse }) {
@@ -109,7 +111,7 @@ export function SlendernessChart({ answer }: { answer: DeformationResponse }) {
       ) : null}
     </svg>
       <p className="hover-readout" aria-live="polite">{hText ? renderSymbols(hText) : "Move over the chart to read the curve."}</p>
-      <p className="branch">{BRANCH[limit.zone]}{limit.capped ? `. The curve gives ${formatFixed(limit.raw_ratio ?? 0, 1)}, held at the cap.` : ""}</p>
+      <p className="branch">{branchText(limit.zone, answer.family)}{limit.capped ? `. The curve gives ${formatFixed(limit.raw_ratio ?? 0, 1)}, held at the cap.` : ""}</p>
     </>
   );
 }

@@ -1,7 +1,7 @@
 import type { StageFrameOut } from "../api/types";
 import type { Solid, Vec2, Vec3 } from "../components/viewer3d/types";
 import { outlineSolids } from "./exploreScene";
-import { profileAt, type StageCase } from "./stage";
+import { profileAt, splitProfile, type StageCase } from "./stage";
 import type { StageSection } from "./stageSection";
 
 /**
@@ -210,6 +210,19 @@ export function lengthPerStress(body: StageBody, stressTop: number): number {
 /** The stress at a height y on the face, along the engine's profile (compression positive). */
 export function stressAtHeight(body: StageBody, frame: StageFrameOut, y: number): number {
   return profileAt(frame.depth, frame.stress_profile, y / body.halfDepth);
+}
+
+/**
+ * The fibres of the face on each side of the stress block, as bands of y (mm, low to high): where the
+ * engine's stress profile is compression and where it is tension, split where it crosses zero (on its own
+ * straight segment). The envelope of the block is coloured band by band, so the tension side is never
+ * drawn in the compression colour.
+ */
+export function stressBands(body: Pick<StageBody, "halfDepth">, frame: Pick<StageFrameOut, "depth" | "stress_profile">): { side: "comp" | "tens"; band: [number, number] }[] {
+  return splitProfile(frame.depth, frame.stress_profile).map((part) => {
+    const depths = part.points.map(([, d]) => d);
+    return { side: part.sign > 0 ? "comp" : "tens", band: [Math.min(...depths) * body.halfDepth, Math.max(...depths) * body.halfDepth] };
+  });
 }
 
 // --- the stress colour -----------------------------------------------------------------------------

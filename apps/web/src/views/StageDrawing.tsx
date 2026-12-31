@@ -33,6 +33,7 @@ export function StageDrawing({
   limitRatio,
   stressTop,
   forces = false,
+  centroidMm = null,
 }: {
   view: StageView;
   frame: StageFrameOut;
@@ -47,6 +48,8 @@ export function StageDrawing({
   stressTop: number;
   /** the Forces panel is drawn: the resultants of the stress block as the engine returned them (textbook), or the one force of a uniform case */
   forces?: boolean;
+  /** tension and compression: the engine's centroid, mm from mid-depth (y up), where the one force acts; null if not known */
+  centroidMm?: number | null;
 }) {
   const [pointerY, setPointerY] = useState<number | null>(null);
   const [overForce, setOverForce] = useState<ForceSide | null>(null);
@@ -57,7 +60,13 @@ export function StageDrawing({
   const sign = view.uniform ? (view.press ? 1 : -1) : 1;
   // the neutral axis: at mid-depth for a section symmetric about the axis of bending, elsewhere for the
   // rest (the engine finds it from equilibrium); the frame is already turned over for hogging
-  const naDepth = view.uniform ? 0 : (frame.neutral_depth ?? 0);
+  // (tension and compression: the centroid, where the one force acts, which is at mid-depth only for a section
+  // symmetric about its horizontal axis)
+  const naDepth = view.uniform
+    ? section && centroidMm !== null && section.height > 0
+      ? Math.min(1, Math.max(-1, centroidMm / (section.height / 2)))
+      : 0
+    : (frame.neutral_depth ?? 0);
   const naY = depthY(L, naDepth);
   // the strain and stress at the two edges as drawn (they differ when the axis is not at mid-depth)
   const edges = { top: edgeValues(frame, 1), bottom: edgeValues(frame, -1) };
@@ -318,7 +327,7 @@ export function StageDrawing({
           })()
         : null}
       {resultants && section ? <ForcesColumn L={L} frame={frame} halfMm={section.height / 2} hogging={hogging} neutralDepth={hogging ? -(frame.neutral_depth ?? 0) : (frame.neutral_depth ?? 0)} naY={naY} over={overForce} onOver={setOverForce} /> : null}
-      {axial !== null ? <AxialForce L={L} force={axial} /> : null}
+      {axial !== null ? <AxialForce L={L} force={axial} y={naY} /> : null}
       {probe && fibre ? <FibreBlock L={L} frame={frame} depth={probe.depth} /> : null}
       {probe ? <StageProbeCard L={L} probe={probe} fibre={fibre} fy={fy} /> : null}
     </svg>
@@ -488,12 +497,11 @@ function ForcesColumn({
 }
 
 /** Tension and compression: one force, at the centroid, σ A (the term of B.12, B.15 and B.16). */
-function AxialForce({ L, force }: { L: ReturnType<typeof stageLayout>; force: number }) {
+function AxialForce({ L, force, y }: { L: ReturnType<typeof stageLayout>; force: number; y: number }) {
   const press = force > 0;
   const length = 62;
   const head = 8;
   const { fx } = L;
-  const y = L.mid;
   // both on the right of the cut: the compression force points at the face, the tension force away from it
   const tail = press ? fx + length : fx + 2;
   const tip = press ? fx + 1 : fx + length;

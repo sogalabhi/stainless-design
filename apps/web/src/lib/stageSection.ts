@@ -32,7 +32,22 @@ export type StageSection = {
   solids?: Solid[];
   /** bending, hogging: compression at the bottom and the member curving the other way */
   hogging?: boolean;
+  /** the custom route: the middle of the bounding box in the node coordinates (y up), where the drawing is centred */
+  centreY?: number;
 };
+
+/**
+ * Where the engine's centroid lies on the drawn section, in mm from the middle of its depth (y up), or
+ * null when it is not known for these exact dimensions. The engine gives the centroid from the lower
+ * left corner of the bounding box (a template) or in the node coordinates (nodes and links); the drawing
+ * is centred on the bounding box, so the point is only moved, never recalculated. Not for a section
+ * turned a quarter (bending about the minor axis), which has no single load to place.
+ */
+export function centroidOffset(section: StageSection | null, centroidZ: number | null | undefined): number | null {
+  if (!section || centroidZ === null || centroidZ === undefined || section.turned) return null;
+  if (section.solids) return section.centreY === undefined ? null : centroidZ - section.centreY;
+  return centroidZ - section.height / 2;
+}
 
 /** Each link as a rectangle (its length by its thickness) about the line between its two nodes. */
 export function linkSolids(form: DeformationFormState, factor = 1): Solid[] | null {
@@ -155,5 +170,6 @@ function customSection(
     width: turned ? h : w,
     height: turned ? w : h,
     solids,
+    centreY: turned ? undefined : cy,
   };
 }

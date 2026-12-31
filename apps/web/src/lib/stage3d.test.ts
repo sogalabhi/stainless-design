@@ -187,3 +187,22 @@ describe("bending about a neutral axis that is not at mid-depth", () => {
     }
   });
 });
+
+describe("the envelope of the stress block, side by side", () => {
+  it("splits a bending frame at the zero of the engine's profile: compression above, tension below", async () => {
+    const { stressBands } = await import("./stage3d");
+    const bands = stressBands(body, last);
+    expect(bands.map((b) => b.side)).toEqual(["tens", "comp"]);
+    expect(bands[0].band[0]).toBeCloseTo(-body.halfDepth, 9);
+    expect(bands[1].band[1]).toBeCloseTo(body.halfDepth, 9);
+    // they meet where the stress is zero
+    expect(bands[0].band[1]).toBeCloseTo(bands[1].band[0], 9);
+    expect(profileAt(last.depth, last.stress_profile, bands[0].band[1] / body.halfDepth)).toBeCloseTo(0, 6);
+  });
+
+  it("is one band, of one side, in tension or compression", async () => {
+    const { stressBands } = await import("./stage3d");
+    const uniform = { depth: [-1, 1], stress_profile: [-250, -250] };
+    expect(stressBands(body, uniform)).toEqual([{ side: "tens", band: [-body.halfDepth, body.halfDepth] }]);
+  });
+});

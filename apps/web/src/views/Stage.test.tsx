@@ -1,7 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { BendingResponse } from "../api/types";
-import { bendingView } from "../lib/stage";
+import { bendingView, compressionView } from "../lib/stage";
+import type { CompressionResponse } from "../api/types";
+import compressionTemplate from "../test/fixtures/compression_template.json";
+import { Color, Mesh, MeshLambertMaterial } from "three";
 import { stageSection } from "../lib/stageSection";
 import { defaultDeformationForm } from "../lib/geometry";
 import bending from "../test/fixtures/bending_template.json";
@@ -367,5 +370,49 @@ describe("the 2D stage for a section not symmetric about the axis", () => {
     expect(card).toHaveTextContent(/σ = [\d. ]+ N\/mm² = [\d.]+ f_?y = [\d.]+ f_?u/);
     // past yield the strain hardening puts it above the flat-yield stress
     expect(card).toHaveTextContent(/= 1\.\d\d × the flat-yield stress at this strain/);
+  });
+});
+
+
+describe("colours and places that follow the mechanics", () => {
+  const view = bendingView(bendingForces as unknown as BendingResponse);
+  const last = view.frames.frames[view.frames.frames.length - 1];
+  const sec = stageSection(
+    { ...defaultDeformationForm, kind: "template", shape: "I-section", fabrication: "rolled", h: 200, b: 100, tw: 5.6, tf: 8.5, r: 12 },
+    "bending",
+    "major",
+  )!;
+  const body = stageBody(sec);
+
+  it("draws the envelope of the 3D stress block in compression colour above the neutral axis and in tension colour below it", () => {
+    const built = buildContent(view, last, body, view.frames.yield_stress, Math.abs(last.stress), null, 0);
+    const envelopes: string[] = [];
+    built.group.traverse((object) => {
+      const material = (object as Mesh).material as MeshLambertMaterial | undefined;
+      if (object instanceof Mesh && material instanceof MeshLambertMaterial && material.opacity === 0.32) envelopes.push(material.color.getHexString());
+    });
+    expect(envelopes.sort()).toEqual([new Color("#bccde0").getHexString(), new Color("#e7c2a6").getHexString()].sort());
+    built.dispose();
+  });
+
+  it("draws the line of the uniform force at the engine's centroid, not at mid-depth", () => {
+    const comp = compressionView(compressionTemplate as unknown as CompressionResponse);
+    const frame = comp.frames.frames[comp.frames.frames.length - 1];
+    const upright = stageSection(
+      { ...defaultDeformationForm, kind: "template", shape: "I-section", fabrication: "rolled", h: 200, b: 100, tw: 5.6, tf: 8.5, r: 12 },
+      "compression",
+      null,
+    )!;
+    const L = stageLayout(upright, frame.ratio, Math.abs(frame.stress), comp.frames.yield_stress, false, true);
+    const guide = (centroidMm: number | null) => {
+      const { container, unmount } = render(
+        <StageDrawing view={comp} frame={frame} section={upright} cValues={null} lit={null} fy={comp.frames.yield_stress} limitRatio={frame.ratio} stressTop={Math.abs(frame.stress)} centroidMm={centroidMm} />,
+      );
+      const d = container.querySelector(".st-guide")!.getAttribute("d")!;
+      unmount();
+      return d;
+    };
+    expect(guide(null)).toContain(`M${L.cx + 10} ${depthY(L, 0)}H`);
+    expect(guide(30)).toContain(`M${L.cx + 10} ${depthY(L, 0.3)}H`);
   });
 });

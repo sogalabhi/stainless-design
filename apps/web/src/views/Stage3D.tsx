@@ -39,6 +39,7 @@ import {
   stageBody,
   stageCorners,
   stressAtHeight,
+  stressBands,
   stressTone,
   type StageBody,
 } from "../lib/stage3d";
@@ -159,6 +160,7 @@ function addResultants(
   labels: LabelSpec[],
   geometries: BufferGeometry[],
   materials: Material[],
+  centroidMm: number,
 ) {
   if (!(forceTop > 0)) return;
   const ink = new MeshBasicMaterial({ color: colours.ink });
@@ -170,8 +172,10 @@ function addResultants(
     if (frame.axial_force == null || frame.axial_force === 0) return;
     const length = (0.55 * longest * Math.abs(frame.axial_force)) / forceTop;
     const press = frame.axial_force > 0;
-    face.add(...(press ? arrowMeshes(0, 0, z0 + length, z0, head, ink, geometries) : arrowMeshes(0, 0, z0, z0 + length, head, ink, geometries)));
-    labels.push({ id: "force", text: `${press ? "F_c" : "F_t"} = σ A = ${formatFixed(kn(Math.abs(frame.axial_force)), 1)} kN, at the centroid`, at: faceToWorld(pose, [0, 14, z0 + length + 6]) });
+    // at the centroid, which lies off mid-depth for a section that is not symmetric about its horizontal axis
+    const y = centroidMm;
+    face.add(...(press ? arrowMeshes(0, y, z0 + length, z0, head, ink, geometries) : arrowMeshes(0, y, z0, z0 + length, head, ink, geometries)));
+    labels.push({ id: "force", text: `${press ? "F_c" : "F_t"} = σ A = ${formatFixed(kn(Math.abs(frame.axial_force)), 1)} kN, at the centroid`, at: faceToWorld(pose, [0, y + 14, z0 + length + 6]) });
     return;
   }
   const r = frame.resultants;
@@ -288,6 +292,8 @@ export function buildContent(
   stressTop: number,
   forceView: ForceView | null,
   forceTop: number,
+  /** tension and compression: the engine's centroid, mm from mid-depth (y up); 0 when not known */
+  centroidMm = 0,
 ): Content {
   const colours = palette();
   const geometries: BufferGeometry[] = [];
@@ -341,14 +347,20 @@ export function buildContent(
   const showField = forceView === null || forceView === "field";
   if (frame.ratio > 0 && scale > 0) {
     if (forceView !== "parts") {
-      // a faint envelope of the stress block
-      const envelope = envelopeGeometry(body.solids, body.height / 40, heightAt);
-      const envelopeMaterial = new MeshLambertMaterial({ color: view.press ? colours.comp.soft : colours.tens.soft, transparent: true, opacity: 0.32, side: DoubleSide, depthWrite: false });
-      const envelopeEdges = new EdgesGeometry(envelope, 28);
+      // a faint envelope of the stress block, in the colour of its side: compression above the zero of the
+      // engine's profile, tension below it (one side only in tension and compression)
       const envelopeInk = new LineBasicMaterial({ color: colours.ink, transparent: true, opacity: 0.55 });
-      geometries.push(envelope, envelopeEdges);
-      materials.push(envelopeMaterial, envelopeInk);
-      face.add(new Mesh(envelope, envelopeMaterial), new LineSegments(envelopeEdges, envelopeInk));
+      materials.push(envelopeInk);
+      for (const { side: bandSide, band } of stressBands(body, frame)) {
+        const solids = clipSolidsToBand(body.solids, band[0], band[1]);
+        if (solids.length === 0) continue;
+        const envelope = envelopeGeometry(solids, body.height / 40, heightAt);
+        const envelopeMaterial = new MeshLambertMaterial({ color: bandSide === "comp" ? colours.comp.soft : colours.tens.soft, transparent: true, opacity: 0.32, side: DoubleSide, depthWrite: false });
+        const envelopeEdges = new EdgesGeometry(envelope, 28);
+        geometries.push(envelope, envelopeEdges);
+        materials.push(envelopeMaterial);
+        face.add(new Mesh(envelope, envelopeMaterial), new LineSegments(envelopeEdges, envelopeInk));
+      }
     }
 
     if (showField) {
@@ -375,7 +387,7 @@ export function buildContent(
     }
 
     if (forceView === "resultants") {
-      addResultants(view, frame, body, pose, colours, forceTop, face, labels, geometries, materials);
+      addResultants(view, frame, body, pose, colours, forceTop, face, labels, geometries, materials, centroidMm);
     } else if (forceView === "parts" && !view.uniform && frame.resultants) {
       addParts(frame, body, pose, colours, fy, scale, face, labels, geometries, materials);
     }
@@ -426,6 +438,7 @@ export default function Stage3D({
   dark,
   forces = false,
   explain = true,
+  centroid = null,
 }: {
   view: StageView;
   frame: StageFrameOut;
@@ -437,6 +450,8 @@ export default function Stage3D({
   forces?: boolean;
   /** the explaining paragraph under the picture (Explain on) */
   explain?: boolean;
+  /** tension and compression: the engine's centroid, mm from mid-depth (y up), where the one force acts; null if not known */
+  centroid?: number | null;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const rig = useRef<Rig | null>(null);
@@ -561,7 +576,7 @@ export default function Stage3D({
     if (!state) return;
     if (state.content) state.scene.remove(state.content);
     state.disposeContent?.();
-    const built = buildContent(view, frame, body, fy, stressTop, forceView, forceTop);
+    const built = buildContent(view, frame, body, fy, stressTop, forceView, forceTop, centroid ?? 0);
     state.disposeContent = built.dispose;
     state.content = built.group;
     state.face = built.face;
@@ -569,7 +584,7 @@ export default function Stage3D({
     state.labels = built.labels;
     setLabels(built.labels);
     state.request();
-  }, [view, frame, body, fy, stressTop, dark, forceView, forceTop]);
+  }, [view, frame, body, fy, stressTop, dark, forceView, forceTop, centroid]);
 
   // the camera: fitted once per section and case, and on a preset button; turning by hand is kept
   useEffect(() => {

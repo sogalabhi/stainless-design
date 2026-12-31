@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { defaultDeformationForm, type DeformationFormState } from "./geometry";
-import { flatWidths, plateByLabel, scaledDims, stageSection } from "./stageSection";
+import { centroidOffset, flatWidths, plateByLabel, scaledDims, stageSection } from "./stageSection";
 
 const rolledI: DeformationFormState = {
   ...defaultDeformationForm,
@@ -55,5 +55,25 @@ describe("the section the stage draws", () => {
     expect(flatWidths(plates)).toEqual({ web: 159, flange: 35.2 });
     expect(plateByLabel(plates, "flange")?.role).toBe("flange");
     expect(plateByLabel(plates, null)).toBeNull();
+  });
+});
+
+describe("where the engine's centroid lies on the drawn section", () => {
+  const upright = { shape: "T-section" as const, fabrication: "rolled" as const, dims: {} as never, turned: false, width: 150, height: 150 };
+
+  it("moves the centroid of a template (from the lower left corner of the box) to the middle of the depth", () => {
+    expect(centroidOffset(upright, 110)).toBe(35);
+    expect(centroidOffset(upright, 75)).toBe(0);
+  });
+
+  it("moves the centroid of nodes and links (node coordinates) by the middle of their box", () => {
+    expect(centroidOffset({ ...upright, solids: [], centreY: 140 }, 101.5)).toBe(-38.5);
+    expect(centroidOffset({ ...upright, solids: [] }, 101.5)).toBeNull();
+  });
+
+  it("is not known without the engine's value, or for a section turned a quarter", () => {
+    expect(centroidOffset(upright, null)).toBeNull();
+    expect(centroidOffset(null, 10)).toBeNull();
+    expect(centroidOffset({ ...upright, turned: true }, 10)).toBeNull();
   });
 });
