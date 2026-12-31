@@ -1,6 +1,6 @@
-/* Help page: flat sections, ruled by 1 px lines, Archivo. Sketches use the drawing colours of the workspace. */
+/* Help page: flat sections, ruled by 1 px lines. Sketches use the drawing colours of the workspace. */
 .help-page .page { max-width: 1000px; }
-.help-tabs { display: flex; flex-wrap: wrap; gap: var(--space-4); border-bottom: 1px solid var(--color-neutral-300); margin: var(--space-3) 0 var(--space-4); }
+.help-tabs { display: flex; flex-wrap: wrap; gap: var(--space-1); padding-bottom: var(--space-3); border-bottom: 1px solid var(--color-neutral-300); margin: var(--space-3) 0 var(--space-4); }
 .help-tabs .tab { padding: var(--space-2) 2px; margin-bottom: -1px; }
 .help-stack { display: grid; gap: var(--space-4); }
 .help-card { border-top: 1px solid var(--color-neutral-300); padding-top: var(--space-3); max-width: 860px; }
@@ -46,7 +46,7 @@
 .dg-muted { fill: var(--color-text-muted); }
 .dg-strong { font-weight: 600; }
 .dg-blue-text { fill: var(--color-text); font-weight: 600; }
-.dg-orange-text { fill: var(--color-accent-700); }
+.dg-orange-text { fill: var(--color-compression); }
 .dg-accent-text { fill: var(--color-accent-700); }
 .dg-load-text { fill: var(--color-compression); }
 .dg-pull-text { fill: var(--color-tension); }
@@ -55,7 +55,7 @@
 .dg-axisline { stroke: var(--color-accent); stroke-width: 1.5; stroke-dasharray: 6 4; }
 .dg-line { fill: none; stroke-width: 2.5; stroke-linecap: butt; stroke-linejoin: miter; }
 .dg-blue { stroke: var(--color-text); }
-.dg-orange { stroke: var(--color-accent); }
+.dg-orange { stroke: var(--color-compression); }
 .dg-load { stroke: var(--color-compression); }
 .dg-pull { stroke: var(--color-tension); }
 .dg-grey { stroke: var(--color-neutral-500); }
@@ -65,10 +65,10 @@
 .dg-dim { stroke: var(--color-text); stroke-width: 1; }
 .dg-dot { stroke: var(--color-surface); stroke-width: 2; }
 .dg-blue-fill { fill: var(--color-text); }
-.dg-orange-fill { fill: var(--color-accent); }
+.dg-orange-fill { fill: var(--color-compression); }
 .dg-gap { fill: url(#dg-hatch); stroke: none; }
 .dg-hatched { fill: url(#dg-hatch); stroke: none; }
-.dg-hatch-line { stroke: var(--color-text); stroke-width: 1; }
+.dg-hatch-line { stroke: var(--color-gain); stroke-width: 3; }
 .dg-comp-block { fill: var(--color-compression-fill); stroke: var(--color-compression); stroke-width: 1.2; }
 .dg-tens-block { fill: var(--color-tension-fill); stroke: var(--color-tension); stroke-width: 1.2; }
 .dg-plate { fill: var(--color-neutral-200); stroke: var(--color-text); stroke-width: 1.2; }
@@ -81,3 +81,7 @@
 .dg-box-built { fill: var(--color-neutral-200); stroke: var(--color-text); }
 .dg-arrow-head { fill: context-stroke; }
 .dg-stress-fill { fill: var(--color-neutral-200); }
+
+.help-page { background: var(--color-surface); min-height: 100vh; }
+.help-tabs .tab { border-radius: 99px; padding: 5px 13px; margin: 0; border: 0; }
+.help-tabs .tab[aria-selected="true"] { background: var(--color-neutral-200); }

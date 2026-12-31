@@ -2,7 +2,7 @@
 .overview.page { max-width: 900px; }
 .ov-actions { display: flex; justify-content: flex-end; margin-bottom: var(--space-3); }
 .ov-actions .btn { display: inline-flex; align-items: center; gap: var(--space-2); }
-.report { background: var(--color-surface); border: 1px solid var(--color-neutral-300); padding: var(--space-6) var(--space-6) var(--space-5); }
+.report { background: var(--color-surface); border-radius: 10px; padding: var(--space-6) var(--space-6) var(--space-5); }
 .report h1 { font-size: var(--text-xl); }
 .report h2 { font-size: var(--text-lg); margin: var(--space-5) 0 var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--color-neutral-300); }
 .report-head p { margin: var(--space-1) 0 0; }

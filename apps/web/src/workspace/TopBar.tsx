@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { LOAD_CASES, type LoadCase, type Project } from "./model";
 import { loadCaseName } from "../explain/content";
+import { CaseIcon } from "./CaseIcon";
 import { exportProject, parseImport } from "./persist";
 import { navigate } from "./route";
 import { dotClass } from "./status";
@@ -95,6 +96,7 @@ function LoadCaseTab({ project, loadCase, active }: { project: Project; loadCase
       aria-describedby={valueId}
       onClick={() => store.showView(project.id, loadCase)}
     >
+      <CaseIcon loadCase={loadCase} />
       <span className="case-name">
         <span className={`dot ${dotClass(status.kind)}`} data-state={status.kind} title={STATUS_TITLES[status.kind]} aria-hidden="true" />
         {name}
@@ -107,13 +109,12 @@ function LoadCaseTab({ project, loadCase, active }: { project: Project; loadCase
 }
 
 /**
- * The load case selector: four boxed buttons under the top bar, each with its name, its resistance (or why there is
- * none) and a status square. Boxed and filled when chosen, so it reads as a control and not as a heading.
+ * The load case selector: four tabs on the drawing sheet, each with a sketch of the load, its name, its resistance (or
+ * why there is none) and a status dot. The chosen tab is part of the sheet below it.
  */
 export function CaseBar({ project, active }: { project: Project; active?: LoadCase | "overview" | "help" }) {
   return (
     <nav className="case-bar" aria-label="Load cases">
-      <span className="case-bar-label" id="case-bar-label">Load case</span>
       <div className="case-tabs" role="tablist" aria-label="Load case">
         {LOAD_CASES.map((c) => (
           <LoadCaseTab key={c} project={project} loadCase={c} active={active === c} />

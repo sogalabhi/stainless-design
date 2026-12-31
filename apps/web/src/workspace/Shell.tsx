@@ -13,7 +13,6 @@ export function Shell({ project, loadCase }: { project: Project; loadCase: LoadC
   return (
     <div className="shell" style={{ "--drawer-h": `${layout.drawer}px` } as React.CSSProperties}>
       <TopBar project={project} active={loadCase} leading={<InputsToggle open={layout.inputsOpen} onToggle={toggleInputs} />} />
-      <CaseBar project={project} active={loadCase} />
       <div className="main" style={{ gridTemplateColumns: layout.inputsOpen ? `${layout.inputs}px auto minmax(0, 1fr)` : "auto minmax(0, 1fr)" }}>
         {layout.inputsOpen ? <InputsPanel project={project} loadCase={loadCase} /> : null}
         {layout.inputsOpen ? (
@@ -22,6 +21,7 @@ export function Shell({ project, loadCase }: { project: Project; loadCase: LoadC
           <div className="rail" aria-hidden="true" />
         )}
         <div className="right-col">
+          <CaseBar project={project} active={loadCase} />
           <ResultHeader project={project} loadCase={loadCase} />
           <Canvas project={project} loadCase={loadCase} />
         </div>
