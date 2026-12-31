@@ -386,7 +386,7 @@ src/stainless_csm/
   api/             FastAPI service: schemas, mappers, routes, OpenAPI export
   ui/              PySide6 desktop app (paused, see below)
 apps/web/          React + TypeScript website, talks to the API only
-tests/             engine, API, contract and desktop tests
+tests/             engine, API, contract and desktop tests (desktop ones off by default)
 ```
 
 Arrows point inward: `core` imports nothing, the engine never imports a UI, and the front ends
@@ -499,6 +499,7 @@ lacks the linked grade fields, the LaTeX working and step 3.
 ```
 .venv/bin/pip install -e ".[ui]"
 .venv/bin/stainless-csm
+STAINLESS_CSM_DESKTOP_TESTS=1 .venv/bin/pytest tests/test_ui_qt.py tests/test_ui_plots.py   # its tests, left out of the default run
 ```
 
 ## Develop
