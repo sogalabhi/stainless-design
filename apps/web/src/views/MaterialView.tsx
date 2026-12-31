@@ -108,7 +108,6 @@ export function MaterialChart({ answer, schematic, limit, now, lightStrain = fal
     <svg ref={zoom.svg} {...(zoomable ? both(hover.handlers, zoom.handlers) : hover.handlers)} className={`chart hoverable${zoomable ? ` zoomable ${zoom.mode}` : ""}`} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label ?? "Stress against strain: the CSM curve of B.4, the traditional flat line at the yield strength, and the point of the slider"}>
       <defs>
         <pattern id={hatch} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <rect width="6" height="6" className="hatch-ground" />
           <line x1="0" y1="0" x2="0" y2="6" className="hatch-line" />
         </pattern>
         <clipPath id={clip}>

@@ -152,11 +152,11 @@ export function StageDrawing({
     >
       <defs>
         <pattern id="st-hatch-comp" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <rect width="6" height="6" className="hatch-ground" />
+          <rect width="6" height="6" style={{ fill: "var(--comp-soft)" }} />
           <line x1="0" y1="0" x2="0" y2="6" className="hatch-ink" />
         </pattern>
         <pattern id="st-hatch-tens" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <rect width="6" height="6" className="hatch-ground" />
+          <rect width="6" height="6" style={{ fill: "var(--tens-soft)" }} />
           <line x1="0" y1="0" x2="0" y2="6" className="hatch-ink" />
         </pattern>
       </defs>
