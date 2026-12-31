@@ -15,6 +15,7 @@ import type { StageSection } from "../lib/stageSection";
 import type { PlateRoleKey } from "../lib/sectionTemplates";
 import { StageSectionDrawing } from "../components/SectionSketch";
 import { svgSymbols } from "./svgText";
+import { useChartZoom, ZoomBox, ZoomTools } from "./zoom";
 
 /**
  * The 2D stage: the section to scale, the strain diagram and the stress diagram, all on one depth axis.
@@ -56,6 +57,7 @@ export function StageDrawing({
   const resultants = forces ? (frame.resultants ?? null) : null;
   const axial = forces && view.uniform && frame.axial_force != null ? frame.axial_force : null;
   const L = stageLayout(section, limitRatio, stressTop, fy, forces, true);
+  const zoom = useChartZoom({ kind: "view", full: { x0: 0, x1: L.viewW, y0: 0, y1: L.viewH } });
   const shapes = frameShapes(L, frame.depth, frame.strain_profile, frame.stress_profile, fy);
   const sign = view.uniform ? (view.press ? 1 : -1) : 1;
   // the neutral axis: at mid-depth for a section symmetric about the axis of bending, elsewhere for the
@@ -136,9 +138,13 @@ export function StageDrawing({
       : "shortening above, lengthening below";
 
   return (
+    <div className="zoom-frame">
+    <ZoomTools zoom={zoom} what="drawing" />
     <svg
-      viewBox={`0 0 ${L.viewW} ${L.viewH}`}
-      className="stage-svg"
+      ref={zoom.svg}
+      {...zoom.handlers}
+      viewBox={zoom.viewBox}
+      className={`stage-svg zoomable ${zoom.mode}`}
       onMouseMove={track}
       onMouseLeave={() => setPointerY(null)}
       role="img"
@@ -146,11 +152,11 @@ export function StageDrawing({
     >
       <defs>
         <pattern id="st-hatch-comp" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <rect width="6" height="6" style={{ fill: "var(--comp-soft)" }} />
+          <rect width="6" height="6" className="hatch-ground" />
           <line x1="0" y1="0" x2="0" y2="6" className="hatch-ink" />
         </pattern>
         <pattern id="st-hatch-tens" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <rect width="6" height="6" style={{ fill: "var(--tens-soft)" }} />
+          <rect width="6" height="6" className="hatch-ground" />
           <line x1="0" y1="0" x2="0" y2="6" className="hatch-ink" />
         </pattern>
       </defs>
@@ -330,7 +336,9 @@ export function StageDrawing({
       {axial !== null ? <AxialForce L={L} force={axial} y={naY} /> : null}
       {probe && fibre ? <FibreBlock L={L} frame={frame} depth={probe.depth} /> : null}
       {probe ? <StageProbeCard L={L} probe={probe} fibre={fibre} fy={fy} /> : null}
+      <ZoomBox zoom={zoom} />
     </svg>
+    </div>
   );
 }
 

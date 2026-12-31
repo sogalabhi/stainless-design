@@ -461,6 +461,9 @@ export default function Stage3D({
   const [labels, setLabels] = useState<LabelSpec[]>([]);
   const [forceChoice, setForceChoice] = useState<ForceView>("resultants");
   const [hover, setHover] = useState<{ x: number; y: number; lines: string[] } | null>(null);
+  // the zoom of the camera (1 = fitted) and a count that asks for the fit again (Reset)
+  const [zoomed, setZoomed] = useState(false);
+  const [refit, setRefit] = useState(0);
   const body = useMemo(() => stageBody(section), [section]);
   const frames = view.frames.frames;
   const hasForces = forces && (view.uniform ? frames.some((f) => f.axial_force != null) : frames.some((f) => f.resultants != null));
@@ -493,8 +496,8 @@ export default function Stage3D({
     const camera = new OrthographicCamera(-1, 1, 1, -1, 1, 8000);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = false;
-    controls.enablePan = false;
-    controls.enableZoom = false; // the wheel scrolls the page
+    controls.enablePan = true; // right-drag moves the member; Reset brings it back
+    controls.enableZoom = false; // the wheel scrolls the page; zoom is the + and − buttons
     const scene = new Scene();
     scene.add(new AmbientLight(0xffffff, 1.5));
     const key = new DirectionalLight(0xffffff, 1.6);
@@ -603,6 +606,8 @@ export default function Stage3D({
     else if (state.fitted === fitKey) return;
     else direction = state.camera.position.clone().sub(state.controls.target).normalize().toArray() as Vec3;
     state.fitted = fitKey;
+    state.camera.zoom = 1;
+    setZoomed(false);
     state.halfHeight = fitHalfHeight(relative, direction, state.aspect, MARGIN);
     const radius = boundingRadius(relative);
     state.controls.target.copy(centre);
@@ -612,7 +617,22 @@ export default function Stage3D({
     state.camera.lookAt(centre);
     state.controls.update();
     state.request();
-  }, [fitKey, preset, view.key, body, limitStrain, stressTop, hasForces]);
+  }, [fitKey, preset, view.key, body, limitStrain, stressTop, hasForces, refit]);
+
+  const zoomBy = (factor: number) => {
+    const state = rig.current;
+    if (!state) return;
+    state.camera.zoom = Math.min(20, Math.max(1, state.camera.zoom * factor));
+    state.camera.updateProjectionMatrix();
+    setZoomed(state.camera.zoom > 1);
+    state.request();
+  };
+  const resetCamera = () => {
+    const state = rig.current;
+    if (!state) return;
+    state.fitted = "";
+    setRefit((n) => n + 1);
+  };
 
   // the labels exist in the page now: place them
   useEffect(() => {
@@ -653,6 +673,11 @@ export default function Stage3D({
               {VIEW_LABEL[name]}
             </button>
           ))}
+        </div>
+        <div className="stage3d-tools stage3d-zoom" role="group" aria-label="Zoom the 3D view">
+          <button type="button" className="v3d-button" onClick={() => zoomBy(1.5)} aria-label="Zoom in" title="Zoom in (right-drag to move)">+</button>
+          <button type="button" className="v3d-button" onClick={() => zoomBy(1 / 1.5)} aria-label="Zoom out" disabled={!zoomed}>−</button>
+          <button type="button" className="v3d-button" onClick={resetCamera} title="Fit the member in the view again">Reset</button>
         </div>
         {hasForces ? (
           <div className="stage3d-tools stage3d-forces" role="group" aria-label="What the Forces choice shows on the face">

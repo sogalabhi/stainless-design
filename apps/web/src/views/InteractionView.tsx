@@ -1,10 +1,11 @@
-import { useState, type MouseEvent } from "react";
+import { useId, useState, type MouseEvent } from "react";
 import type { CombinedResponse } from "../api/types";
 import { renderSymbols } from "../components/Symbols";
 import { formatFixed } from "../lib/format";
 import type { LoadCase, Project } from "../workspace/model";
 import { useCase } from "../workspace/useCase";
-import { niceCeil, niceTicks, path } from "./chart";
+import { niceCeil, path } from "./chart";
+import { scales, ticksIn, useChartZoom, ZoomBox, ZoomTools } from "./zoom";
 import { interactionOf, nearestPoint, underCurve, type Panel } from "./interaction";
 import { svgSymbols } from "./svgText";
 
@@ -21,8 +22,11 @@ function PanelChart({ panel, satisfied, hover, onHover }: { panel: Panel; satisf
   const yMax = niceCeil(Math.max(...ys, panel.point.y * 1.05), 5);
   const iw = W - M.left - M.right;
   const ih = H - M.top - M.bottom;
-  const sx = (v: number) => M.left + (v / xMax) * iw;
-  const sy = (v: number) => M.top + ih - (v / yMax) * ih;
+  const plot = { left: M.left, top: M.top, width: iw, height: ih };
+  const zoom = useChartZoom({ kind: "axes", full: { x0: 0, x1: xMax, y0: 0, y1: yMax }, plot, width: W, height: H });
+  const clip = `clip-${useId().replace(/:/g, "")}`;
+  const { domain } = zoom;
+  const { sx, sy } = scales(domain, plot);
   const inside = panel.carries ? satisfied : underCurve(panel);
   const px = sx(panel.point.x);
   const py = sy(panel.point.y);
@@ -34,29 +38,41 @@ function PanelChart({ panel, satisfied, hover, onHover }: { panel: Panel; satisf
     const k = rect.width > 0 ? W / rect.width : 1;
     const x = ((e.clientX - rect.left) * k - M.left) / iw;
     const y = 1 - ((e.clientY - rect.top) * k - M.top) / ih;
-    const near = nearestPoint(panel, [x * xMax, y * yMax], xMax, yMax);
+    const spanX = domain.x1 - domain.x0;
+    const spanY = domain.y1 - domain.y0;
+    const near = nearestPoint(panel, [domain.x0 + x * spanX, domain.y0 + y * spanY], spanX, spanY);
     onHover(near ? { panel: panel.key, curve: near.curve.label, x: near.point[0], y: near.point[1] } : null);
   };
 
   return (
     <figure className="ix-panel">
-      <figcaption>{renderSymbols(panel.title)}</figcaption>
+      <figcaption>
+        <span>{renderSymbols(panel.title)}</span>
+        <ZoomTools zoom={zoom} />
+      </figcaption>
       <svg
-        className="chart ix-chart"
+        ref={zoom.svg}
+        {...zoom.handlers}
+        className={`chart ix-chart zoomable ${zoom.mode}`}
         viewBox={`0 0 ${W} ${H}`}
         role="img"
         aria-label={`${panel.title}: the curve of the standard and the design point, ${inside ? "inside" : "outside"}`}
         onMouseMove={move}
         onMouseLeave={() => onHover(null)}
       >
-        {niceTicks(yMax, 5).map((v) => (
+        <defs>
+          <clipPath id={clip}>
+            <rect x={M.left} y={M.top} width={iw} height={ih} />
+          </clipPath>
+        </defs>
+        {ticksIn(domain.y0, domain.y1, 5).map((v) => (
           <g key={`y${v}`}>
             <path className="grid" d={`M${M.left} ${sy(v)}H${W - M.right}`} />
             <text x={M.left - 8} y={sy(v) + 4} textAnchor="end" className="num">{v}</text>
           </g>
         ))}
         <path className="axis" d={`M${M.left} ${M.top}V${M.top + ih}H${W - M.right}`} />
-        {niceTicks(xMax, 5).map((v) => (
+        {ticksIn(domain.x0, domain.x1, 5).map((v) => (
           <g key={`x${v}`}>
             <path className="tick" d={`M${sx(v)} ${M.top + ih}v5`} />
             <text x={sx(v)} y={M.top + ih + 19} textAnchor="middle" className="num">{v}</text>
@@ -65,9 +81,16 @@ function PanelChart({ panel, satisfied, hover, onHover }: { panel: Panel; satisf
         <text x={M.left + iw / 2} y={H - 8} textAnchor="middle" className="axis-title">{svgSymbols(panel.xLabel)}</text>
         <text transform={`translate(15 ${M.top + ih / 2}) rotate(-90)`} textAnchor="middle" className="axis-title">{svgSymbols(panel.yLabel)}</text>
 
+        <g clipPath={`url(#${clip})`}>
         {panel.curves.map((c) => (
           <path key={c.key} className={c.used ? "curve" : "classic"} d={path(c.points, sx, sy)} />
         ))}
+        {mine ? <rect x={sx(mine.x) - 4} y={sy(mine.y) - 4} width={8} height={8} className="ix-hover" /> : null}
+        <rect x={px - 6} y={py - 6} width={12} height={12} className={`ix-dot ${inside ? "ok" : "bad"}`} data-testid={`design-point-${panel.key}`} data-inside={inside ? "true" : "false"} />
+        <text x={px + (flip ? -12 : 12)} y={py - 12} textAnchor={flip ? "end" : "start"} className="label dot-label">
+          design point, {inside ? "inside" : "outside"}
+        </text>
+        </g>
         {panel.curves.length > 1
           ? panel.curves.map((c, i) => (
               <text key={c.key} x={W - M.right - 6} y={M.top + 16 + i * 18} textAnchor="end" className={`label${c.used ? "" : " muted"}`}>
@@ -78,12 +101,7 @@ function PanelChart({ panel, satisfied, hover, onHover }: { panel: Panel; satisf
         {panel.curves.length === 1 ? (
           <text x={W - M.right - 6} y={M.top + 16} textAnchor="end" className="label">{panel.curves[0].label}</text>
         ) : null}
-
-        {mine ? <rect x={sx(mine.x) - 4} y={sy(mine.y) - 4} width={8} height={8} className="ix-hover" /> : null}
-        <rect x={px - 6} y={py - 6} width={12} height={12} className={`ix-dot ${inside ? "ok" : "bad"}`} data-testid={`design-point-${panel.key}`} data-inside={inside ? "true" : "false"} />
-        <text x={px + (flip ? -12 : 12)} y={py - 12} textAnchor={flip ? "end" : "start"} className="label dot-label">
-          design point, {inside ? "inside" : "outside"}
-        </text>
+        <ZoomBox zoom={zoom} />
       </svg>
     </figure>
   );

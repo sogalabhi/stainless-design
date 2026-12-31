@@ -2,9 +2,11 @@ import { formatFixed } from "../lib/format";
 import type { DeformationResponse } from "../api/types";
 import type { LoadCase, Project } from "../workspace/model";
 import { useBaseCurve } from "../workspace/queries";
-import { niceCeil, niceTicks, path, tracePoints, yAt, type Pt } from "./chart";
+import { useId } from "react";
+import { niceCeil, path, tracePoints, yAt, type Pt } from "./chart";
 import { svgSymbols } from "./svgText";
-import { useChartHover } from "./hover";
+import { both, useChartHover } from "./hover";
+import { scales, ticksIn, useChartZoom, ZoomBox, ZoomTools } from "./zoom";
 import { renderSymbols } from "../components/Symbols";
 
 const W = 960;
@@ -20,7 +22,7 @@ function branchText(zone: DeformationResponse["strain_limit"]["zone"], family: D
 }
 
 /** The drawing alone: the base curve of B.6 and B.7 with the section's point, the cap and the branch it sits on. */
-export function SlendernessChart({ answer }: { answer: DeformationResponse }) {
+export function SlendernessChart({ answer, zoomable = false }: { answer: DeformationResponse; /** drag to zoom, with the zoom buttons above */ zoomable?: boolean }) {
   const limit = answer.strain_limit;
   const lambda = answer.slenderness.value;
   const curve: Pt[] = tracePoints(answer.figure, "Base curve");
@@ -32,13 +34,19 @@ export function SlendernessChart({ answer }: { answer: DeformationResponse }) {
 
   const iw = W - M.left - M.right;
   const ih = H - M.top - M.bottom;
-  const sx = (v: number) => M.left + (v / xMax) * iw;
-  const sy = (v: number) => M.top + ih - (Math.min(v, yMax) / yMax) * ih;
+  const plot = { left: M.left, top: M.top, width: iw, height: ih };
+  const zoom = useChartZoom({ kind: "axes", full: { x0: 0, x1: xMax, y0: 0, y1: yMax }, plot, width: W, height: H });
+  const clip = `clip-${useId().replace(/:/g, "")}`;
+  const { domain } = zoom;
+  const { sx, sy: syRaw } = scales(domain, plot);
+  // unzoomed, a point above the axis sits on its top; zoomed, the plot is clipped
+  const sy = (v: number) => (zoom.zoomed ? syRaw(v) : syRaw(Math.min(v, yMax)));
+  const inX = (v: number) => v >= domain.x0 && v <= domain.x1;
   const ratio = limit.strain_ratio;
   const px = sx(lambda);
   const py = sy(ratio ?? 0);
   const flip = px > W - 320;
-  const hover = useChartHover({ width: W, height: H, left: M.left, right: M.right, xMax });
+  const hover = useChartHover({ width: W, height: H, left: M.left, right: M.right, xMin: domain.x0, xMax: domain.x1, svg: zoom.svg });
   const hx = hover.x;
   // the allowed strain is read on the engine's curve; beyond the CSM limit there is none
   const hRatio = hx === null || curve.length === 0 || hx > limit.upper ? null : Math.min(yAt(curve, hx), limit.cap);
@@ -55,15 +63,21 @@ export function SlendernessChart({ answer }: { answer: DeformationResponse }) {
 
   return (
     <>
-    <svg ref={hover.svg} {...hover.handlers} className="chart hoverable" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="The allowed strain against the relative slenderness of the section, with the base curve, the cap and this section's point">
-      {niceTicks(yMax, 5).map((v) => (
+    {zoomable ? <ZoomTools zoom={zoom} /> : null}
+    <svg ref={zoom.svg} {...(zoomable ? both(hover.handlers, zoom.handlers) : hover.handlers)} className={`chart hoverable${zoomable ? ` zoomable ${zoom.mode}` : ""}`} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="The allowed strain against the relative slenderness of the section, with the base curve, the cap and this section's point">
+      <defs>
+        <clipPath id={clip}>
+          <rect x={M.left} y={M.top} width={iw} height={ih} />
+        </clipPath>
+      </defs>
+      {ticksIn(domain.y0, domain.y1, 5).map((v) => (
         <g key={v}>
           <path className="grid" d={`M${M.left} ${sy(v)}H${W - M.right}`} />
           <text x={M.left - 8} y={sy(v) + 4} textAnchor="end" className="num">{v}</text>
         </g>
       ))}
       <path className="axis" d={`M${M.left} ${M.top}V${M.top + ih}H${W - M.right}`} />
-      {niceTicks(xMax, 8).map((v) => (
+      {ticksIn(domain.x0, domain.x1, 8).map((v) => (
         <g key={v}>
           <path className="tick" d={`M${sx(v)} ${M.top + ih}v5`} />
           <text x={sx(v)} y={M.top + ih + 20} textAnchor="middle" className="num">{v}</text>
@@ -72,12 +86,13 @@ export function SlendernessChart({ answer }: { answer: DeformationResponse }) {
       <text x={M.left + iw / 2} y={H - 8} textAnchor="middle" className="axis-title">{svgSymbols("Relative slenderness λ_cs")}</text>
       <text transform={`translate(16 ${M.top + ih / 2}) rotate(-90)`} textAnchor="middle" className="axis-title">{svgSymbols("Allowed strain ε_csm / ε_y")}</text>
 
-      {lines.map(([x, label]) => (
+      {lines.filter(([x]) => inX(x)).map(([x, label]) => (
         <g key={label}>
           <path className="limit" d={`M${sx(x)} ${M.top}V${M.top + ih}`} />
           <text x={sx(x)} y={M.top - 6} textAnchor="middle" className="num">{label}</text>
         </g>
       ))}
+      <g clipPath={`url(#${clip})`}>
       <text x={(sx(0) + sx(limit.switch)) / 2} y={M.top + 16} textAnchor="middle" className="label muted">stocky</text>
       <text x={(sx(limit.switch) + sx(limit.upper)) / 2} y={M.top + 16} textAnchor="middle" className="label muted">slender</text>
       <text x={(sx(limit.upper) + sx(xMax)) / 2} y={M.top + 16} textAnchor="middle" className="label muted">not allowed</text>
@@ -106,9 +121,11 @@ export function SlendernessChart({ answer }: { answer: DeformationResponse }) {
         <g className="hover-layer" pointerEvents="none">
           <path className="hover-line" d={`M${sx(hx)} ${M.top}V${M.top + ih}`} />
           {hRatio !== null ? <circle cx={sx(hx)} cy={sy(hRatio)} r={4} className="hover-dot" /> : null}
-          <text x={sx(hx) + (hFlip ? -10 : 10)} y={sy(limit.cap * 0.62)} textAnchor={hFlip ? "end" : "start"} className="label hover-label">{svgSymbols(hText)}</text>
+          <text x={sx(hx) + (hFlip ? -10 : 10)} y={Math.min(M.top + ih - 10, Math.max(M.top + 16, sy(limit.cap * 0.62)))} textAnchor={hFlip ? "end" : "start"} className="label hover-label">{svgSymbols(hText)}</text>
         </g>
       ) : null}
+      </g>
+      <ZoomBox zoom={zoom} />
     </svg>
       <p className="hover-readout" aria-live="polite">{hText ? renderSymbols(hText) : "Move over the chart to read the curve."}</p>
       <p className="branch">{branchText(limit.zone, answer.family)}{limit.capped ? `. The curve gives ${formatFixed(limit.raw_ratio ?? 0, 1)}, held at the cap.` : ""}</p>
@@ -128,7 +145,7 @@ export function SlendernessView({ project, loadCase }: { project: Project; loadC
       <div className="chart-tools">
         <span className="chart-title">Allowed strain against slenderness</span>
       </div>
-      <SlendernessChart answer={answer} />
+      <SlendernessChart answer={answer} zoomable />
     </div>
   );
 }

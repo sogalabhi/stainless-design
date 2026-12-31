@@ -136,3 +136,20 @@
 .chart .hover-dot.muted { fill: var(--color-neutral-500, #8a8786); }
 .chart .hover-label { fill: var(--color-text); font-weight: 600; paint-order: stroke; stroke: var(--color-bg); stroke-width: 4px; stroke-linejoin: round; }
 .hover-readout { margin: 0; min-height: 20px; font-variant-numeric: tabular-nums; color: var(--color-text-muted); font-size: var(--text-sm); }
+
+/* zoom: drag a box (or pan), + and −, Reset; the wheel is left to the page */
+.zoom-frame { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.zoom-frame > .stage-svg { flex: 1; min-height: 0; height: auto; }
+.zoom-tools { display: flex; justify-content: flex-end; align-items: center; gap: var(--space-2); padding-bottom: var(--space-1); font-size: var(--text-sm); font-weight: 400; }
+.zoom-tools .segmented button { padding: 1px 10px; min-width: 30px; }
+.zoom-reset { border: 1px solid var(--color-text); background: var(--color-surface); padding: 1px 10px; }
+.zoom-reset:disabled { border-color: var(--color-neutral-300); color: var(--color-text-muted); cursor: default; }
+.zoomable.zoom { cursor: crosshair; }
+.zoomable.pan { cursor: grab; }
+.zoomable.pan:active { cursor: grabbing; }
+.zoomable { user-select: none; -webkit-user-select: none; }
+.zoom-box { fill: var(--color-accent); fill-opacity: 0.08; stroke: var(--color-accent); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.ix-panel figcaption { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.ix-panel figcaption .zoom-tools { padding-bottom: 0; }
+.stage3d-zoom { left: auto; right: 10px; }
+.stage3d-tools .v3d-button:disabled { color: var(--color-text-muted); cursor: default; }

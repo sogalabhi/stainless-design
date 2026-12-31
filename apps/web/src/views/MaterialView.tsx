@@ -3,9 +3,10 @@ import { formatFixed, formatRatio } from "../lib/format";
 import type { MaterialModelResponse } from "../api/types";
 import type { LoadCase, Project } from "../workspace/model";
 import { useMaterialModel } from "../workspace/queries";
-import { clipX, niceCeil, niceTicks, path, plainSymbols, tracePoints, xAtY, yAt, type Pt } from "./chart";
+import { clipX, niceCeil, path, plainSymbols, tracePoints, xAtY, yAt, type Pt } from "./chart";
 import { svgSymbols } from "./svgText";
-import { useChartHover } from "./hover";
+import { both, useChartHover } from "./hover";
+import { scales, ticksIn, useChartZoom, ZoomBox, ZoomTools } from "./zoom";
 import { renderSymbols } from "../components/Symbols";
 import { useStore } from "../workspace/store";
 import { useStageData } from "./useStageData";
@@ -30,7 +31,7 @@ type Marker = { stress: number; ratio: number };
  * The drawing alone: the engine's B.4 curve against the traditional flat line, the gap hatched up to the strain limit,
  * and the point the slider stands on. It reads only what it is given, so the home page draws the same figure.
  */
-export function MaterialChart({ answer, schematic, limit, now, lightStrain = false, lightStress = false, label, compact = false }: {
+export function MaterialChart({ answer, schematic, limit, now, lightStrain = false, lightStress = false, label, compact = false, zoomable = false }: {
   answer: MaterialModelResponse;
   schematic: boolean;
   /** the strain limit of a section: its stress and strain as a multiple of first yield */
@@ -42,9 +43,12 @@ export function MaterialChart({ answer, schematic, limit, now, lightStrain = fal
   label?: string;
   /** labels of the two lines sit inside the plot, for a narrow figure */
   compact?: boolean;
+  /** drag to zoom, with the zoom buttons above */
+  zoomable?: boolean;
 }) {
   const M = compact ? M_COMPACT : M_FULL;
   const hatch = useId().replace(/:/g, "");
+  const clip = `clip-${hatch}`;
   const ey = answer.values.yield_strain;
   const fy = answer.material.fy;
   // true scale plots strain itself; the axis here is in multiples of first yield, the one scaling of the engine's x
@@ -67,10 +71,22 @@ export function MaterialChart({ answer, schematic, limit, now, lightStrain = fal
   const elastic = now !== null && now.ratio <= 1; // on the steep first branch: the label goes right of the dot, otherwise above and left
   const iw = W - M.left - M.right;
   const ih = H - M.top - M.bottom;
-  const sx = (v: number) => M.left + (v / xMax) * iw;
-  const sy = (v: number) => M.top + ih - (v / yMax) * ih;
+  const plot = { left: M.left, top: M.top, width: iw, height: ih };
+  const zoom = useChartZoom({ kind: "axes", full: { x0: 0, x1: xMax, y0: 0, y1: yMax }, plot, width: W, height: H });
+  const { domain } = zoom;
+  const { sx, sy } = scales(domain, plot);
+  // the labels of the two lines stand where each line leaves the plot on the right (its end when not zoomed)
+  const endLabel = (line: Pt[]): [number, number] | null => {
+    if (line.length === 0) return null;
+    const x = Math.min(line[line.length - 1][0], domain.x1);
+    if (x < domain.x0) return null;
+    const y = yAt(line, x);
+    return [sx(x), Math.min(M.top + ih - 4, Math.max(M.top + 8, sy(y)))];
+  };
+  const csmEnd = endLabel(csmShown);
+  const classicEnd = endLabel(classicShown);
 
-  const hover = useChartHover({ width: W, height: H, left: M.left, right: M.right, xMax });
+  const hover = useChartHover({ width: W, height: H, left: M.left, right: M.right, xMin: domain.x0, xMax: domain.x1, svg: zoom.svg });
   const hx = hover.x;
   const hStainless = hx === null ? null : yAt(csmShown, hx);
   const hClassic = hx === null ? null : yAt(classicShown, hx);
@@ -83,24 +99,30 @@ export function MaterialChart({ answer, schematic, limit, now, lightStrain = fal
   const gap: Pt[] | null = limitX !== null && limit ? [...clipX(csm, 1, limitX), [limitX, fy], [1, fy]] : null;
   const xTicks: { x: number; label: string }[] = schematic
     ? keyMarks.map((m) => ({ x: m.x, label: m.text.split(",")[0] }))
-    : niceTicks(xMax, 6).map((v) => ({ x: v, label: String(v) }));
+    : ticksIn(domain.x0, domain.x1, 6).map((v) => ({ x: v, label: String(v) }));
+  const xTicksShown = xTicks.filter((t) => t.x >= domain.x0 - 1e-9 && t.x <= domain.x1 + 1e-9);
 
   return (
     <>
-    <svg ref={hover.svg} {...hover.handlers} className="chart hoverable" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label ?? "Stress against strain: the CSM curve of B.4, the traditional flat line at the yield strength, and the point of the slider"}>
+    {zoomable ? <ZoomTools zoom={zoom} /> : null}
+    <svg ref={zoom.svg} {...(zoomable ? both(hover.handlers, zoom.handlers) : hover.handlers)} className={`chart hoverable${zoomable ? ` zoomable ${zoom.mode}` : ""}`} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label ?? "Stress against strain: the CSM curve of B.4, the traditional flat line at the yield strength, and the point of the slider"}>
       <defs>
         <pattern id={hatch} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="6" height="6" className="hatch-ground" />
           <line x1="0" y1="0" x2="0" y2="6" className="hatch-line" />
         </pattern>
+        <clipPath id={clip}>
+          <rect x={M.left} y={M.top} width={iw} height={ih} />
+        </clipPath>
       </defs>
-      {niceTicks(yMax, 5).map((v) => (
+      {ticksIn(domain.y0, domain.y1, 5).map((v) => (
         <g key={v}>
           <path className="grid" d={`M${M.left} ${sy(v)}H${W - M.right}`} />
           <text x={M.left - 8} y={sy(v) + 4} textAnchor="end" className="num">{v}</text>
         </g>
       ))}
       <path className="axis" d={`M${M.left} ${M.top}V${M.top + ih}H${W - M.right}`} />
-      {xTicks.map((t) => (
+      {xTicksShown.map((t) => (
         <g key={`${t.x}-${t.label}`}>
           <path className="tick" d={`M${sx(t.x)} ${M.top + ih}v5`} />
           <text x={sx(t.x)} y={M.top + ih + 20} textAnchor="middle" className="num">{svgSymbols(t.label)}</text>
@@ -111,17 +133,19 @@ export function MaterialChart({ answer, schematic, limit, now, lightStrain = fal
       </text>
       <text transform={`translate(16 ${M.top + ih / 2}) rotate(-90)`} textAnchor="middle" className="axis-title">Stress, N/mm²</text>
 
+      {csmEnd ? (
+        <text x={csmEnd[0] + (compact ? -4 : 8)} y={csmEnd[1] + (compact ? -12 : 4)} textAnchor={compact ? "end" : "start"} className="label ink">Stainless, B.4 curve</text>
+      ) : null}
+      {classicEnd ? (
+        <text x={compact ? sx(Math.min(2, xMax / 4)) : classicEnd[0] + 8} y={classicEnd[1] + (compact ? 22 : 4)} textAnchor="start" className="label muted">{svgSymbols(`Traditional design: flat at f_y = ${formatFixed(fy, 0)}`)}</text>
+      ) : null}
+
+      <g clipPath={`url(#${clip})`}>
       <path className="grid strong" d={`M${M.left} ${sy(fy)}H${W - M.right}`} />
 
       {gap ? <path d={`${path(gap, sx, sy)}Z`} fill={`url(#${hatch})`} className="gap" /> : null}
       <path className="classic" d={path(classicShown, sx, sy)} />
       <path className="curve" d={path(csmShown, sx, sy)} />
-      {csmShown.length > 0 ? (
-        <text x={sx(csmShown[csmShown.length - 1][0]) + (compact ? -4 : 8)} y={sy(csmShown[csmShown.length - 1][1]) + (compact ? -12 : 4)} textAnchor={compact ? "end" : "start"} className="label ink">Stainless, B.4 curve</text>
-      ) : null}
-      {classicShown.length > 0 ? (
-        <text x={compact ? sx(Math.min(2, xMax / 4)) : sx(classicShown[classicShown.length - 1][0]) + 8} y={sy(fy) + (compact ? 22 : 4)} textAnchor="start" className="label muted">{svgSymbols(`Traditional design: flat at f_y = ${formatFixed(fy, 0)}`)}</text>
-      ) : null}
 
       {limitX !== null && limitStress !== null && limit ? (
         <g>
@@ -151,6 +175,8 @@ export function MaterialChart({ answer, schematic, limit, now, lightStrain = fal
           <text x={sx(hx) + (hFlip ? -10 : 10)} y={M.top + 14} textAnchor={hFlip ? "end" : "start"} className="label hover-label">{svgSymbols(hText)}</text>
         </g>
       ) : null}
+      </g>
+      <ZoomBox zoom={zoom} />
     </svg>
     <p className="hover-readout" aria-live="polite">{hText ? renderSymbols(hText) : "Move over the chart to read the curves."}</p>
     </>
@@ -187,6 +213,7 @@ export function MaterialView({ project, loadCase }: { project: Project; loadCase
         now={data ? { stress: data.frame.stress, ratio: data.frame.ratio } : null}
         lightStrain={lightStrain}
         lightStress={lightStress}
+        zoomable
       />
     </div>
   );
