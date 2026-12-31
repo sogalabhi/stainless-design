@@ -1203,6 +1203,62 @@
       "diagram": "section"
     },
     {
+      "group": "Section properties (from geometry)",
+      "symbol": "W_el,u",
+      "latex": "W_{el,u}",
+      "name": "Elastic modulus about the major axis u",
+      "meaning": "Elastic section modulus of an angle about its major principal axis u, for the fibre that yields first.",
+      "unit": "mm³",
+      "clause": "geometry, not a rule of EN 1993-1-4",
+      "topics": [
+        "deformation"
+      ],
+      "detail": "I_u divided by the distance from the centroid to the extreme fibre on each side of the u axis; the smaller of the two is given, because the fibre farthest from the axis yields first (B.6.3.3(1)). An angle bends about its principal axes, so this is the W_el of B.19 and B.20 for bending about u-u. It is a reference value computed from the dimensions you typed; it enters a calculation only when you click Use, which copies it into its input field, or when W_el is left empty.",
+      "diagram": "section"
+    },
+    {
+      "group": "Section properties (from geometry)",
+      "symbol": "W_pl,u",
+      "latex": "W_{pl,u}",
+      "name": "Plastic modulus about the major axis u",
+      "meaning": "Plastic section modulus of an angle about its major principal axis u.",
+      "unit": "mm³",
+      "clause": "geometry, not a rule of EN 1993-1-4",
+      "topics": [
+        "deformation"
+      ],
+      "detail": "The first moment of area of the two halves about the equal-area line parallel to u. It is the W_pl of B.19 and B.20 for bending about u-u. It is a reference value computed from the dimensions you typed; it enters a calculation only when you click Use, which copies it into its input field, or when W_pl is left empty.",
+      "diagram": "section"
+    },
+    {
+      "group": "Section properties (from geometry)",
+      "symbol": "W_el,v",
+      "latex": "W_{el,v}",
+      "name": "Elastic modulus about the minor axis v",
+      "meaning": "Elastic section modulus of an angle about its minor principal axis v, for the fibre that yields first.",
+      "unit": "mm³",
+      "clause": "geometry, not a rule of EN 1993-1-4",
+      "topics": [
+        "deformation"
+      ],
+      "detail": "I_v divided by the distance from the centroid to the extreme fibre on each side of the v axis; the smaller of the two is given, because the fibre farthest from the axis yields first (B.6.3.3(1)). An angle bends about its principal axes, so this is the W_el of B.19 and B.20 for bending about v-v. It is a reference value computed from the dimensions you typed; it enters a calculation only when you click Use, which copies it into its input field, or when W_el is left empty.",
+      "diagram": "section"
+    },
+    {
+      "group": "Section properties (from geometry)",
+      "symbol": "W_pl,v",
+      "latex": "W_{pl,v}",
+      "name": "Plastic modulus about the minor axis v",
+      "meaning": "Plastic section modulus of an angle about its minor principal axis v.",
+      "unit": "mm³",
+      "clause": "geometry, not a rule of EN 1993-1-4",
+      "topics": [
+        "deformation"
+      ],
+      "detail": "The first moment of area of the two halves about the equal-area line parallel to v. It is the W_pl of B.19 and B.20 for bending about v-v. It is a reference value computed from the dimensions you typed; it enters a calculation only when you click Use, which copies it into its input field, or when W_pl is left empty.",
+      "diagram": "section"
+    },
+    {
       "group": "Bending (B.6.3)",
       "symbol": "W_el",
       "latex": "W_{el}",

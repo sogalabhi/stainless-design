@@ -102,11 +102,13 @@ from stainless_csm.sections.properties import (
     CustomLink,
     CustomNode,
     Loop,
+    PrincipalBending,
     SectionProperties,
     WidthProfile,
     custom_loops,
     custom_section_properties,
     outline,
+    principal_axes_of,
     section_properties,
 )
 from stainless_csm.sections.templates import (
@@ -1019,24 +1021,42 @@ def _outline(geometry: GeometryForm, form: BendingForm) -> list[Loop] | None:
     return None
 
 
-def _depth_normal(form: BendingForm) -> tuple[float, float]:
+def _angle_bending(form: BendingForm, loops: list[Loop] | None) -> PrincipalBending | None:
+    """An angle bends about its principal axes u (major) and v (minor), which are tilted to its
+    legs: the depth, axis positions and moduli about the chosen one. None for any other shape."""
+    if form.section_type is not SectionType.ANGLE or loops is None:
+        return None
+    principal = principal_axes_of(loops)
+    return principal.about_v if form.axis is BendingAxis.MINOR else principal.about_u
+
+
+def _depth_normal(form: BendingForm, angle: PrincipalBending | None = None) -> tuple[float, float]:
     """The unit vector from the tension edge to the compression edge, in the outline's axes.
 
     The outline has y to the right and z up. The Stage draws bending about the major axis with the
     depth along z, and about the minor axis turned a quarter, so its depth runs along -y (the
-    drawing turns (x, y) to (y, -x)). Hogging has the compression at the other edge.
+    drawing turns (x, y) to (y, -x)). An angle bends about a principal axis: its depth runs along
+    v (about u) or −u (about v), and the Stage turns it so. Hogging has the compression at the
+    other edge.
     """
     sign = -1.0 if form.hogging else 1.0
+    if angle is not None:
+        return (sign * angle.normal[0], sign * angle.normal[1])
     return (-sign, 0.0) if form.axis is BendingAxis.MINOR else (0.0, sign)
 
 
-def _with_forces(frames: StageFrames, loops: list[Loop] | None, form: BendingForm) -> StageFrames:
+def _with_forces(
+    frames: StageFrames,
+    loops: list[Loop] | None,
+    form: BendingForm,
+    angle: PrincipalBending | None = None,
+) -> StageFrames:
     """The forces of the stress block over the outline; the frames as they are where there is no
     outline, or the section is unsymmetric and the frames could not find its neutral axis."""
     if loops is None:
         return frames
     try:
-        return with_resultants(frames, loops, _depth_normal(form))
+        return with_resultants(frames, loops, _depth_normal(form, angle))
     except ValueError:
         return frames
 
@@ -1081,11 +1101,6 @@ def _resolve_moduli(form: BendingForm, custom: CustomSectionCheck | None) -> _Mo
     if form.w_el is not None and form.w_pl is not None:
         return _Moduli(form.w_el, form.w_pl, "typed", "typed", None, (), ())
     geometry = form.deformation.geometry
-    if form.section_type is SectionType.ANGLE:
-        raise InvalidSectionError(
-            "W_el and W_pl of an angle are about its principal axes, which the section "
-            "properties do not give per fibre. Type W_el and W_pl."
-        )
     if form.custom_links:
         props = run_custom_properties(list(form.custom_nodes), list(form.custom_links))
         origin = "the nodes and links you drew"
@@ -1102,16 +1117,29 @@ def _resolve_moduli(form: BendingForm, custom: CustomSectionCheck | None) -> _Mo
             "that they are taken from its properties.",
             ("W_el", "W_pl"),
         )
-    letter = _section_axis(form, custom)
-    if letter == "y":
-        sides = {"top": props.w_el_y_top, "bottom": props.w_el_y_bottom}
-        w_pl_section = props.w_pl_y
+    if form.section_type is SectionType.ANGLE:
+        # an angle bends about its principal axes (B.6.3.3): u-u major, v-v minor
+        if props.principal is None:
+            raise InvalidSectionError("The principal axes of the angle could not be found.")
+        minor = form.axis is BendingAxis.MINOR
+        about = props.principal.about_v if minor else props.principal.about_u
+        across = "u" if minor else "v"
+        # the low edge along the depth direction is at +u (about v) or −v (about u)
+        low, high = (f"+{across}", f"−{across}") if minor else (f"−{across}", f"+{across}")
+        sides = {f"{low} edge": about.w_el_low, f"{high} edge": about.w_el_high}
+        w_pl_section = about.w_pl
+        axis_name = "v-v" if minor else "u-u"
     else:
-        sides = {"left": props.w_el_z_left, "right": props.w_el_z_right}
-        w_pl_section = props.w_pl_z
+        letter = _section_axis(form, custom)
+        if letter == "y":
+            sides = {"top": props.w_el_y_top, "bottom": props.w_el_y_bottom}
+            w_pl_section = props.w_pl_y
+        else:
+            sides = {"left": props.w_el_z_left, "right": props.w_el_z_right}
+            w_pl_section = props.w_pl_z
+        axis_name = f"{letter}-{letter}"
     fibre = min(sides, key=lambda side: sides[side])
     w_el_section = sides[fibre]
-    axis_name = f"{letter}-{letter}"
     notes: list[str] = []
     steps: list[CalcStep] = []
     w_el, from_section = form.w_el, None
@@ -1196,6 +1224,7 @@ def run_bending(model: CSMBilinearModel, form: BendingForm) -> BendingOutcome:
         m_c_rd = m_c_rd_computed.value
     outcome = run_deformation_capacity(model, form.deformation)
     loops = _outline(geometry, form)
+    angle_axis = _angle_bending(form, loops)
     circular = outcome.family is SectionFamily.CIRCULAR_HOLLOW
     if circular is not (form.section_type is SectionType.CHS):
         raise InvalidSectionError(
@@ -1224,10 +1253,10 @@ def run_bending(model: CSMBilinearModel, form: BendingForm) -> BendingOutcome:
         w_el_from_section=moduli.w_el_from_section,
         h_over_b=h_over_b,
         legs_equal=legs_equal,
-        profile=None if loops is None else WidthProfile(loops, _depth_normal(form)),
+        profile=None if loops is None else WidthProfile(loops, _depth_normal(form, angle_axis)),
     )
     result = CSMBending(data).calculate()
-    result = replace(result, frames=_with_forces(result.frames, loops, form))
+    result = replace(result, frames=_with_forces(result.frames, loops, form, angle_axis))
     trace = CalcTrace(model.trace.steps)
     for step in outcome.trace:
         trace.add(step)

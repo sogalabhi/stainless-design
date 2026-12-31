@@ -23,6 +23,9 @@ with d_c and d_t the distances from the neutral axis to the extreme compression 
 The neutral axes are typed (never taken from the geometry module). First the elastic axis is used;
 if ε_csm,max > ε_y the design axis is recalculated, at the mid-distance between the elastic and
 plastic axes (the approximation printed in B.6.3.3(3)) or from cross-section equilibrium.
+An angle bends about its principal axes u (major) and v (minor), which are tilted to its legs: its
+distances are measured across the principal axis, and the equilibrium solve works on the outline
+taken across it (geometry, `sections.properties.PrincipalBending`).
 
 Distances are measured along the direction of bending from the extreme TENSION fibre (the side
 that is in tension for the moment you check) to the extreme compression fibre, so the same typed
@@ -45,7 +48,6 @@ from stainless_csm.core.errors import (
     InvalidSectionError,
     MissingInputError,
     NotApplicableError,
-    NotBuiltYetError,
 )
 from stainless_csm.core.latex import tex
 from stainless_csm.core.trace import CalcStep, CalcTrace, Source, SourceKind, code, user_input
@@ -1139,13 +1141,7 @@ class CSMBending:
     def _equilibrium_axis(self, na: NeutralAxisInput, ratio_csm: float) -> float:
         """z of the axis with ∫σ dA = 0 from the extreme tension fibre, on the section outline."""
         data = self._data
-        if data.section_type is SectionType.ANGLE:
-            raise NotBuiltYetError(
-                "B.6.3.3 by equilibrium for an angle is not built: its axes are the principal "
-                "axes u-v, which are tilted to the legs, and the section outline here is not "
-                "rotated to them. Choose the midway method and type the neutral-axis positions "
-                "along the principal axis."
-            )
+        # an angle's profile is taken across its principal axis (u or v), so the same search serves
         profile = data.profile
         if profile is None:
             raise InvalidSectionError(

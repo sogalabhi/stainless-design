@@ -189,7 +189,8 @@ export function BendingInputs({ inputs, update, projectId }: { inputs: Inputs; u
   const setBending = (change: (b: BendingFormState) => BendingFormState) => update((i) => ({ ...i, bending: change(i.bending) }));
   const axis = deformation.shape === CIRCULAR ? "major" : bending.axis;
   const ref = useContext(GeometryRefContext);
-  const na = axis === "major" ? ref.neutralAxis(bending.direction === "hogging") : null;
+  const na = ref.neutralAxis(bending.direction === "hogging", axis);
+  const angle = deformation.shape === "angle";
   return (
     <>
       {asksForAxis(deformation.shape) ? (
@@ -208,7 +209,13 @@ export function BendingInputs({ inputs, update, projectId }: { inputs: Inputs; u
           {bending.neutral.method === "midway" ? (
             <NumInput fieldKey="plasticAxis" name="Plastic neutral axis" unit="mm" value={bending.neutral.plasticAxis} onChange={(plasticAxis) => setBending((b) => ({ ...b, neutral: { ...b.neutral, plasticAxis } }))} note={<ReferenceNote value={na?.plastic ?? null} unit="mm" current={bending.neutral.plasticAxis} onUse={(plasticAxis) => setBending((b) => ({ ...b, neutral: { ...b.neutral, plasticAxis } }))} />} />
           ) : null}
-          <Hint>{axis === "minor" ? "Distances are measured from the extreme tension fibre; for the minor axis read them from the section window. W_el is the modulus for the fibre that yields first." : "Distances are measured from the extreme tension fibre. W_el is the modulus for the fibre that yields first."}</Hint>
+          <Hint>
+            {angle
+              ? `An angle bends about its principal axes, tilted to its legs: ${axis === "minor" ? "v-v" : "u-u"} here. Distances are measured across that axis from the extreme tension fibre. W_el is the modulus for the fibre that yields first.`
+              : axis === "minor"
+                ? "Distances are measured from the extreme tension fibre; for the minor axis read them from the section window. W_el is the modulus for the fibre that yields first."
+                : "Distances are measured from the extreme tension fibre. W_el is the modulus for the fibre that yields first."}
+          </Hint>
         </Contextual>
       ) : null}
     </>

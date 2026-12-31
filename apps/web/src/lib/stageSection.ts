@@ -9,6 +9,7 @@ import {
   type SketchDims,
 } from "./sectionTemplates";
 import { isTurned, type StageCase } from "./stage";
+import { pathPolygons, sectionOutline } from "./sectionOutline";
 import type { Solid, Vec2 } from "../components/viewer3d/types";
 
 /**
@@ -91,9 +92,38 @@ export function stageSection(
   axis: BendingAxisKey | null,
   factor = 1,
   hogging = false,
+  /** an angle: the engine's angle of its major principal axis u from y (degrees), which it bends about */
+  principalDeg: number | null = null,
 ): StageSection | null {
-  const section = baseSection(form, key, axis, factor);
+  const base = baseSection(form, key, axis, factor);
+  const section = base && key === "bending" && base.shape === "angle" && !base.solids && principalDeg !== null ? principalSection(base, axis, principalDeg) : base;
   return section && hogging ? { ...section, hogging: true } : section;
+}
+
+/**
+ * An angle in bending, turned so the direction across its principal axis points up the page: it bends about u
+ * (major) or v (minor), which are tilted to its legs, and the engine measures the depth across that axis (v for u,
+ * −u for v). Turning by −θ puts u along the page and v up; by −(90° + θ), −u up. At θ = 0 the second is the quarter
+ * turn of the other shapes. Drawing geometry only: the polygons are the template's outline, turned and centred.
+ */
+export function principalSection(section: StageSection, axis: BendingAxisKey | null, principalDeg: number): StageSection {
+  const turn = ((axis === "minor" ? -(90 + principalDeg) : -principalDeg) * Math.PI) / 180;
+  const c = Math.cos(turn);
+  const s = Math.sin(turn);
+  const loops = pathPolygons(sectionOutline(section.shape, section.fabrication, section.dims).paths);
+  const turned = loops.map((loop) => loop.map(([x, y]): Vec2 => [x * c - y * s, x * s + y * c]));
+  const pts = turned.flat();
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+  const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  return {
+    ...section,
+    turned: false, // already applied to the polygons
+    width: Math.max(...xs) - Math.min(...xs),
+    height: Math.max(...ys) - Math.min(...ys),
+    solids: turned.map((loop) => ({ outer: loop.map(([x, y]): Vec2 => [x - cx, y - cy]) })),
+  };
 }
 
 function baseSection(

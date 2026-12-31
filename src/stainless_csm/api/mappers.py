@@ -750,7 +750,25 @@ def property_rows(p: props.SectionProperties) -> list[s.PropertyRowOut]:
             "counter-clockwise, z up")  # fmt: skip
         add(axes, "I_u", "I_u", "Second moment about the major axis u", p.principal.i_u, "mm⁴")
         add(axes, "I_v", "I_v", "Second moment about the minor axis v", p.principal.i_v, "mm⁴")
+        for name, about in (("u", p.principal.about_u), ("v", p.principal.about_v)):
+            add(axes, f"W_el_{name}", f"W_el,{name}", f"Elastic modulus about {name}-{name}, "
+                "the fibre that yields first", about.w_el, "mm³")  # fmt: skip
+            add(axes, f"W_pl_{name}", f"W_pl,{name}", f"Plastic modulus about {name}-{name}",
+                about.w_pl, "mm³")  # fmt: skip
     return rows
+
+
+def _principal_bending(about: props.PrincipalBending) -> s.PrincipalBendingOut:
+    return s.PrincipalBendingOut(
+        normal=s.PointOut(y=about.normal[0], z=about.normal[1]),
+        depth=about.depth,
+        elastic_axis=about.elastic_axis,
+        plastic_axis=about.plastic_axis,
+        w_el_low=about.w_el_low,
+        w_el_high=about.w_el_high,
+        w_el=about.w_el,
+        w_pl=about.w_pl,
+    )
 
 
 def _modulus(sides: dict[str, float]) -> s.ElasticModulusOut:
@@ -847,7 +865,11 @@ def section_properties_out(
         principal=None
         if p.principal is None
         else s.PrincipalAxesOut(
-            angle_deg=p.principal.angle_deg, i_u=p.principal.i_u, i_v=p.principal.i_v
+            angle_deg=p.principal.angle_deg,
+            i_u=p.principal.i_u,
+            i_v=p.principal.i_v,
+            about_u=_principal_bending(p.principal.about_u),
+            about_v=_principal_bending(p.principal.about_v),
         ),
         rows=property_rows(p),
         notes=[

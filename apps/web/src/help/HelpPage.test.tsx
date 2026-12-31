@@ -60,7 +60,7 @@ describe("Help page", () => {
     const body = screen.getByRole("tabpanel");
     expect(body).toHaveTextContent("Finite strip");
     expect(body).toHaveTextContent("G/D/L/O");
-    expect(body).toHaveTextContent("mid-distance approximation of B.6.3.3(3)");
+    expect(body).not.toHaveTextContent("Neutral axis at an angle"); // built: the equilibrium axis of an angle (G2)
     expect(body).toHaveTextContent("Member buckling (8.3)");
     expect(body).toHaveTextContent("Shear");
   });

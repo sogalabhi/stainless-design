@@ -36,23 +36,41 @@ export type GeometryRef = {
   area: number | null;
   /** W_el or W_pl about the chosen axis (a circular hollow section: y-y), or null */
   modulus: (which: "el" | "pl", axis: "major" | "minor" | null) => number | null;
-  /** B.6.3.3 positions for bending about y-y, measured from the extreme tension fibre (sagging: the bottom one) */
-  neutralAxis: (hogging: boolean) => { depth: number; elastic: number; plastic: number } | null;
+  /**
+   * B.6.3.3 positions measured from the extreme tension fibre (sagging: the bottom one): for bending about y-y, and for
+   * an angle about either principal axis (u major, v minor), across the axis. Null where the geometry does not give them.
+   */
+  neutralAxis: (hogging: boolean, axis?: "major" | "minor" | null) => { depth: number; elastic: number; plastic: number } | null;
 };
 
 export const GeometryRefContext = createContext<GeometryRef>({ properties: null, area: null, modulus: () => null, neutralAxis: () => null });
 
-export function geometryRef(properties: SectionPropertiesResponse | null): GeometryRef {
+/** `shape` is the section type of the Section step: an angle bends about its principal axes u and v, not y and z. */
+export function geometryRef(properties: SectionPropertiesResponse | null, shape: SectionType | null = null): GeometryRef {
+  const principal = shape === "angle" ? (properties?.principal ?? null) : null;
+  const about = (axis: "major" | "minor" | null | undefined) => (principal === null || !axis ? null : axis === "major" ? principal.about_u : principal.about_v);
   return {
     properties,
     area: properties?.area ?? null,
     modulus: (which, axis) => {
       if (!properties || axis === null) return null;
+      if (principal !== null) {
+        const a = about(axis);
+        return a === null ? null : which === "el" ? a.w_el : a.w_pl;
+      }
       const major = axis === "major";
       return which === "el" ? (major ? properties.w_el_y : properties.w_el_z).value : major ? properties.w_pl_y : properties.w_pl_z;
     },
-    neutralAxis: (hogging) => {
+    neutralAxis: (hogging, axis = "major") => {
       if (!properties) return null;
+      if (principal !== null) {
+        const a = about(axis);
+        if (a === null) return null;
+        return hogging
+          ? { depth: a.depth, elastic: a.depth - a.elastic_axis, plastic: a.depth - a.plastic_axis }
+          : { depth: a.depth, elastic: a.elastic_axis, plastic: a.plastic_axis };
+      }
+      if (axis !== "major") return null;
       const depth = properties.fibres.top + properties.fibres.bottom;
       return hogging
         ? { depth, elastic: properties.fibres.top, plastic: properties.height - properties.plastic_axis_y }

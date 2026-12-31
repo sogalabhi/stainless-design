@@ -163,11 +163,6 @@ function NotBuilt() {
             mode into global, distortional, local and other modes (G/D/L/O).
           </li>
           <li>
-            <strong>Neutral axis at an angle.</strong> For a section that is not symmetric about the bending axis (B.6.3.3), the
-            equilibrium axis is not solved at an angle. The mid-distance approximation of B.6.3.3(3) is used and the result says
-            so.
-          </li>
-          <li>
             <strong>Member buckling (8.3).</strong> Every resistance is a cross-section resistance. Flexural, torsional and
             lateral-torsional buckling of the member are outside Annex B and are not checked.
           </li>

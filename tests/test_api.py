@@ -9,6 +9,7 @@ from stainless_csm.api.main import create_app
 from stainless_csm.core.enums import SectionType
 from stainless_csm.data.repository import GradeRepository
 from stainless_csm.material_models.csm_bilinear import CSMBilinearModel
+from stainless_csm.sections.properties import PrincipalBending
 
 client = TestClient(create_app())
 V1 = "/api/v1"
@@ -700,20 +701,56 @@ def test_bending_moduli_of_a_tube_come_from_its_diameter_and_thickness() -> None
     assert out["w_pl"] == pytest.approx(props["w_pl_y"], rel=1e-5)
 
 
-def test_bending_moduli_of_an_angle_are_not_taken_from_the_properties() -> None:
-    angle = {
-        "kind": "template",
-        "shape": "angle",
-        "h": 100,
-        "b": 75,
-        "t": 8,
-        "r": 10,
-        "k_sigma": {"leg": 0.43},
-    }
-    body = bending_body(geometry=angle, section_type="angle", neutral_axis=NEUTRAL_AXIS)
+ANGLE_100_75 = {
+    "kind": "template",
+    "shape": "angle",
+    "h": 100,
+    "b": 75,
+    "t": 8,
+    "r": 10,
+    "k_sigma": {"leg": 0.43},
+}
+
+
+def angle_principal() -> dict[str, dict[str, float]]:
+    """The principal axes of the 100 x 75 x 8 angle from the section-properties endpoint."""
+    body = properties_body(shape="angle", h=100, b=75, t=8, r=10)
+    out: dict[str, dict[str, float]] = client.post(f"{V1}/section-properties", json=body).json()[
+        "principal"
+    ]
+    return out
+
+
+@pytest.mark.parametrize(("axis", "key"), [("major", "about_u"), ("minor", "about_v")])
+def test_bending_moduli_of_an_angle_are_about_its_principal_axes(axis: str, key: str) -> None:
+    about = angle_principal()[key]
+    na = {"depth": about["depth"], "elastic_axis": about["elastic_axis"], "method": "equilibrium"}
+    body = bending_body(geometry=ANGLE_100_75, section_type="angle", axis=axis, neutral_axis=na)
     del body["w_el"], body["w_pl"]
+    out = client.post(f"{V1}/bending", json=body).json()
+    assert out["w_el"] == pytest.approx(about["w_el"], rel=1e-6)
+    assert out["w_pl"] == pytest.approx(about["w_pl"], rel=1e-6)
+    assert out["w_el_source"] == out["w_pl_source"] == "section properties"
+    name = "u-u" if axis == "major" else "v-v"
+    assert any(name in n for n in out["notes"])
+
+
+def test_bending_b633_equilibrium_for_an_angle_is_found_across_the_principal_axis() -> None:
+    # bending about v, the axis with the heel on one side and the leg tips on the other: the
+    # equilibrium axis moves from the centroid toward the equal-area line as the section yields
+    about = angle_principal()["about_v"]
+    na = {"depth": about["depth"], "elastic_axis": about["elastic_axis"], "method": "equilibrium"}
+    body = bending_body(geometry=ANGLE_100_75, section_type="angle", axis="minor", neutral_axis=na)
     r = client.post(f"{V1}/bending", json=body)
-    assert r.status_code == 422 and "principal axes" in r.json()["detail"]
+    assert r.status_code == 200, r.text
+    m = r.json()["max_strain"]
+    assert m["method"] == "equilibrium" and m["recalculated"] is True
+    low, high = sorted((about["elastic_axis"], about["plastic_axis"]))
+    assert low < m["design_axis"] < high
+    # the depth must be the one across the principal axis, not the leg length
+    wrong = {**na, "depth": 100}
+    r = client.post(f"{V1}/bending", json={**body, "neutral_axis": wrong})
+    assert r.status_code == 422 and "outline" in r.json()["detail"]
 
 
 def test_bending_b633_midway_returns_epsilon_csm_max_and_the_design_axis() -> None:
@@ -1321,11 +1358,29 @@ def test_section_properties_contract_for_an_angle() -> None:
         f"{V1}/section-properties", json={"shape": "angle", "h": 100, "b": 75, "t": 8, "r": 10}
     ).json()
     assert p.principal is not None
+
+    def bending(about: PrincipalBending) -> dict[str, object]:
+        return {
+            "normal": {"y": about.normal[0], "z": about.normal[1]},
+            "depth": about.depth,
+            "elastic_axis": about.elastic_axis,
+            "plastic_axis": about.plastic_axis,
+            "w_el_low": about.w_el_low,
+            "w_el_high": about.w_el_high,
+            "w_el": about.w_el,
+            "w_pl": about.w_pl,
+        }
+
     assert api["principal"] == {
         "angle_deg": p.principal.angle_deg,
         "i_u": p.principal.i_u,
         "i_v": p.principal.i_v,
+        "about_u": bending(p.principal.about_u),
+        "about_v": bending(p.principal.about_v),
     }
+    rows = {row["key"]: row["value"] for row in api["rows"]}
+    assert rows["W_el_u"] == float(f"{p.principal.about_u.w_el:.6g}")
+    assert rows["W_pl_v"] == float(f"{p.principal.about_v.w_pl:.6g}")
     assert api["area"] == p.area
 
 

@@ -46,8 +46,14 @@ from stainless_csm.csm.deformation_capacity import (
 from stainless_csm.csm.equilibrium import equilibrium_axis
 from stainless_csm.material_models.csm_bilinear import CSMBilinearModel
 from stainless_csm.materials.material import Material
-from stainless_csm.sections.properties import CustomLink, CustomNode, WidthProfile, outline
-from stainless_csm.sections.templates import Fabrication, PlateRole, TSection
+from stainless_csm.sections.properties import (
+    CustomLink,
+    CustomNode,
+    WidthProfile,
+    outline,
+    principal_axes_of,
+)
+from stainless_csm.sections.templates import Angle, Fabrication, PlateRole, TSection
 
 B19, B20 = BendingFormula.B19, BendingFormula.B20
 MAJOR, MINOR = BendingAxis.MAJOR, BendingAxis.MINOR
@@ -1059,16 +1065,64 @@ def test_b633_the_equilibrium_method_needs_no_plastic_axis_but_needs_an_outline(
     assert bend(0.5, T_SECTION, MAJOR, h_over_b=1.0, neutral_axis=axes(40, None, EQUILIBRIUM))
 
 
-def test_b633_the_equilibrium_method_for_an_angle_is_not_built_yet() -> None:
-    with pytest.raises(NotBuiltYetError, match=r"principal"):
-        bend(
-            3.0,
-            ANGLE,
-            MAJOR,
-            h_over_b=1.5,
-            legs_equal=False,
-            neutral_axis=axes(40, None, EQUILIBRIUM),
-        )
+def grid_axis(
+    model: CSMBilinearModel, normal: tuple[float, float], ratio: float, cell: float = 0.25
+) -> tuple[float, float]:
+    """(depth, axis) across `normal` for the sharp 100 x 75 x 8 angle, without WidthProfile.
+
+    The angle is two rectangles, the leg along y (0 to 75, 0 to 8) and the leg along z (0 to 8,
+    8 to 100), cut into square cells; each cell carries σ at its centre over its area. The axis is
+    measured from the low edge along `normal`, the compression fibre at ε/ε_y = `ratio`.
+    """
+    ny, nz = normal
+    centres: list[float] = []
+    for y0, y1, z0, z1 in ((0.0, 75.0, 0.0, 8.0), (0.0, 8.0, 8.0, 100.0)):
+        for i in range(round((y1 - y0) / cell)):
+            for j in range(round((z1 - z0) / cell)):
+                y, z = y0 + (i + 0.5) * cell, z0 + (j + 0.5) * cell
+                centres.append(ny * y + nz * z)
+    corners = [(0, 0), (75, 0), (75, 8), (8, 8), (8, 100), (0, 100)]
+    along = [ny * y + nz * z for y, z in corners]
+    low, high = min(along), max(along)
+
+    def force(z_na: float) -> float:
+        return sum(stress_of(model, ratio * (c - z_na) / (high - z_na)) for c in centres)
+
+    a, b = low + 0.5, high - 0.5
+    for _ in range(40):
+        m = (a + b) / 2
+        if force(m) > 0:
+            a = m
+        else:
+            b = m
+    return high - low, (a + b) / 2 - low
+
+
+@pytest.mark.parametrize("about", ["u", "v"])
+def test_b633_equilibrium_for_an_angle_works_across_its_principal_axis(about: str) -> None:
+    # G2: an angle bends about its principal axes, tilted to the legs; the outline is taken
+    # across the axis (v for bending about u, −u for bending about v) and the same ∫σ dA = 0 search
+    # gives the axis. Checked against a cell-by-cell integration of the two rectangles.
+    model = worked_model()
+    loops = outline(Angle(100, 75, 8, 0))
+    principal = principal_axes_of(loops)
+    pb = principal.about_u if about == "u" else principal.about_v
+    profile = WidthProfile(loops, pb.normal)
+    depth, expected = grid_axis(model, pb.normal, 4.0)
+    assert pb.depth == pytest.approx(depth, abs=1e-6)
+    z = equilibrium_axis(model, profile, 4.0) - profile.low
+    assert z == pytest.approx(expected, abs=0.05)
+    # through the bending check: the design axis of B.6.3.3(3) is that axis
+    na = axes(pb.elastic_axis, None, EQUILIBRIUM, depth=pb.depth)
+    axis = MAJOR if about == "u" else MINOR
+    r = bend(
+        4.0, ANGLE, axis, h_over_b=100 / 75, legs_equal=False, neutral_axis=na, profile=profile
+    )
+    assert r.max_strain is not None and r.max_strain.recalculated
+    assert r.max_strain.design_axis == pytest.approx(z, abs=1e-9)
+    # and it lies between the elastic and the plastic axes (within half a millimetre)
+    low, high = sorted((pb.elastic_axis, pb.plastic_axis))
+    assert low - 0.5 < z < high + 0.5
 
 
 # The equilibrium route, on a T-section built from two rectangles with sharp corners: flange

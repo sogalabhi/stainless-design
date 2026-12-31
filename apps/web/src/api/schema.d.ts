@@ -2488,6 +2488,53 @@ export interface components {
             i_u: number;
             /** I V */
             i_v: number;
+            /** @description Bending about the major axis u */
+            about_u: components["schemas"]["PrincipalBendingOut"];
+            /** @description Bending about the minor axis v */
+            about_v: components["schemas"]["PrincipalBendingOut"];
+        };
+        /**
+         * PrincipalBendingOut
+         * @description Bending about one principal axis (geometry): the B.6.3.3 inputs and the moduli.
+         */
+        PrincipalBendingOut: {
+            /** @description Unit vector across the axis, from the tension edge to the compression edge for sagging: v for bending about u, -u for bending about v */
+            normal: components["schemas"]["PointOut"];
+            /**
+             * Depth
+             * @description Between the two extreme fibres along the normal [mm]
+             */
+            depth: number;
+            /**
+             * Elastic Axis
+             * @description The centroid, from the low (tension) edge [mm]
+             */
+            elastic_axis: number;
+            /**
+             * Plastic Axis
+             * @description The equal-area line, from the low edge [mm]
+             */
+            plastic_axis: number;
+            /**
+             * W El Low
+             * @description I / e of the extreme fibre at the low edge [mm3]
+             */
+            w_el_low: number;
+            /**
+             * W El High
+             * @description I / e of the extreme fibre at the high edge [mm3]
+             */
+            w_el_high: number;
+            /**
+             * W El
+             * @description The smaller of the two: the fibre that yields first [mm3]
+             */
+            w_el: number;
+            /**
+             * W Pl
+             * @description Plastic modulus about the axis [mm3]
+             */
+            w_pl: number;
         };
         /**
          * PropertyRowOut

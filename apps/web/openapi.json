@@ -5151,15 +5151,81 @@
           "i_v": {
             "type": "number",
             "title": "I V"
+          },
+          "about_u": {
+            "$ref": "#/components/schemas/PrincipalBendingOut",
+            "description": "Bending about the major axis u"
+          },
+          "about_v": {
+            "$ref": "#/components/schemas/PrincipalBendingOut",
+            "description": "Bending about the minor axis v"
           }
         },
         "type": "object",
         "required": [
           "angle_deg",
           "i_u",
-          "i_v"
+          "i_v",
+          "about_u",
+          "about_v"
         ],
         "title": "PrincipalAxesOut"
+      },
+      "PrincipalBendingOut": {
+        "properties": {
+          "normal": {
+            "$ref": "#/components/schemas/PointOut",
+            "description": "Unit vector across the axis, from the tension edge to the compression edge for sagging: v for bending about u, -u for bending about v"
+          },
+          "depth": {
+            "type": "number",
+            "title": "Depth",
+            "description": "Between the two extreme fibres along the normal [mm]"
+          },
+          "elastic_axis": {
+            "type": "number",
+            "title": "Elastic Axis",
+            "description": "The centroid, from the low (tension) edge [mm]"
+          },
+          "plastic_axis": {
+            "type": "number",
+            "title": "Plastic Axis",
+            "description": "The equal-area line, from the low edge [mm]"
+          },
+          "w_el_low": {
+            "type": "number",
+            "title": "W El Low",
+            "description": "I / e of the extreme fibre at the low edge [mm3]"
+          },
+          "w_el_high": {
+            "type": "number",
+            "title": "W El High",
+            "description": "I / e of the extreme fibre at the high edge [mm3]"
+          },
+          "w_el": {
+            "type": "number",
+            "title": "W El",
+            "description": "The smaller of the two: the fibre that yields first [mm3]"
+          },
+          "w_pl": {
+            "type": "number",
+            "title": "W Pl",
+            "description": "Plastic modulus about the axis [mm3]"
+          }
+        },
+        "type": "object",
+        "required": [
+          "normal",
+          "depth",
+          "elastic_axis",
+          "plastic_axis",
+          "w_el_low",
+          "w_el_high",
+          "w_el",
+          "w_pl"
+        ],
+        "title": "PrincipalBendingOut",
+        "description": "Bending about one principal axis (geometry): the B.6.3.3 inputs and the moduli."
       },
       "PropertyRowOut": {
         "properties": {

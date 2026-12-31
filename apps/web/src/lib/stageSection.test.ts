@@ -77,3 +77,29 @@ describe("where the engine's centroid lies on the drawn section", () => {
     expect(centroidOffset({ ...upright, turned: true }, 10)).toBeNull();
   });
 });
+
+describe("an angle in bending (G2)", () => {
+  // equal sharp angle 100 x 100 x 10: the engine gives θ_u = 45°, and across the axes the depths 100√2 (about u)
+  // and 77.78 mm (about v: from the heel to the outer corners of the leg tips, (100 + 10) / √2)
+  const angle: DeformationFormState = { ...defaultDeformationForm, kind: "template", shape: "angle", h: 100, b: 100, t: 10, r: 0 };
+
+  it("is turned so the direction across its principal axis runs up the page", () => {
+    const u = stageSection(angle, "bending", "major", 1, false, 45)!;
+    expect(u.solids).toBeDefined();
+    expect(u.turned).toBe(false);
+    expect(u.height).toBeCloseTo(100 * Math.SQRT2, 6);
+    const v = stageSection(angle, "bending", "minor", 1, false, 45)!;
+    expect(v.height).toBeCloseTo(110 / Math.SQRT2, 6);
+  });
+
+  it("is drawn upright until the engine's principal angle is known, and never turned outside bending", () => {
+    expect(stageSection(angle, "bending", "major")!.solids).toBeUndefined();
+    expect(stageSection(angle, "compression", null, 1, false, 45)!.solids).toBeUndefined();
+  });
+
+  it("at θ = 0 turns by a quarter for the minor axis, as the other shapes do", () => {
+    const s = stageSection({ ...angle, b: 60 }, "bending", "minor", 1, false, 0)!;
+    expect(s.width).toBeCloseTo(100, 6);
+    expect(s.height).toBeCloseTo(60, 6);
+  });
+});

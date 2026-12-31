@@ -477,12 +477,102 @@ def _plastic_axis(loops: list[Loop], total: float, normal: Point) -> tuple[float
 
 
 @dataclass(frozen=True, slots=True)
+class PrincipalBending:
+    """Bending about one principal axis, measured along `normal` (geometry, not an EN rule).
+
+    `normal` is the unit vector across the axis, from the edge in tension to the edge in compression
+    for sagging (hogging is the other way): v for bending about u, −u for bending about v, so that
+    an angle with its principal axes along y and z would give the y-y (0, 1) and z-z (−1, 0)
+    directions of the other sections. Positions are measured from the low edge along `normal`:
+    they are the B.6.3.3 inputs for sagging (d_t = elastic_axis, d_c = depth − elastic_axis).
+    """
+
+    normal: Point
+    depth: float  # between the two extreme fibres along `normal` [mm]
+    elastic_axis: float  # the centroid, from the low edge [mm]
+    plastic_axis: float  # the equal-area line, from the low edge [mm]
+    w_el_low: float  # I / e of the extreme fibre at the low edge [mm³]
+    w_el_high: float  # I / e of the extreme fibre at the high edge [mm³]
+    w_pl: float  # [mm³]
+
+    @property
+    def w_el(self) -> float:
+        """The smaller of the two: the fibre farthest from the axis yields first."""
+        return min(self.w_el_low, self.w_el_high)
+
+
+@dataclass(frozen=True, slots=True)
 class PrincipalAxes:
-    """For an angle: the major axis u, at `angle` degrees counter-clockwise from the y axis."""
+    """For an angle: the major axis u, at `angle` degrees counter-clockwise from the y axis.
+
+    `about_u` and `about_v` give the depths, axis positions and moduli for bending about each
+    axis, which B.6.3.3 needs for an angle (its axes of bending are u and v, tilted to the legs).
+    """
 
     angle_deg: float
     i_u: float
     i_v: float
+    about_u: PrincipalBending
+    about_v: PrincipalBending
+
+
+def _principal_bending(
+    loops: list[Loop],
+    area: float,
+    centroid: Point,
+    moments: tuple[float, float, float],
+    normal: Point,
+) -> PrincipalBending:
+    """Depth, axis positions and moduli for bending with the depth along `normal`."""
+    ny, nz = normal
+    i_y, i_z, i_yz = moments
+    # the second moment about the axis across `normal` through the centroid
+    second = ny * ny * i_z + nz * nz * i_y + 2 * ny * nz * i_yz
+    values = [ny * y + nz * z for loop in loops for y, z in loop]
+    low, high = min(values), max(values)
+    centre = ny * centroid[0] + nz * centroid[1]
+    offset, w_pl = _plastic_axis(loops, area, normal)
+    return PrincipalBending(
+        normal=normal,
+        depth=high - low,
+        elastic_axis=centre - low,
+        plastic_axis=offset - low,
+        w_el_low=second / (centre - low),
+        w_el_high=second / (high - centre),
+        w_pl=w_pl,
+    )
+
+
+def _principal_axes(
+    loops: list[Loop], area: float, centroid: Point, i_y: float, i_z: float, i_yz: float
+) -> PrincipalAxes:
+    mean = (i_y + i_z) / 2
+    radius = math.hypot((i_y - i_z) / 2, i_yz)
+    angle = 0.5 * math.degrees(math.atan2(-2 * i_yz, i_y - i_z))
+    c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+    moments = (i_y, i_z, i_yz)
+    return PrincipalAxes(
+        angle,
+        mean + radius,
+        mean - radius,
+        about_u=_principal_bending(loops, area, centroid, moments, (-s, c)),
+        about_v=_principal_bending(loops, area, centroid, moments, (-c, -s)),
+    )
+
+
+def principal_axes_of(loops: list[Loop]) -> PrincipalAxes:
+    """The principal axes of any outline, with the bending data about each (see PrincipalAxes)."""
+    whole = _moments(loops)
+    area = whole.area
+    y_c, z_c = whole.sy / area, whole.sz / area
+    return _principal_axes(
+        loops,
+        area,
+        (y_c, z_c),
+        whole.izz - area * z_c**2,
+        whole.iyy - area * y_c**2,
+        whole.iyz - area * y_c * z_c,
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -589,12 +679,7 @@ def _properties_of(
     plastic_axis_y, w_pl_y = _plastic_axis(loops, area, (0.0, 1.0))
     plastic_axis_z, w_pl_z = _plastic_axis(loops, area, (1.0, 0.0))
 
-    principal = None
-    if principal_axes:
-        mean = (i_y + i_z) / 2
-        radius = math.hypot((i_y - i_z) / 2, i_yz)
-        angle = 0.5 * math.degrees(math.atan2(-2 * i_yz, i_y - i_z))
-        principal = PrincipalAxes(angle, mean + radius, mean - radius)
+    principal = _principal_axes(loops, area, (y_c, z_c), i_y, i_z, i_yz) if principal_axes else None
 
     return SectionProperties(
         shape=shape,

@@ -288,8 +288,9 @@ export function Modules() {
                 Formula B.18 interpolates between it and <Sym text="M_c,Rd" /> of 8.2.4, which you type or the
                 engine computes for a section template. Above 0.4 B.6.3 does not apply, so use 8.2.4. About an
                 axis that is not a mirror line (channel minor axis, T-section major axis, angles) B.6.3.3 is
-                followed with the neutral axis inputs; the angle of the axis is not solved and the mid-distance
-                approximation of B.6.3.3(3) is used, as the result says.
+                followed with the neutral axis inputs: the design axis is at the mid-distance of B.6.3.3(3), or
+                found from cross-section equilibrium. An angle bends about its principal axes u and v, which are
+                tilted to its legs; the Stage turns it so.
               </>,
             ],
           ]}

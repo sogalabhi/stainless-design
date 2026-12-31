@@ -1207,12 +1207,30 @@ class ElasticModulusOut(BaseModel):
     sides: dict[str, float] = Field(description="The modulus at each extreme fibre [mm3]")
 
 
+class PrincipalBendingOut(BaseModel):
+    """Bending about one principal axis (geometry): the B.6.3.3 inputs and the moduli."""
+
+    normal: PointOut = Field(
+        description="Unit vector across the axis, from the tension edge to the compression edge "
+        "for sagging: v for bending about u, -u for bending about v"
+    )
+    depth: float = Field(description="Between the two extreme fibres along the normal [mm]")
+    elastic_axis: float = Field(description="The centroid, from the low (tension) edge [mm]")
+    plastic_axis: float = Field(description="The equal-area line, from the low edge [mm]")
+    w_el_low: float = Field(description="I / e of the extreme fibre at the low edge [mm3]")
+    w_el_high: float = Field(description="I / e of the extreme fibre at the high edge [mm3]")
+    w_el: float = Field(description="The smaller of the two: the fibre that yields first [mm3]")
+    w_pl: float = Field(description="Plastic modulus about the axis [mm3]")
+
+
 class PrincipalAxesOut(BaseModel):
     angle_deg: float = Field(
         description="Angle of the major axis u from the y axis, counter-clockwise, z up [degrees]"
     )
     i_u: float
     i_v: float
+    about_u: PrincipalBendingOut = Field(description="Bending about the major axis u")
+    about_v: PrincipalBendingOut = Field(description="Bending about the minor axis v")
 
 
 class ShearCentreOut(BaseModel):

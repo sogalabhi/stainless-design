@@ -110,7 +110,7 @@ export function InputsPanel({ project, loadCase }: { project: Project; loadCase:
     symmetrySource: answerFresh ? (answer.symmetry_source ?? null) : null,
   };
   const waiting = [...missing.material, ...missing.section, ...missing.case, ...missing.factors];
-  const ref = useMemo(() => geometryRef(propertiesState.properties), [propertiesState.properties]);
+  const ref = useMemo(() => geometryRef(propertiesState.properties, inputs.deformation.shape), [propertiesState.properties, inputs.deformation.shape]);
 
   return (
     <InputHelpProvider>
