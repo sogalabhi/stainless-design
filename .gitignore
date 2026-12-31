@@ -7,3 +7,10 @@ __pycache__/
 dist/
 build/
 .claude/worktrees/
+
+# Kept on disk, never committed: the ISSC paper and its submission guidelines, the generated
+# comparison figures, and a design mock.
+docs/paper/
+docs/comparison/figures/
+submissionGuidelines.docx
+docs/prototypes/workspace-mock.html
