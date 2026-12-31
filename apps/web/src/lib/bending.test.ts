@@ -7,7 +7,7 @@ import {
   withBendingStress,
   type BendingFormState,
 } from "./bending";
-import { defaultDeformationForm, withSectionType, type DeformationFormState } from "./geometry";
+import { defaultDeformationForm, deformationRequest, missingDeformationItems, usesFiniteStrip, withSectionType, type DeformationFormState } from "./geometry";
 import { countByGroup } from "./inputs";
 import { defaultTensionForm } from "./tension";
 
@@ -212,5 +212,33 @@ describe("the bending request", () => {
     expect(bendingRequest(material, "I-section", custom, { ...bending, direction: "hogging" }, section)?.hogging).toBe(true);
     // a template sends neither
     expect(bendingRequest(material, "I-section", i, full, section)).not.toHaveProperty("custom_section");
+  });
+});
+
+describe("the finite strip route (B.5.2(2))", () => {
+  const strip: DeformationFormState = { ...i, kSigma: { web: null, flange: null, stem: null, leg: null }, sigmaCrMethod: "finite_strip" };
+  const noK: BendingFormState = { ...full, kSigma: { web: null, flange: null, stem: null, leg: null } };
+
+  it("asks for no k_σ, in compression or in bending", () => {
+    expect(fields(missingDeformationItems(strip))).toEqual([]);
+    expect(fields(missingBendingItems("I-section", strip, noK, section))).toEqual([]);
+    expect(fields(missingDeformationItems({ ...strip, sigmaCrMethod: "plates" }))).toEqual(["kSigma-web", "kSigma-flange"]);
+  });
+
+  it("sends the method and the stresses to buckle under in place of k_σ", () => {
+    expect(deformationRequest(material, strip)?.geometry).toMatchObject({ kind: "template", sigma_cr_method: "finite_strip", strip_case: "compression" });
+    expect(deformationRequest(material, strip)?.geometry).not.toHaveProperty("k_sigma");
+  });
+
+  it("buckles the bending variant under the bending stresses of its axis", () => {
+    expect(withBendingStress(strip, noK).stripCase).toBe("bending_major");
+    expect(withBendingStress(strip, { ...noK, axis: "minor" }).stripCase).toBe("bending_minor");
+    expect(bendingRequest(material, "I-section", strip, noK, section)?.geometry).toMatchObject({ sigma_cr_method: "finite_strip", strip_case: "bending_major" });
+  });
+
+  it("is not offered to a circular hollow section, which keeps B.11", () => {
+    const chs = { ...withSectionType(defaultDeformationForm, "circular hollow section"), sigmaCrMethod: "finite_strip" as const };
+    expect(usesFiniteStrip(chs)).toBe(false);
+    expect(usesFiniteStrip(strip)).toBe(true);
   });
 });

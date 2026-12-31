@@ -2812,6 +2812,38 @@
         ],
         "title": "CriterionOut"
       },
+      "CurveMinimumOut": {
+        "properties": {
+          "half_wavelength": {
+            "type": "number",
+            "title": "Half Wavelength",
+            "description": "[mm]"
+          },
+          "critical_stress": {
+            "type": "number",
+            "title": "Critical Stress",
+            "description": "[N/mm2]"
+          },
+          "scale": {
+            "type": "string",
+            "title": "Scale",
+            "description": "'local scale' or 'distortional or global scale'"
+          },
+          "used": {
+            "type": "boolean",
+            "title": "Used",
+            "description": "True for the minimum taken as sigma_cr,cs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "half_wavelength",
+          "critical_stress",
+          "scale",
+          "used"
+        ],
+        "title": "CurveMinimumOut"
+      },
       "CurvePointOut": {
         "properties": {
           "x": {
@@ -3757,7 +3789,17 @@
                 "type": "null"
               }
             ],
-            "description": "Template: k_sigma of each plate role"
+            "description": "Template: k_sigma of each plate role (plate route only)"
+          },
+          "sigma_cr_method": {
+            "$ref": "#/components/schemas/SigmaCrMethodKey",
+            "description": "Template: sigma_cr,cs from the most slender plate (B.9) or from the finite strip signature curve (B.5.2(2)); a circular hollow section always takes B.11",
+            "default": "plates"
+          },
+          "strip_case": {
+            "$ref": "#/components/schemas/StripCaseKey",
+            "description": "Finite strip: the stresses the section is buckled under (the compression and bending checks set it from their load case)",
+            "default": "compression"
           }
         },
         "type": "object",
@@ -5775,14 +5817,113 @@
         ],
         "title": "ShearCentreOut"
       },
+      "SigmaCrMethodKey": {
+        "type": "string",
+        "enum": [
+          "plates",
+          "finite_strip"
+        ],
+        "title": "SigmaCrMethodKey",
+        "description": "How sigma_cr,cs of a section template is found (B.5.2)."
+      },
       "SigmaCrSourceKey": {
         "type": "string",
         "enum": [
           "plate_b9",
           "chs_b11",
-          "user"
+          "user",
+          "finite_strip"
         ],
         "title": "SigmaCrSourceKey"
+      },
+      "SignatureOut": {
+        "properties": {
+          "load_case": {
+            "type": "string",
+            "title": "Load Case"
+          },
+          "half_wavelengths": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Half Wavelengths",
+            "description": "[mm], log-spaced"
+          },
+          "critical_stresses": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Critical Stresses",
+            "description": "[N/mm2], one per half-wavelength"
+          },
+          "minima": {
+            "items": {
+              "$ref": "#/components/schemas/CurveMinimumOut"
+            },
+            "type": "array",
+            "title": "Minima"
+          },
+          "local_scale_limit": {
+            "type": "number",
+            "title": "Local Scale Limit",
+            "description": "Longest half-wavelength counted as local scale [mm]"
+          },
+          "half_wavelength_cs": {
+            "type": "number",
+            "title": "Half Wavelength Cs",
+            "description": "Half-wavelength of sigma_cr,cs [mm]"
+          },
+          "rule": {
+            "type": "string",
+            "title": "Rule"
+          },
+          "nodes": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Nodes",
+            "description": "The strip model's centreline nodes (y, z) [mm]"
+          },
+          "solver": {
+            "type": "string",
+            "title": "Solver"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "load_case",
+          "half_wavelengths",
+          "critical_stresses",
+          "minima",
+          "local_scale_limit",
+          "half_wavelength_cs",
+          "rule",
+          "nodes",
+          "solver",
+          "notes"
+        ],
+        "title": "SignatureOut",
+        "description": "The finite strip signature curve: sigma_cr against the half-wavelength (B.5.2(2))."
       },
       "SlendernessOut": {
         "properties": {
@@ -5811,6 +5952,17 @@
             },
             "type": "array",
             "title": "Plates"
+          },
+          "signature": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SignatureOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The finite strip route: the signature curve"
           }
         },
         "type": "object",
@@ -6186,6 +6338,16 @@
           "upper"
         ],
         "title": "StrainLimitOut"
+      },
+      "StripCaseKey": {
+        "type": "string",
+        "enum": [
+          "compression",
+          "bending_major",
+          "bending_minor"
+        ],
+        "title": "StripCaseKey",
+        "description": "The stress pattern of the finite strip analysis. The compression and bending checks set it\nfrom their own load case; it is read only by the deformation-capacity endpoint."
       },
       "SummaryCaseOut": {
         "properties": {

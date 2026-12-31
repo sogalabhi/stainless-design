@@ -58,8 +58,8 @@ describe("Help page", () => {
     renderHelp();
     await openTopic("What is not built");
     const body = screen.getByRole("tabpanel");
-    expect(body).toHaveTextContent("Finite strip");
-    expect(body).toHaveTextContent("G/D/L/O");
+    expect(body).toHaveTextContent("Buckling mode split (G/D/L/O)");
+    expect(body).not.toHaveTextContent("The finite strip value is not available"); // built: B.5.2(2) through pyCUFSM
     expect(body).not.toHaveTextContent("Neutral axis at an angle"); // built: the equilibrium axis of an angle (G2)
     expect(body).toHaveTextContent("Member buckling (8.3)");
     expect(body).toHaveTextContent("Shear");

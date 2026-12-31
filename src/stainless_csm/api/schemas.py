@@ -391,6 +391,23 @@ class SigmaCrSourceKey(StrEnum):
     PLATE_B9 = "plate_b9"
     CHS_B11 = "chs_b11"
     USER = "user"
+    FINITE_STRIP = "finite_strip"
+
+
+class SigmaCrMethodKey(StrEnum):
+    """How sigma_cr,cs of a section template is found (B.5.2)."""
+
+    PLATES = "plates"
+    FINITE_STRIP = "finite_strip"
+
+
+class StripCaseKey(StrEnum):
+    """The stress pattern of the finite strip analysis. The compression and bending checks set it
+    from their own load case; it is read only by the deformation-capacity endpoint."""
+
+    COMPRESSION = "compression"
+    BENDING_MAJOR = "bending_major"
+    BENDING_MINOR = "bending_minor"
 
 
 class PlateInput(BaseModel):
@@ -445,7 +462,17 @@ class GeometryInput(BaseModel):
         "not c (0 is sharp)",
     )
     k_sigma: KSigmaInput | None = Field(
-        default=None, description="Template: k_sigma of each plate role"
+        default=None, description="Template: k_sigma of each plate role (plate route only)"
+    )
+    sigma_cr_method: SigmaCrMethodKey = Field(
+        default=SigmaCrMethodKey.PLATES,
+        description="Template: sigma_cr,cs from the most slender plate (B.9) or from the finite "
+        "strip signature curve (B.5.2(2)); a circular hollow section always takes B.11",
+    )
+    strip_case: StripCaseKey = Field(
+        default=StripCaseKey.COMPRESSION,
+        description="Finite strip: the stresses the section is buckled under (the compression "
+        "and bending checks set it from their load case)",
     )
 
 
@@ -478,6 +505,32 @@ class PlateOut(BaseModel):
     )
 
 
+class CurveMinimumOut(BaseModel):
+    half_wavelength: float = Field(description="[mm]")
+    critical_stress: float = Field(description="[N/mm2]")
+    scale: str = Field(description="'local scale' or 'distortional or global scale'")
+    used: bool = Field(description="True for the minimum taken as sigma_cr,cs")
+
+
+class SignatureOut(BaseModel):
+    """The finite strip signature curve: sigma_cr against the half-wavelength (B.5.2(2))."""
+
+    load_case: str
+    half_wavelengths: list[float] = Field(description="[mm], log-spaced")
+    critical_stresses: list[float] = Field(description="[N/mm2], one per half-wavelength")
+    minima: list[CurveMinimumOut]
+    local_scale_limit: float = Field(
+        description="Longest half-wavelength counted as local scale [mm]"
+    )
+    half_wavelength_cs: float = Field(description="Half-wavelength of sigma_cr,cs [mm]")
+    rule: str
+    nodes: list[tuple[float, float]] = Field(
+        description="The strip model's centreline nodes (y, z) [mm]"
+    )
+    solver: str
+    notes: list[str]
+
+
 class SlendernessOut(BaseModel):
     source: SigmaCrSourceKey
     source_label: str
@@ -485,6 +538,9 @@ class SlendernessOut(BaseModel):
     value: float
     governing_label: str
     plates: list[PlateOut]
+    signature: SignatureOut | None = Field(
+        default=None, description="The finite strip route: the signature curve"
+    )
 
 
 class StrainLimitOut(BaseModel):

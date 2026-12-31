@@ -81,6 +81,7 @@ from stainless_csm.csm.slenderness import (
     chs_slenderness,
     direct_slenderness,
     plates_slenderness,
+    strip_slenderness,
 )
 from stainless_csm.csm.stage import StageFrames, with_axial_force, with_resultants
 from stainless_csm.csm.tension import CSMTension, TensionInput, TensionResult
@@ -302,6 +303,21 @@ class GeometryKind(Enum):
     TEMPLATE = "section template (8.2.2(5))"
 
 
+class SigmaCrMethod(Enum):
+    """How σ_cr,cs of a section template is found (B.5.2)."""
+
+    PLATES = "the most slender plate (B.9)"
+    FINITE_STRIP = "finite strip signature curve (B.5.2(2))"
+
+
+class StripCase(Enum):
+    """The stress pattern of the finite strip analysis: the load case it serves."""
+
+    COMPRESSION = "compression"
+    BENDING_MAJOR = "bending, major axis"
+    BENDING_MINOR = "bending, minor axis"
+
+
 @dataclass(frozen=True)
 class GeometryForm:
     """The section as the user describes it. Which fields are used depends on `kind`."""
@@ -324,6 +340,9 @@ class GeometryForm:
     c_stem: float | None = None  # T-section stem flat width: typed, no table draws it
     r_o: float | None = None  # RHS outer corner radius: section properties and drawing only
     k_sigma: Mapping[PlateRole, float] = field(default_factory=dict)  # one input per plate role
+    # a template's σ_cr,cs: the plate route, or the finite strip under the load case's stresses
+    sigma_cr_method: SigmaCrMethod = SigmaCrMethod.PLATES
+    strip_case: StripCase = StripCase.COMPRESSION  # set by the compression and bending checks
 
 
 @dataclass(frozen=True)
@@ -399,6 +418,8 @@ def _template_slenderness(
             chs_slenderness(template.d, template.t, material, nu),
             (),
         )
+    if geometry.sigma_cr_method is SigmaCrMethod.FINITE_STRIP:
+        return SectionFamily.FLAT_PLATES, _strip_slenderness(material, template, geometry, nu), ()
     ks = _require(kind, **{f"k_σ of the {p.label}": geometry.k_sigma.get(p.role) for p in plates})
     elements = [
         PlateElement(p.label, p.c, p.thickness, ks[f"k_σ of the {p.label}"]) for p in plates
@@ -406,11 +427,46 @@ def _template_slenderness(
     return SectionFamily.FLAT_PLATES, plates_slenderness(elements, material, nu), plates
 
 
+def _strip_slenderness(
+    material: Material, template: Template, geometry: GeometryForm, nu: float
+) -> SlendernessResult:
+    """B.5.2(2): σ_cr,cs from the finite strip signature curve of the template, under the
+    stresses of the load case. The solver is loaded only here (NumPy, pyCUFSM)."""
+    from stainless_csm.buckling.signature import run_buckling
+    from stainless_csm.buckling.strip_model import LoadCase
+
+    case = LoadCase[geometry.strip_case.name]
+    result = run_buckling(template, material.elastic_modulus, nu, case)
+    if result.sigma_cr_cs is None:
+        raise NotApplicableError(
+            f"The finite strip gives no σ_cr,cs for this section: {result.no_value_reason}"
+        )
+    return strip_slenderness(result, material)
+
+
+def with_strip_case(deformation: DeformationForm, case: StripCase) -> DeformationForm:
+    """The section under the stresses of a load case, for the finite strip route."""
+    geometry = deformation.geometry
+    if geometry.sigma_cr_method is not SigmaCrMethod.FINITE_STRIP or geometry.strip_case is case:
+        return deformation
+    return replace(deformation, geometry=replace(geometry, strip_case=case))
+
+
+def _bending_strip(axis: BendingAxis | None) -> StripCase:
+    """The finite strip stresses of bending about `axis` (a tube has no axis: B.11 serves it)."""
+    return StripCase.BENDING_MINOR if axis is BendingAxis.MINOR else StripCase.BENDING_MAJOR
+
+
 def _build(
     material: Material, geometry: GeometryForm, poisson: float | None
 ) -> tuple[SectionFamily, SlendernessResult, tuple[TemplatePlate, ...]]:
     if geometry.kind is GeometryKind.TEMPLATE:
         return _template_slenderness(material, geometry, poisson)
+    if geometry.sigma_cr_method is SigmaCrMethod.FINITE_STRIP:
+        raise InvalidSectionError(
+            "The finite strip route needs a section template (a standard shape with its "
+            "dimensions). For plates typed one by one use B.9, or enter a σ_cr,cs."
+        )
     family, result = build_slenderness(material, geometry, poisson)
     return family, result, ()
 
@@ -454,6 +510,8 @@ def run_deformation_capacity(model: CSMBilinearModel, form: DeformationForm) -> 
         )
     elif slenderness.source is SigmaCrSource.CHS_B11:
         notes.append("σ_cr,c from Formula B.11, valid for compression and bending.")
+    elif slenderness.source is SigmaCrSource.FINITE_STRIP and slenderness.buckling is not None:
+        notes.extend(slenderness.buckling.notes)
     if template_plates:
         notes.insert(
             0,
@@ -605,7 +663,8 @@ class CompressionOutcome:
 def run_compression(model: CSMBilinearModel, form: CompressionForm) -> CompressionOutcome:
     """B.5 for the section, then B.6.2. Raises a CSMError for invalid inputs, or NotApplicableError
     when the section is beyond the B.5 slenderness limit."""
-    outcome = run_deformation_capacity(model, form.deformation)
+    deformation = with_strip_case(form.deformation, StripCase.COMPRESSION)
+    outcome = run_deformation_capacity(model, deformation)
     data = CompressionInput(
         model=model, deformation=outcome.capacity, area=form.area, gamma_m0=form.gamma_m0
     )
@@ -1222,7 +1281,9 @@ def run_bending(model: CSMBilinearModel, form: BendingForm) -> BendingOutcome:
     if m_c_rd is None and interpolates(form.lambda_lt):
         m_c_rd_computed = _computed_m_c_rd(model, form, moduli)
         m_c_rd = m_c_rd_computed.value
-    outcome = run_deformation_capacity(model, form.deformation)
+    outcome = run_deformation_capacity(
+        model, with_strip_case(form.deformation, _bending_strip(form.axis))
+    )
     loops = _outline(geometry, form)
     angle_axis = _angle_bending(form, loops)
     circular = outcome.family is SectionFamily.CIRCULAR_HOLLOW
@@ -2169,7 +2230,8 @@ def run_summary(model: CSMBilinearModel, form: SummaryForm) -> SummaryOutcome:
                 compression.custom_links,
             )
         )
-        checks.append(_slenderness_scope(model, compression.deformation, "compression"))
+        squeezed = with_strip_case(compression.deformation, StripCase.COMPRESSION)
+        checks.append(_slenderness_scope(model, squeezed, "compression"))
 
     if not form.bending:
         cases.append(_waiting("bending"))
@@ -2200,7 +2262,8 @@ def run_summary(model: CSMBilinearModel, form: SummaryForm) -> SummaryOutcome:
                 bending.custom_nodes, bending.custom_links,
             )
         )  # fmt: skip
-        checks.append(_slenderness_scope(model, bending.deformation, key))
+        bent = with_strip_case(bending.deformation, _bending_strip(bending.axis))
+        checks.append(_slenderness_scope(model, bent, key))
         checks.append(check_lateral_torsional(bending.lambda_lt, key))
 
     if form.combined is None:
@@ -2233,7 +2296,8 @@ def run_summary(model: CSMBilinearModel, form: SummaryForm) -> SummaryOutcome:
                 combined.custom_nodes, combined.custom_links,
             )
         )  # fmt: skip
-        checks.append(_slenderness_scope(model, combined.compression, "combined"))
+        squeezed = with_strip_case(combined.compression, StripCase.COMPRESSION)
+        checks.append(_slenderness_scope(model, squeezed, "combined"))
         axes = (
             (combined.bending_y, combined.m_y_ed),
             (combined.bending_z, combined.m_z_ed),

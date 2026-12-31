@@ -481,7 +481,7 @@
       "symbol": "σ_cr,cs",
       "latex": "\\sigma_{cr,cs}",
       "name": "Section buckling stress",
-      "meaning": "Elastic critical local buckling stress of the full cross-section; here the most slender plate.",
+      "meaning": "Elastic critical local buckling stress of the full cross-section: the most slender plate (B.9) or the finite strip signature curve.",
       "unit": "N/mm²",
       "clause": "B.5.2",
       "topics": [
@@ -489,7 +489,23 @@
         "compression",
         "bending"
       ],
-      "detail": "σ_cr,cs is the elastic local buckling stress of the whole cross-section. In this tool it is conservatively taken as the lowest σ_cr,p of the plates, which is the most slender plate, because that plate buckles first and drags the section with it. You may also type a value from your own analysis.",
+      "detail": "σ_cr,cs is the elastic local buckling stress of the whole cross-section. By default it is conservatively taken as the lowest σ_cr,p of the plates, the most slender plate, because that plate buckles first and drags the section with it. For a standard shape you may instead choose the finite strip (B.5.2(2)): the whole section is buckled and σ_cr,cs is the first local-scale minimum of its signature curve, which counts the restraint the plates give each other. You may also type a value from your own analysis.",
+      "diagram": "section"
+    },
+    {
+      "group": "Slenderness and the base curve (B.5)",
+      "symbol": "ℓ_cr,cs",
+      "latex": "\\ell_{cr,cs}",
+      "name": "Half-wavelength of σ_cr,cs",
+      "meaning": "Half-wavelength at which the finite strip signature curve has the minimum taken as σ_cr,cs.",
+      "unit": "mm",
+      "clause": "B.5.2(2)",
+      "topics": [
+        "deformation",
+        "compression",
+        "bending"
+      ],
+      "detail": "A finite strip analysis buckles a long length of the section into sine waves of one half-wavelength at a time and gives the critical stress for each: the signature curve. Its first minimum whose half-wavelength is no more than three times the widest plate is taken as the local buckling stress σ_cr,cs; ℓ_cr,cs is where that minimum lies. No split into local, distortional and global modes is made, so the scale of a minimum is judged by its half-wavelength only.",
       "diagram": "section"
     },
     {

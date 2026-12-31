@@ -205,6 +205,23 @@ export function SectionInputs({ inputs, update, propertiesState, engine }: Secti
           onChange={(fabrication) => setForm((f) => ({ ...f, fabrication }))}
         />
       ) : null}
+      {shape !== null && shape !== CIRCULAR && form.kind === "template" ? (
+        <SelectInput
+          fieldKey="sigmaCrMethod"
+          name="σ_cr,cs from"
+          value={form.sigmaCrMethod}
+          options={[
+            { value: "plates", label: "Most slender plate, k_σ typed (B.9)" },
+            { value: "finite_strip", label: "Finite strip of the whole section" },
+          ]}
+          onChange={(method) => setForm((f) => ({ ...f, sigmaCrMethod: method ?? "plates" }))}
+          note={
+            form.sigmaCrMethod === "finite_strip" ? (
+              <Source>B.5.2(2): the first local minimum of the signature curve. The plates hold each other back, so no k_σ is typed.</Source>
+            ) : null
+          }
+        />
+      ) : null}
       {fields.map((field) => (
         <NumInput
           key={field.key}

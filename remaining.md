@@ -17,8 +17,9 @@ pre-filled.
 4. **B.6.4.2 and B.6.4.3: combined loading, I-sections** (B.25 to B.27) **and circular hollow sections**
    (B.28, B.29).
 5. **Biaxial bending (N, M_y, M_z).** Not now, but it has to fit: strain then depends on both y and z.
-6. **B.5.2(2): numerical elastic buckling stress** by finite strip, with the buckling mode shares (global,
-   distortional, local, other).
+6. **B.5.2(2): numerical elastic buckling stress** by finite strip. Done 2026-12-31: signature curve and
+   σ_cr,cs in the engine, the API and the website. The buckling mode shares (global, distortional, local,
+   other) are not built: pyCUFSM's mode split failed its checks and the signature curve alone was chosen.
 7. **B.1 to B.3: applicability checks and the overall summary** of the section and its resistances.
 8. **Serviceability deflection (clause 9.2).** Formulae 9.1 and 9.2, Table 9.1, only if displacements are
    wanted.

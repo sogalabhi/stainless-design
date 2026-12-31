@@ -1,6 +1,6 @@
 """Engine objects to response schemas."""
 
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from stainless_csm import formatting as fmt
 from stainless_csm import services
@@ -41,6 +41,9 @@ _PRODUCTS = {
     s.ColdFormedProductKey.RHS: ColdFormedProduct.RHS,
     s.ColdFormedProductKey.CHS: ColdFormedProduct.CHS,
 }
+
+if TYPE_CHECKING:  # the solver (NumPy, pyCUFSM) loads only when a finite strip runs
+    from stainless_csm.buckling.signature import BucklingResult
 
 
 def _cold_formed_form(data: s.ColdFormedInput | None) -> services.ColdFormedForm | None:
@@ -285,6 +288,8 @@ def geometry_form(g: s.GeometryInput) -> services.GeometryForm:
         c_stem=g.c_stem,
         r_o=g.r_o,
         k_sigma=k_sigma,
+        sigma_cr_method=services.SigmaCrMethod[g.sigma_cr_method.name],
+        strip_case=services.StripCase[g.strip_case.name],
     )
 
 
@@ -315,6 +320,30 @@ def slenderness_out(
         value=result.slenderness,
         governing_label=result.governing_label,
         plates=plates,
+        signature=None if result.buckling is None else _signature(result.buckling),
+    )
+
+
+def _signature(b: "BucklingResult") -> s.SignatureOut:
+    return s.SignatureOut(
+        load_case=b.load_case.value,
+        half_wavelengths=list(b.half_wavelengths),
+        critical_stresses=list(b.critical_stresses),
+        minima=[
+            s.CurveMinimumOut(
+                half_wavelength=m.half_wavelength,
+                critical_stress=m.critical_stress,
+                scale=m.scale.value,
+                used=m.half_wavelength == b.half_wavelength_cs,
+            )
+            for m in b.minima
+        ],
+        local_scale_limit=b.local_scale_limit,
+        half_wavelength_cs=b.half_wavelength_cs or 0.0,
+        rule=b.rule or "",
+        nodes=[(y, z) for y, z in b.nodes],
+        solver=f"{b.solver} {b.solver_version}",
+        notes=list(b.notes),
     )
 
 

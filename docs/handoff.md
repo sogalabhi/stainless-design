@@ -15,7 +15,7 @@ Plan and order: `docs/csm-completion-plan.md` (revised order table). Audit: `doc
 | 3 Review items | done (c9e2d9c); open questions in `docs/csm-review-items.md`, defaults taken (no change) |
 | 4 **G5** M_c,Rd from 8.2.4 for B.18 (move classification and effective widths from `comparison/en_normal.py` into the main package, keep the comparison tests green) and **G3** cold-formed f_ya, f_ua (5.1.2.3 Tables 5.3, 5.4) | **NOT DONE**: agent abbfee4774d7e6dc7 was stopped by the limit; it left no tracked changes. Restart from the brief in this session's history (see csm-completion-plan.md) |
 | 5 **G2** equilibrium axis for angles (B.6.3.3(3)) | not started |
-| 6b Wire the finite strip into services and API (`SigmaCrSource.FINITE_STRIP` in `csm/slenderness.py`, a `finite_strip` route for B.5, B.6.2, B.6.3, `POST /api/v1/buckling`; map `buckling.LoadCase` to `BendingAxis`) | not started |
+| 6b Wire the finite strip into services and API (`SigmaCrSource.FINITE_STRIP` in `csm/slenderness.py`, a `finite_strip` route for B.5, B.6.2, B.6.3; map `buckling.LoadCase` to `BendingAxis`) | done 2026-12-31: `geometry.sigma_cr_method` / `strip_case`, `slenderness.signature` in the responses; web: Section step choice, Signature curve chart. No separate `POST /api/v1/buckling` (the curve rides on the B.5 responses) |
 | 7 Independent checks, three runs (B.6.1/B.6.2, B.6.3, B.6.4 + 7.4.3.5), then fixes. Fresh agent works from the standard WITHOUT opening the engine, as done for IS 800 (`docs/comparison/is800-independent-check.md`). Also test the T-section compression minimum (318 mm) which may be flexural-torsional | not started |
 | 8 Regenerate `apps/web/openapi.json` and `src/api/schema.d.ts` (`src/stainless_csm/api/export_openapi.py`, then the web typegen), full suite, merge to main (push only if asked) | not started; generated files are stale since 7.4.3.5/deflection/G6/G7 |
 
@@ -53,7 +53,7 @@ comparison may return later as a separate topic; do not delete anything.
 
 ## Where things stand
 
-- **Backend:** every CSM clause of EN 1993-1-4:2025 is built except the finite strip route (deferred). 7.4.3.5 is
+- **Backend:** every CSM clause of EN 1993-1-4:2025 is built, the finite strip route of B.5.2(2) included (no G/D/L/O split). 7.4.3.5 is
   committed with its glossary, input help and README rows. About 1,300 engine tests, 450 web tests.
 - **Comparison, mild steel (IS 800:2026) against stainless (EN 1993-1-4:2025)** is for the paper and the deck only:
   no UI, no API. Decisions in `docs/comparison-plan.md` section 0, full spec in `docs/comparison/study-spec.md`.

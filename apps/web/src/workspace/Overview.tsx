@@ -7,12 +7,22 @@ import { inputRows } from "./overviewData";
 import { useHints, useRuns } from "./queries";
 import { missingBySection, needsNeutralAxis } from "./requests";
 import { formatPercentOne } from "../lib/format";
+import { usesFiniteStrip, type DeformationFormState } from "../lib/geometry";
 import { headlineOf, notesFor, pathOf, SCOPE_WORDS, scopeFor, type ScopeLine } from "./resultData";
 import { WorkingRows } from "./Drawer";
 import { CaseBar, TopBar } from "./TopBar";
 import { useCase, type CaseView } from "./useCase";
 
-export const FINITE_STRIP_NOTE = "σ_cr,cs is from the plate formula B.9; the finite strip value is not available in this website.";
+export const PLATE_NOTE = "σ_cr,cs is from the plate formula B.9, for the most slender plate.";
+export const FINITE_STRIP_NOTE =
+  "σ_cr,cs is from the finite strip signature curve, its first local-scale minimum (B.5.2(2)); the buckling modes are not split into global, distortional and local (G/D/L/O).";
+
+/** Where σ_cr,cs of this section comes from: always said in the notes. */
+export function sigmaCrNote(form: DeformationFormState): string {
+  if (form.kind === "chs") return "σ_cr,cs is from Formula B.11 for the circular hollow section.";
+  if (form.kind === "sigma_cr") return "σ_cr,cs is typed by the user.";
+  return usesFiniteStrip(form) ? FINITE_STRIP_NOTE : PLATE_NOTE;
+}
 export const MID_DISTANCE_NOTE = "Mid-distance approximation of B.6.3.3(3) used.";
 
 const today = () => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" }).format(new Date());
@@ -135,7 +145,8 @@ export function Overview({ project }: { project: Project }) {
 
   const engineNotes = LOAD_CASES.flatMap((lc) => notesFor(cases[lc].data, cases[lc].summaryCase, cases[lc].summary)).filter((n, i, all) => all.indexOf(n) === i);
   const usesAxis = needsNeutralAxis(project.inputs, hints);
-  const notes = [FINITE_STRIP_NOTE, ...(usesAxis ? [MID_DISTANCE_NOTE] : []), ...engineNotes.filter((n) => n !== FINITE_STRIP_NOTE && n !== MID_DISTANCE_NOTE)];
+  const sourceNote = sigmaCrNote(project.inputs.deformation);
+  const notes = [sourceNote, ...(usesAxis ? [MID_DISTANCE_NOTE] : []), ...engineNotes.filter((n) => n !== sourceNote && n !== MID_DISTANCE_NOTE)];
   const computed = LOAD_CASES.filter((lc) => (cases[lc].data?.trace ?? []).length > 0);
 
   return (

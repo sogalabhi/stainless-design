@@ -2,7 +2,8 @@
 
 Units: N, mm, N/mm². The conservative route is used for sigma_cr,cs: the most slender plate
 (B.9) for sections of flat plates, or Formula B.11 for circular hollow sections. A numerically
-determined sigma_cr,cs (B.5.2(2)) can be entered directly.
+determined sigma_cr,cs (B.5.2(2)) can be entered directly, or taken from the finite strip signature
+curve of a section template (`stainless_csm.buckling`, `strip_slenderness`).
 
 Nothing from outside Annex B is assumed: Poisson's ratio and each plate's buckling factor
 k_sigma are inputs.
@@ -12,6 +13,7 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import Enum
+from typing import TYPE_CHECKING
 
 from stainless_csm.core import units
 from stainless_csm.core.errors import InvalidSectionError
@@ -19,11 +21,15 @@ from stainless_csm.core.latex import tex, text_tex
 from stainless_csm.core.trace import CalcStep, CalcTrace, Source, code, user_input
 from stainless_csm.materials.material import Material
 
+if TYPE_CHECKING:
+    from stainless_csm.buckling.signature import BucklingResult
+
 
 class SigmaCrSource(Enum):
     PLATE_B9 = "most slender plate (B.9)"
     CHS_B11 = "circular hollow section (B.11)"
     USER = "numerical value entered (B.5.2(2))"
+    FINITE_STRIP = "finite strip signature curve (B.5.2(2))"
 
 
 def _require_poisson(poisson: float) -> None:
@@ -74,6 +80,7 @@ class SlendernessResult:
     governing_label: str
     plates: tuple[PlateCheck, ...]
     trace: CalcTrace
+    buckling: "BucklingResult | None" = None  # the signature curve, finite strip route only
 
 
 def plate_critical_stress(plate: PlateElement, elastic_modulus: float, poisson: float) -> float:
@@ -317,3 +324,44 @@ def direct_slenderness(sigma_cr_cs: float, material: Material) -> SlendernessRes
         ]
     )
     return SlendernessResult(SigmaCrSource.USER, sigma_cr_cs, lam, "entered value", (), trace)
+
+
+def strip_slenderness(buckling: "BucklingResult", material: Material) -> SlendernessResult:
+    """B.5.2(2) with sigma_cr,cs from the finite strip signature curve, then Formula B.8.
+
+    `buckling` must carry a value (its first local-scale minimum); the caller says why when it
+    has none.
+    """
+    sigma_cr_cs = buckling.sigma_cr_cs
+    if sigma_cr_cs is None:
+        raise ValueError("the signature curve has no local-scale minimum")
+    lam = math.sqrt(material.fy / sigma_cr_cs)
+    trace = CalcTrace(buckling.trace.steps)
+    trace.add(
+        _step(
+            "λ_p,cs",
+            "relative cross-section slenderness (Formula B.8)",
+            "B.5.2",
+            "√(f_y / σ_cr,cs)",
+            f"√({material.fy:g} / {sigma_cr_cs:.6g})",
+            lam,
+            units.DIMENSIONLESS,
+            tex(
+                r"\bar\lambda_{p,cs} = \sqrt{\frac{f_y}{\sigma_{cr,cs}}} = "
+                r"\sqrt{\frac{<fy>}{<s>}} = <v>",
+                fy=material.fy,
+                s=sigma_cr_cs,
+                v=lam,
+            ),
+            code("B.5.2(1), Formula (B.8)"),
+        )
+    )
+    return SlendernessResult(
+        SigmaCrSource.FINITE_STRIP,
+        sigma_cr_cs,
+        lam,
+        "finite strip",
+        (),
+        trace,
+        buckling=buckling,
+    )

@@ -101,7 +101,7 @@ describe("Overview", () => {
   it("always says where σ_cr,cs comes from, and mentions the B.6.3.3 approximation only when the axis is used", async () => {
     const first = mount(completeInputs());
     const notes = screen.getByRole("heading", { name: "Notes" }).closest("section")!;
-    expect(notes).toHaveTextContent("σcr,cs is from the plate formula B.9; the finite strip value is not available in this website");
+    expect(notes).toHaveTextContent("σcr,cs is from the plate formula B.9, for the most slender plate");
     expect(notes).not.toHaveTextContent(/mid-distance approximation/i);
     first.unmount();
     const inputs = completeInputs();

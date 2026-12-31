@@ -1394,6 +1394,29 @@ export interface components {
              */
             satisfied: boolean;
         };
+        /** CurveMinimumOut */
+        CurveMinimumOut: {
+            /**
+             * Half Wavelength
+             * @description [mm]
+             */
+            half_wavelength: number;
+            /**
+             * Critical Stress
+             * @description [N/mm2]
+             */
+            critical_stress: number;
+            /**
+             * Scale
+             * @description 'local scale' or 'distortional or global scale'
+             */
+            scale: string;
+            /**
+             * Used
+             * @description True for the minimum taken as sigma_cr,cs
+             */
+            used: boolean;
+        };
         /** CurvePointOut */
         CurvePointOut: {
             /** X */
@@ -1859,8 +1882,18 @@ export interface components {
              * @description Template RHS: outer corner radius r_o [mm]; properties and drawing only, not c (0 is sharp)
              */
             r_o?: number | null;
-            /** @description Template: k_sigma of each plate role */
+            /** @description Template: k_sigma of each plate role (plate route only) */
             k_sigma?: components["schemas"]["KSigmaInput"] | null;
+            /**
+             * @description Template: sigma_cr,cs from the most slender plate (B.9) or from the finite strip signature curve (B.5.2(2)); a circular hollow section always takes B.11
+             * @default plates
+             */
+            sigma_cr_method?: components["schemas"]["SigmaCrMethodKey"];
+            /**
+             * @description Finite strip: the stresses the section is buckled under (the compression and bending checks set it from their load case)
+             * @default compression
+             */
+            strip_case?: components["schemas"]["StripCaseKey"];
         };
         /**
          * GeometryKindKey
@@ -2796,10 +2829,60 @@ export interface components {
             note: string;
         };
         /**
+         * SigmaCrMethodKey
+         * @description How sigma_cr,cs of a section template is found (B.5.2).
+         * @enum {string}
+         */
+        SigmaCrMethodKey: "plates" | "finite_strip";
+        /**
          * SigmaCrSourceKey
          * @enum {string}
          */
-        SigmaCrSourceKey: "plate_b9" | "chs_b11" | "user";
+        SigmaCrSourceKey: "plate_b9" | "chs_b11" | "user" | "finite_strip";
+        /**
+         * SignatureOut
+         * @description The finite strip signature curve: sigma_cr against the half-wavelength (B.5.2(2)).
+         */
+        SignatureOut: {
+            /** Load Case */
+            load_case: string;
+            /**
+             * Half Wavelengths
+             * @description [mm], log-spaced
+             */
+            half_wavelengths: number[];
+            /**
+             * Critical Stresses
+             * @description [N/mm2], one per half-wavelength
+             */
+            critical_stresses: number[];
+            /** Minima */
+            minima: components["schemas"]["CurveMinimumOut"][];
+            /**
+             * Local Scale Limit
+             * @description Longest half-wavelength counted as local scale [mm]
+             */
+            local_scale_limit: number;
+            /**
+             * Half Wavelength Cs
+             * @description Half-wavelength of sigma_cr,cs [mm]
+             */
+            half_wavelength_cs: number;
+            /** Rule */
+            rule: string;
+            /**
+             * Nodes
+             * @description The strip model's centreline nodes (y, z) [mm]
+             */
+            nodes: [
+                number,
+                number
+            ][];
+            /** Solver */
+            solver: string;
+            /** Notes */
+            notes: string[];
+        };
         /** SlendernessOut */
         SlendernessOut: {
             source: components["schemas"]["SigmaCrSourceKey"];
@@ -2813,6 +2896,8 @@ export interface components {
             governing_label: string;
             /** Plates */
             plates: components["schemas"]["PlateOut"][];
+            /** @description The finite strip route: the signature curve */
+            signature?: components["schemas"]["SignatureOut"] | null;
         };
         /**
          * SourceKind
@@ -2995,6 +3080,13 @@ export interface components {
             /** Upper */
             upper: number;
         };
+        /**
+         * StripCaseKey
+         * @description The stress pattern of the finite strip analysis. The compression and bending checks set it
+         *     from their own load case; it is read only by the deformation-capacity endpoint.
+         * @enum {string}
+         */
+        StripCaseKey: "compression" | "bending_major" | "bending_minor";
         /** SummaryCaseOut */
         SummaryCaseOut: {
             /**

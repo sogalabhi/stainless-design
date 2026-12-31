@@ -9,11 +9,11 @@ import {
   CIRCULAR,
   customPropertiesRequest,
   deformationRequest,
+  kSigmaRoles,
   missingDeformationItems,
   type DeformationFormState,
 } from "./geometry";
 import { uniqueItems, type MissingItem } from "./inputs";
-import { plateRoles } from "./sectionTemplates";
 import type { TensionFormState } from "./tension";
 
 /**
@@ -73,10 +73,8 @@ export function axisItems(prefix: string, axisName: string, form: BendingFormSta
   if (form.wEl === null) missing.push(own("W_el", "wEl"));
   if (form.wPl === null) missing.push(own("W_pl", "wPl"));
   if (form.lambdaLT === null) missing.push(own("λ_LT", "lambdaLT"));
-  if (deformation.kind === "template") {
-    for (const plate of plateRoles(deformation.shape, deformation.fabrication)) {
-      if (form.kSigma[plate.role] === null) missing.push(own(`k_σ of the ${plate.name.toLowerCase()} in bending`, `kSigmaB-${plate.role}`));
-    }
+  for (const plate of kSigmaRoles(deformation)) {
+    if (form.kSigma[plate.role] === null) missing.push(own(`k_σ of the ${plate.name.toLowerCase()} in bending`, `kSigmaB-${plate.role}`));
   }
   if (deformation.kind === "plates") {
     for (const row of deformation.plates) {

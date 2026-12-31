@@ -158,9 +158,11 @@ function NotBuilt() {
         <p>These parts of Annex B or of its method are not in this website. Where one affects a result, the result says so.</p>
         <ul className="plain">
           <li>
-            <strong>Finite strip <Sym text="σ_cr,cs" />.</strong> <Sym text="σ_cr,cs" /> comes from the plate formula B.9, or from a
-            value you type. The finite strip value is not available in this website, and neither is the split of the buckling
-            mode into global, distortional, local and other modes (G/D/L/O).
+            <strong>Buckling mode split (G/D/L/O).</strong> The finite strip finds <Sym text="σ_cr,cs" /> as the first minimum of the
+            signature curve whose half-wavelength is local in scale. The buckled shape is not split into global, distortional,
+            local and other modes, so a minimum is judged by its half-wavelength only. The finite strip is offered for the
+            standard shapes in compression and in bending about an axis of symmetry. Bending about any other axis (a channel
+            about z-z, a T-section about y-y, an angle) is refused, and a section of nodes and links takes B.9 plate by plate.
           </li>
           <li>
             <strong>Member buckling (8.3).</strong> Every resistance is a cross-section resistance. Flexural, torsional and

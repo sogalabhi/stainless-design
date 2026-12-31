@@ -2,12 +2,13 @@ import type { BendingAxisKey, BendingRequest, DeformationRequest, DesignAxisMeth
 import {
   CIRCULAR,
   deformationRequest,
+  kSigmaRoles,
   missingDeformationItems,
   type DeformationFormState,
   customPropertiesRequest,
 } from "./geometry";
 import type { MissingItem } from "./inputs";
-import { plateRoles, type PlateRoleKey } from "./sectionTemplates";
+import type { PlateRoleKey } from "./sectionTemplates";
 import type { TensionFormState } from "./tension";
 
 /**
@@ -79,6 +80,7 @@ export function withBendingStress(
 ): DeformationFormState {
   return {
     ...deformation,
+    stripCase: bending.axis === "minor" ? "bending_minor" : "bending_major",
     kSigma: bending.kSigma,
     sigmaCr: bending.sigmaCr,
     plates: deformation.plates.map((row) => ({ ...row, kSigma: bending.plateKSigma[row.id] ?? null })),
@@ -110,11 +112,9 @@ export function missingBendingItems(
   if (bending.wEl === null) missing.push(own("W_el", "wEl"));
   if (bending.wPl === null) missing.push(own("W_pl", "wPl"));
   if (bending.lambdaLT === null) missing.push(own("λ_LT", "lambdaLT"));
-  if (deformation.kind === "template") {
-    for (const plate of plateRoles(deformation.shape, deformation.fabrication)) {
-      if (bending.kSigma[plate.role] === null) {
-        missing.push(own(`k_σ of the ${plate.name.toLowerCase()} in bending`, `kSigmaB-${plate.role}`));
-      }
+  for (const plate of kSigmaRoles(deformation)) {
+    if (bending.kSigma[plate.role] === null) {
+      missing.push(own(`k_σ of the ${plate.name.toLowerCase()} in bending`, `kSigmaB-${plate.role}`));
     }
   }
   if (deformation.kind === "plates") {

@@ -6,6 +6,8 @@ import type {
   GeometryKindKey,
   SectionPropertiesRequest,
   SectionType,
+  SigmaCrMethodKey,
+  StripCaseKey,
 } from "../api/types";
 import type { MissingItem } from "./inputs";
 import {
@@ -78,6 +80,8 @@ export type DeformationFormState = {
   cStem: number | null;
   rO: number | null; // RHS outer corner radius: section properties and drawing only, never c
   kSigma: Record<PlateRoleKey, number | null>; // one input per plate role (template route)
+  sigmaCrMethod: SigmaCrMethodKey; // template route: the most slender plate (B.9) or the finite strip (B.5.2(2))
+  stripCase: StripCaseKey; // finite strip: the stresses it is buckled under; set from the load case, never typed
   plates: PlateRow[]; // custom route: derived from `nodes` and `links`
   nodes: NodeRow[];
   links: LinkRow[];
@@ -103,6 +107,8 @@ export const defaultDeformationForm: DeformationFormState = {
   cStem: null,
   rO: null,
   kSigma: { web: null, flange: null, stem: null, leg: null },
+  sigmaCrMethod: "plates",
+  stripCase: "compression",
   plates: [{ id: 1, label: "link 1", width: null, thickness: null, kSigma: null }],
   nodes: [{ uid: 1, id: 1, x: null, y: null }],
   links: [{ uid: 1, label: "link 1", from: null, to: null, thickness: null, kSigma: null }],
@@ -159,6 +165,19 @@ export function dimsOf(form: DeformationFormState): SketchDims {
   };
 }
 
+/**
+ * B.5.2(2): σ_cr,cs from the finite strip signature curve of the whole section, in place of the most
+ * slender plate. Offered for the templates; a circular hollow section always takes B.11.
+ */
+export function usesFiniteStrip(form: DeformationFormState): boolean {
+  return form.kind === "template" && form.shape !== CIRCULAR && form.sigmaCrMethod === "finite_strip";
+}
+
+/** The plates whose k_σ is typed: every plate role of the template, none when the finite strip finds σ_cr,cs. */
+export function kSigmaRoles(form: DeformationFormState) {
+  return form.kind === "template" && !usesFiniteStrip(form) ? plateRoles(form.shape, form.fabrication) : [];
+}
+
 /** Whether the section dimensions are asked for: the template route and the tube route. */
 export function usesDimensions(form: DeformationFormState): boolean {
   return form.kind === "template" || form.kind === "chs";
@@ -189,8 +208,8 @@ export function missingDeformationItems(form: DeformationFormState, withStressPa
   }
   if (form.omega === null) missing.push(item("Ω", "omega"));
   if (form.kind !== "sigma_cr" && form.poissonRatio === null) missing.push(item("ν", "nu"));
-  if (form.kind === "template" && withStressPattern) {
-    for (const plate of plateRoles(form.shape, form.fabrication)) {
+  if (withStressPattern) {
+    for (const plate of kSigmaRoles(form)) {
       if (form.kSigma[plate.role] === null) {
         missing.push(item(`k_σ of the ${plate.name.toLowerCase()}`, `kSigma-${plate.role}`));
       }
@@ -237,6 +256,11 @@ function geometryInput(form: DeformationFormState): GeometryInput {
         else if (field.key === "tf") geometry.t_f = value;
         else if (field.key === "cStem") geometry.c_stem = value;
         else geometry[field.key as "h" | "b" | "t" | "d" | "r" | "s"] = value;
+      }
+      if (usesFiniteStrip(form)) {
+        geometry.sigma_cr_method = "finite_strip";
+        geometry.strip_case = form.stripCase;
+        return geometry;
       }
       const kSigma: NonNullable<GeometryInput["k_sigma"]> = {};
       for (const plate of plateRoles(form.shape, form.fabrication)) kSigma[plate.role] = form.kSigma[plate.role];

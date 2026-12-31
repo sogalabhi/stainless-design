@@ -2,12 +2,13 @@ import { formatFixed } from "../lib/format";
 import type { DeformationResponse } from "../api/types";
 import type { LoadCase, Project } from "../workspace/model";
 import { useBaseCurve } from "../workspace/queries";
-import { useId } from "react";
+import { useId, useState } from "react";
 import { niceCeil, path, tracePoints, yAt, type Pt } from "./chart";
 import { svgSymbols } from "./svgText";
 import { both, useChartHover } from "./hover";
 import { scales, ticksIn, useChartZoom, ZoomBox, ZoomTools } from "./zoom";
 import { renderSymbols } from "../components/Symbols";
+import { SignatureChart } from "./SignatureChart";
 
 const W = 960;
 const H = 440;
@@ -136,16 +137,26 @@ export function SlendernessChart({ answer, zoomable = false }: { answer: Deforma
 /** How far the section may strain: the base curve of B.6 and B.7 with this section's point, the cap and the branch it sits on. */
 export function SlendernessView({ project, loadCase }: { project: Project; loadCase: Exclude<LoadCase, "tension" | "combined"> }) {
   const query = useBaseCurve(project.inputs, loadCase);
+  const [showSignature, setShowSignature] = useState(false);
   const answer = query.data;
   if (!answer) {
     return <p className="canvas-note">{query.isError ? query.error.message : "The curve appears once the section and the factors are given."}</p>;
   }
+  // the finite strip route also returns the signature curve σ_cr,cs was read from
+  const signature = answer.slenderness.signature ?? null;
+  const signatureShown = signature !== null && showSignature;
   return (
     <div className="chart-view slenderness-view">
       <div className="chart-tools">
-        <span className="chart-title">Allowed strain against slenderness</span>
+        <span className="chart-title">{signatureShown ? "Critical stress against half-wavelength" : "Allowed strain against slenderness"}</span>
+        {signature ? (
+          <div className="segmented" role="group" aria-label="Curve shown">
+            <button type="button" aria-pressed={!signatureShown} onClick={() => setShowSignature(false)}>Base curve</button>
+            <button type="button" aria-pressed={signatureShown} onClick={() => setShowSignature(true)}>Signature curve</button>
+          </div>
+        ) : null}
       </div>
-      <SlendernessChart answer={answer} zoomable />
+      {signatureShown ? <SignatureChart signature={signature} zoomable /> : <SlendernessChart answer={answer} zoomable />}
     </div>
   );
 }

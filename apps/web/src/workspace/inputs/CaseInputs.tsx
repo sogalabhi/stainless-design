@@ -2,8 +2,7 @@ import { useContext } from "react";
 import type { DesignAxisMethodKey, MemberTypeKey } from "../../api/types";
 import { asksForAxis, needsMcRd, type BendingFormState } from "../../lib/bending";
 import { COMBINED_SHAPES, isIBeam, type CombinedFormState } from "../../lib/combined";
-import { CIRCULAR, type DeformationFormState } from "../../lib/geometry";
-import { plateRoles } from "../../lib/sectionTemplates";
+import { CIRCULAR, kSigmaRoles, usesFiniteStrip, type DeformationFormState } from "../../lib/geometry";
 import { needsNeutralAxis } from "../requests";
 import { useHints, useMemberTypes } from "../queries";
 import type { Inputs } from "../model";
@@ -36,7 +35,7 @@ export function TensionInputs({ inputs, update }: { inputs: Inputs; update: Upda
 export function CompressionInputs({ inputs, update }: { inputs: Inputs; update: Update }) {
   const ref = useContext(GeometryRefContext);
   const { deformation, tension } = inputs;
-  const roles = deformation.kind === "template" ? plateRoles(deformation.shape, deformation.fabrication) : [];
+  const roles = kSigmaRoles(deformation);
   return (
     <>
       <NumInput
@@ -65,6 +64,7 @@ export function CompressionInputs({ inputs, update }: { inputs: Inputs; update: 
         <NumInput fieldKey="sigmaCr" name="σ_cr,cs" unit="N/mm²" step={10} value={deformation.sigmaCr} onChange={(sigmaCr) => update((i) => ({ ...i, deformation: { ...i.deformation, sigmaCr } }))} />
       ) : null}
       {deformation.kind === "chs" ? <Hint>A circular hollow section needs no k_σ: B.11 uses the diameter and the thickness.</Hint> : null}
+      {usesFiniteStrip(deformation) ? <Hint>No k_σ is typed: the finite strip buckles the whole section and finds σ_cr,cs (Section step).</Hint> : null}
     </>
   );
 }
@@ -89,7 +89,7 @@ export function AxisFields({
   withDirection?: boolean;
 }) {
   const ref = useContext(GeometryRefContext);
-  const roles = deformation.kind === "template" ? plateRoles(deformation.shape, deformation.fabrication) : [];
+  const roles = kSigmaRoles(deformation);
   const set = (patch: Partial<BendingFormState>) => onChange((f) => ({ ...f, ...patch }));
   const where = axisName ? ` about ${axisName}` : "";
   return (
@@ -229,7 +229,7 @@ export function CombinedInputs({ inputs, update }: { inputs: Inputs; update: Upd
   const shape = deformation.shape;
   const set = (patch: Partial<CombinedFormState>) => update((i) => ({ ...i, combined: { ...i.combined, ...patch } }));
   const tube = shape === CIRCULAR;
-  const roles = deformation.kind === "template" ? plateRoles(deformation.shape, deformation.fabrication) : [];
+  const roles = kSigmaRoles(deformation);
   const yLoaded = (combined.myEd ?? 0) !== 0;
   const zLoaded = (combined.mzEd ?? 0) !== 0;
   const tubeMoment = combined.tubeMoment === "single" ? combined.mEd : combined.myEd !== null && combined.mzEd !== null ? Math.hypot(combined.myEd, combined.mzEd) : null;

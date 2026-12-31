@@ -16,7 +16,7 @@ Internal units are always **N, mm, N/mm²**. Conversion to kN happens only when 
 | decision path | not a clause: the "which rule applies?" map (docs/ui-redesign-plan.md, 2a) | implemented: every result of tension, compression, bending and combined carries `decision_path`, a list of plain questions with the answer, clause and source (for example "Is the beam braced against twisting? λ_LT = 0.3" → "Partly: 0.2 < λ_LT ≤ 0.4, so the gain is reduced" → B.6.3.1(2), B.18), built by the engine from the branch it took and never re-derived by a front end. The summary carries them per case |
 | B.4 | Material model: Formulas B.4, B.5, Table B.1, Figure B.1 | implemented |
 | B.5.1 | Base curves, Formulas B.6 (flat plates) and B.7 (circular hollow sections), with the Ω cap | implemented |
-| B.5.2 | Slenderness, Formulas B.8 to B.11 | implemented, conservative route (most slender plate); plates, circular hollow sections, or a numerical σ_cr,cs |
+| B.5.2 | Slenderness, Formulas B.8 to B.11 | implemented, conservative route (most slender plate); plates, circular hollow sections, or a numerical σ_cr,cs. B.5.2(2) numerical route: for a section template, `geometry.sigma_cr_method` "finite_strip" takes σ_cr,cs as the first local-scale minimum of the finite strip signature curve (pyCUFSM; half-wavelength up to 3 times the largest plate width), buckled under compression or under the bending stresses of the load case (`strip_case`, set by the compression and bending checks); the response carries the curve (`slenderness.signature`). No split into G/D/L/O modes. Refused for bending about an axis that is not an axis of symmetry (B.6.3.3) and for nodes and links |
 | 8.2.2(5) | Section templates: the six shapes of B.2 from typed dimensions, with the flat width c of each plate (Tables 7.2 to 7.4) | implemented: c is derived where the standard prints or draws it; the T-section stem c is typed |
 | geometry | Section properties (A, centroid, I, W_el, W_pl, plastic axes, shear centre) from the typed dimensions | implemented: reference values only, geometry and not a rule of EN 1993-1-4; used only when you click Use |
 | B.6.1 | Tension, Formulas B.12 to B.14 (resistance only; no force check) | implemented |
@@ -146,7 +146,8 @@ generated from it (`python -m stainless_csm.symbols`) and a test keeps the two i
 | Symbol | Meaning | Unit | Clause |
 |---|---|---|---|
 | σ_cr,p | Plate buckling stress: Elastic critical buckling stress of one plate element (Formula B.9). | N/mm² | B.5.2 |
-| σ_cr,cs | Section buckling stress: Elastic critical local buckling stress of the full cross-section; here the most slender plate. | N/mm² | B.5.2 |
+| σ_cr,cs | Section buckling stress: Elastic critical local buckling stress of the full cross-section: the most slender plate (B.9) or the finite strip signature curve. | N/mm² | B.5.2 |
+| ℓ_cr,cs | Half-wavelength of σ_cr,cs: Half-wavelength at which the finite strip signature curve has the minimum taken as σ_cr,cs. | mm | B.5.2(2) |
 | σ_cr,c | Tube buckling stress: Elastic critical local buckling stress of a circular hollow section (Formula B.11). | N/mm² | B.5.2 |
 | λ_p | Plate slenderness: Relative slenderness of one plate, the square root of f_y / σ_cr,p. | - | B.5.2 |
 | λ_p,cs | Cross-section slenderness (plates): Relative slenderness of a section of flat plates: the square root of f_y / σ_cr,cs (Formula B.8). | - | B.5.2 |
